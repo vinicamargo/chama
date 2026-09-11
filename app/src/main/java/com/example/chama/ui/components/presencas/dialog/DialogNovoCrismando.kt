@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.presencas
+package com.example.chama.ui.components.presencas.dialog
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically

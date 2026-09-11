@@ -13,11 +13,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
-fun FiltroPresenca(
+fun FilterPresencaAndExport(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier
 ) {
@@ -58,7 +56,7 @@ fun FiltroPresenca(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FiltroBtn(
+        ButtonFiltroPresenca(
             label = "Todos",
             icone = null,
             selecionado = filtroSelecionado == FiltroPresenca.TODOS,
@@ -67,7 +65,7 @@ fun FiltroPresenca(
             viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
         }
 
-        FiltroBtn(
+        ButtonFiltroPresenca(
             label = " ($totalPresentes)",
             icone = Icons.Default.CheckCircle,
             selecionado = filtroSelecionado == FiltroPresenca.PRESENTES,
@@ -76,7 +74,7 @@ fun FiltroPresenca(
             viewModel.alterarFiltroPresenca(FiltroPresenca.PRESENTES)
         }
 
-        FiltroBtn(
+        ButtonFiltroPresenca(
             label = " ($totalAusentes)",
             icone = Icons.Default.Close,
             selecionado = filtroSelecionado == FiltroPresenca.AUSENTES,

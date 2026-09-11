@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.presencas
+package com.example.chama.ui.components.presencas.sheet
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ConfirmacaoBottomCard(
+fun BottomSheetAlternaPresenca(
     isCrismandoPresente: Boolean,
     nome: String?,
     onConfirmar: () -> Unit,

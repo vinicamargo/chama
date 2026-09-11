@@ -50,11 +50,11 @@ import com.example.chama.FiltroPresenca
 import com.example.chama.data.entity.Crismando
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
-import com.example.chama.ui.components.presencas.ConfirmacaoBottomCard
-import com.example.chama.ui.components.presencas.CrismandoCard
-import com.example.chama.ui.components.presencas.DialogNovoCrismando
-import com.example.chama.ui.components.presencas.FiltroData
-import com.example.chama.ui.components.presencas.FiltroPresenca
+import com.example.chama.ui.components.presencas.sheet.BottomSheetAlternaPresenca
+import com.example.chama.ui.components.presencas.CardPresencaCrismando
+import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
+import com.example.chama.ui.components.presencas.FilterSelecaoData
+import com.example.chama.ui.components.presencas.FilterPresencaAndExport
 
 @Composable
 fun TelaListasPresencas(viewModel: MainViewModel) {
@@ -153,14 +153,14 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                FiltroData(
+                FilterSelecaoData(
                     viewModel = viewModel,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                FiltroPresenca(
+                FilterPresencaAndExport(
                     viewModel = viewModel,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -225,7 +225,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                         ) { crismando ->
                             val presencaCrismando = presencaMap[crismando.crismandoId]
 
-                            CrismandoCard(
+                            CardPresencaCrismando(
                                 crismando = crismando,
                                 estaPresente = presencaCrismando,
                                 selecionado = crismando == crismandoSelecionado,
@@ -249,7 +249,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                 enter = slideInVertically(initialOffsetY = { it }),
                 exit = slideOutVertically(targetOffsetY = { it })
             ) {
-                ConfirmacaoBottomCard(
+                BottomSheetAlternaPresenca(
                     isCrismandoPresente = isCrismandoSelecionadoPresente,
                     nome = lastNameState,
                     onConfirmar = {
