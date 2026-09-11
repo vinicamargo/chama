@@ -69,12 +69,18 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
     var showNovoCrismandoDialog by remember { mutableStateOf(false) }
 
-    val isCrismandoSelecionadoPresente = remember(crismandoSelecionado, presencas) {
-        val estaPresente = presencas.find {
-            it.crismandoId == crismandoSelecionado?.crismandoId
+    var lastPresenteState by remember { mutableStateOf(false) }
+    var lastNameState by remember { mutableStateOf<String?>(null) }
+
+    val currentCrismando = crismandoSelecionado
+    if (currentCrismando != null) {
+        lastPresenteState = presencas.find {
+            it.crismandoId == currentCrismando.crismandoId
         }?.estaPresente ?: false
-        estaPresente
+        lastNameState = currentCrismando.nome
     }
+
+    val isCrismandoSelecionadoPresente = lastPresenteState
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
 
@@ -245,9 +251,9 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             ) {
                 ConfirmacaoBottomCard(
                     isCrismandoPresente = isCrismandoSelecionadoPresente,
-                    nome = crismandoSelecionado?.nome,
+                    nome = lastNameState,
                     onConfirmar = {
-                        crismandoSelecionado?.let {
+                        currentCrismando?.let {
                             viewModel.alternarPresenca(it.crismandoId, dataFiltrada)
                             viewModel.selecionarCrismando(null)
                             viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)

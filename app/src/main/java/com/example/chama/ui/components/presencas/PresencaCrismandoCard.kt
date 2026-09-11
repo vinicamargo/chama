@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.presencas
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,7 +61,8 @@ fun CrismandoCard(
         colors = CardDefaults.cardColors(containerColor = corFundo),
         elevation = CardDefaults.cardElevation(
             defaultElevation = if (selecionado) 6.dp else 1.dp
-        )
+        ),
+        border = if (selecionado) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier
