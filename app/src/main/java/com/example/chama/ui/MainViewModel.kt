@@ -21,6 +21,7 @@ import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.model.PessoaVendedora
+import com.example.chama.utils.DateProvider
 import com.example.chama.utils.FileUtils
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
@@ -70,11 +71,7 @@ class MainViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
-    val dataDeHoje: LocalDate = if (BuildConfig.DATA_CORTE_MOCK.isNotBlank()) {
-        runCatching { LocalDate.parse(BuildConfig.DATA_CORTE_MOCK) }.getOrDefault(LocalDate.now())
-    } else {
-        LocalDate.now()
-    }
+    val dataDeHoje: LocalDate = DateProvider.dataDeHoje
 
     val diaSelecionado = MutableStateFlow("")
 
