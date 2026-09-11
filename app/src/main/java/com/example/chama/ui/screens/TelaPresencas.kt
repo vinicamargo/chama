@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,7 +143,8 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FiltroData(
@@ -177,23 +180,59 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                LazyColumn {
-                    items(listaCrismandosFiltrada) { crismando ->
-                        val presencaCrismando = presencas.find { it.crismandoId == crismando.crismandoId }?.estaPresente
+                val presencaMap = remember(presencas) {
+                    presencas.associate { it.crismandoId to it.estaPresente }
+                }
 
-                        CrismandoCard(
-                            crismando = crismando,
-                            estaPresente = presencaCrismando,
-                            selecionado = crismando == crismandoSelecionado,
-                            onClick = {
-                                viewModel.selecionarCrismando(crismando)
-                                fabExpandido = false
-                            },
-                            onInfoClick = {
-                                crismandoDetalhes = crismando
-                                fabExpandido = false
-                            }
-                        )
+                if (listaCrismandosFiltrada.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Nenhum crismando encontrado",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        items(
+                            items = listaCrismandosFiltrada,
+                            key = { it.crismandoId }
+                        ) { crismando ->
+                            val presencaCrismando = presencaMap[crismando.crismandoId]
+
+                            CrismandoCard(
+                                crismando = crismando,
+                                estaPresente = presencaCrismando,
+                                selecionado = crismando == crismandoSelecionado,
+                                onClick = {
+                                    viewModel.selecionarCrismando(crismando)
+                                    fabExpandido = false
+                                },
+                                onInfoClick = {
+                                    crismandoDetalhes = crismando
+                                    fabExpandido = false
+                                }
+                            )
+                        }
                     }
                 }
             }
