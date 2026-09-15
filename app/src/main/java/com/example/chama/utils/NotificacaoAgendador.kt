@@ -12,7 +12,6 @@ import java.util.concurrent.TimeUnit
 
 object NotificacaoAgendador {
 
-    // Regra pura: calcula quantos milissegundos faltam para a próxima execução
     fun calcularDelayInicial(
         agora: LocalDateTime,
         horarioAlvo: LocalTime = LocalTime.of(8, 0)

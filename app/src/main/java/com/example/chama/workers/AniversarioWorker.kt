@@ -93,9 +93,9 @@ class AniversarioWorker(
             .setColor(0xFF5B0000.toInt())
             .setContentTitle("🎂 Aniversariante do Dia!")
             .setContentText(texto)
-            .setContentIntent(pendingIntent) // 👈 Vincula a ação de clique
+            .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true) // 👈 Fecha a notificação ao clicar nela
+            .setAutoCancel(true)
             .build()
 
         notificationManager.notify(1001, notification)

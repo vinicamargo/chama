@@ -1,5 +1,6 @@
 package com.example.chama.utils
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,10 +16,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.core.graphics.toColorInt
 
 object PdfPresencaGenerator {
 
-    private const val PAGE_WIDTH = 842
+    private const val PAGE_WIDTH = 842 // A4 Paisagem (pontos a 72 DPI)
     private const val PAGE_HEIGHT = 595
     private const val MARGIN = 28f
 
@@ -48,12 +50,18 @@ object PdfPresencaGenerator {
         // Agrupamento por Mês
         val mesesMap = datasLocalDate.groupBy { YearMonth.from(it) }
 
-        // Configuração de dimensões da tabela (Sem coluna Nº)
-        val colNomeWidth = 135f
-        val colTotaisWidth = 26f
-        val totalColsTotais = 3
+        // Configuração de dimensões da tabela
+        val colNomeWidth = 125f
+        val colSacramentoWidth = 18f // Largura compacta para B, CB e PC
+        val totalColsSacramentos = 3
 
-        val espacoParaDatas = (PAGE_WIDTH - (MARGIN * 2)) - colNomeWidth - (colTotaisWidth * totalColsTotais)
+        val colTotaisWidth = 26f // Falt. e %
+        val totalColsTotais = 2
+
+        val larguraFixaEsquerda = colNomeWidth + (colSacramentoWidth * totalColsSacramentos)
+        val larguraFixaDireita = colTotaisWidth * totalColsTotais
+
+        val espacoParaDatas = (PAGE_WIDTH - (MARGIN * 2)) - larguraFixaEsquerda - larguraFixaDireita
         val colDataWidth = if (datasLocalDate.isNotEmpty()) espacoParaDatas / datasLocalDate.size else 30f
 
         val rowHeight = 16f
@@ -86,7 +94,7 @@ object PdfPresencaGenerator {
             }
             canvas.drawText(tituloSub, MARGIN, currentY + 24f, textPaint)
 
-            // Metadados no canto direito
+            // Metadados no canto direito com sufixo da data de geração
             val dataHojeFormatada = dataLimite.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
             textPaint.textAlign = Paint.Align.RIGHT
             canvas.drawText("Gerado em: $dataHojeFormatada", PAGE_WIDTH - MARGIN, currentY + 12f, textPaint)
@@ -104,16 +112,26 @@ object PdfPresencaGenerator {
             canvas.drawLine(MARGIN, currentY, PAGE_WIDTH - MARGIN, currentY, paint)
             currentY += 8f
 
-            // 2. Cabeçalho da Tabela (Nível 1: Nome e Meses)
+            // 2. Cabeçalho da Tabela (Nível 1: Nome, Sacramentos, Meses e Totais)
             val headerTop = currentY
             var currentX = MARGIN
 
-            // Coluna Nome (ocupando o início da linha)
+            // Coluna Nome
             drawCell(
                 canvas, paint, textPaint, currentX, headerTop, colNomeWidth, headerHeight,
                 bgColor = Color.parseColor("#4A0000"), textColor = Color.WHITE, text = "Nome do Crismando", isBold = true, textSize = 8f, alignLeft = true
             )
             currentX += colNomeWidth
+
+            // Colunas de Sacramentos (B, CB, PC)
+            val sacramentosTitulos = listOf("B", "CB", "PC")
+            sacramentosTitulos.forEach { sac ->
+                drawCell(
+                    canvas, paint, textPaint, currentX, headerTop, colSacramentoWidth, headerHeight,
+                    bgColor = Color.parseColor("#4A0000"), textColor = Color.WHITE, text = sac, isBold = true, textSize = 7f
+                )
+                currentX += colSacramentoWidth
+            }
 
             // Meses
             val mesFormatter = DateTimeFormatter.ofPattern("MMM/yy", Locale("pt", "BR"))
@@ -129,13 +147,7 @@ object PdfPresencaGenerator {
                 currentX += larguraMes
             }
 
-            // Totais
-            drawCell(
-                canvas, paint, textPaint, currentX, headerTop, colTotaisWidth, headerHeight,
-                bgColor = Color.parseColor("#5B0000"), textColor = Color.WHITE, text = "Pres.", isBold = true, textSize = 7f
-            )
-            currentX += colTotaisWidth
-
+            // Totais (Apenas Falt. e %)
             drawCell(
                 canvas, paint, textPaint, currentX, headerTop, colTotaisWidth, headerHeight,
                 bgColor = Color.parseColor("#5B0000"), textColor = Color.WHITE, text = "Falt.", isBold = true, textSize = 7f
@@ -148,7 +160,7 @@ object PdfPresencaGenerator {
             )
 
             // Cabeçalho da Tabela (Nível 2: Dias do Domingo)
-            currentX = MARGIN + colNomeWidth
+            currentX = MARGIN + colNomeWidth + (colSacramentoWidth * totalColsSacramentos)
             val subHeaderTop = headerTop + (headerHeight / 2f)
 
             datasLocalDate.forEach { data ->
@@ -177,6 +189,30 @@ object PdfPresencaGenerator {
                 )
                 rowX += colNomeWidth
 
+                // Coluna B (Batizado)
+                val temBatismo = if (crismando.isBatizado) "✓" else ""
+                drawCell(
+                    canvas, paint, textPaint, rowX, rowTop, colSacramentoWidth, rowHeight,
+                    bgColor = rowBgColor, textColor = Color.parseColor("#1B5E20"), text = temBatismo, isBold = true, textSize = 7f
+                )
+                rowX += colSacramentoWidth
+
+                // Coluna CB (Certidão de Batismo)
+                val temCertidao = if (crismando.certidaoBatismoEntregue || crismando.batizadoNaDiocese) "✓" else ""
+                drawCell(
+                    canvas, paint, textPaint, rowX, rowTop, colSacramentoWidth, rowHeight,
+                    bgColor = rowBgColor, textColor = Color.parseColor("#1B5E20"), text = temCertidao, isBold = true, textSize = 7f
+                )
+                rowX += colSacramentoWidth
+
+                // Coluna PC (Primeira Comunhão)
+                val temComunhao = if (crismando.temPrimeiraComunhao) "✓" else ""
+                drawCell(
+                    canvas, paint, textPaint, rowX, rowTop, colSacramentoWidth, rowHeight,
+                    bgColor = rowBgColor, textColor = Color.parseColor("#1B5E20"), text = temComunhao, isBold = true, textSize = 7f
+                )
+                rowX += colSacramentoWidth
+
                 var presencasCount = 0
                 var faltasCount = 0
 
@@ -201,7 +237,6 @@ object PdfPresencaGenerator {
                             cellTextColor = Color.parseColor("#B71C1C")
                         }
                     } else {
-                        // Data futura (em branco para impressão)
                         cellBg = rowBgColor
                         cellText = ""
                         cellTextColor = Color.TRANSPARENT
@@ -214,15 +249,9 @@ object PdfPresencaGenerator {
                     rowX += colDataWidth
                 }
 
-                // Totais
+                // Totais (Faltas e %)
                 val totalPassado = presencasCount + faltasCount
                 val perc = if (totalPassado > 0) ((presencasCount.toFloat() / totalPassado) * 100).toInt() else 100
-
-                drawCell(
-                    canvas, paint, textPaint, rowX, rowTop, colTotaisWidth, rowHeight,
-                    bgColor = Color.parseColor("#F0F0F0"), textColor = Color.DKGRAY, text = "$presencasCount", textSize = 7.5f, isBold = true
-                )
-                rowX += colTotaisWidth
 
                 drawCell(
                     canvas, paint, textPaint, rowX, rowTop, colTotaisWidth, rowHeight,
@@ -238,21 +267,23 @@ object PdfPresencaGenerator {
                 currentY += rowHeight
             }
 
-            // 4. Rodapé da Folha (Legenda alinhada à direita sem visto)
+            // 4. Rodapé da Folha com todas as legendas unificadas alinhadas à direita
             val footerY = PAGE_HEIGHT - 26f
             textPaint.apply {
                 color = Color.DKGRAY
-                textSize = 7.5f
+                textSize = 7f
                 isFakeBoldText = false
                 textAlign = Paint.Align.RIGHT
             }
-            canvas.drawText("Legenda:  [ • ] Presente    [ F ] Falta    [   ] Futuro / Em branco", PAGE_WIDTH - MARGIN, footerY, textPaint)
+            canvas.drawText("Legenda:  [ • ] Presente    [ F ] Falta    [ B ] Batismo    [ CB ] Certidão    [ PC ] 1ª Comunhão", PAGE_WIDTH - MARGIN, footerY, textPaint)
             textPaint.textAlign = Paint.Align.LEFT
 
             pdfDocument.finishPage(page)
         }
 
-        val file = File(context.cacheDir, "diario_presencas_${dataLimite}.pdf")
+        // Salva o arquivo PDF no cache com o sufixo da data de geração formatada
+        val dataSufixo = dataLimite.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+        val file = File(context.cacheDir, "diario_de_presencas_$dataSufixo.pdf")
         FileOutputStream(file).use { out ->
             pdfDocument.writeTo(out)
         }
@@ -261,6 +292,7 @@ object PdfPresencaGenerator {
         return file
     }
 
+    @SuppressLint("UseKtx")
     private fun drawCell(
         canvas: Canvas,
         paint: Paint,
@@ -283,7 +315,7 @@ object PdfPresencaGenerator {
         canvas.drawRect(rect, paint)
 
         paint.style = Paint.Style.STROKE
-        paint.color = Color.parseColor("#B0BEC5")
+        paint.color = "#697276".toColorInt()
         paint.strokeWidth = 0.6f
         canvas.drawRect(rect, paint)
 
