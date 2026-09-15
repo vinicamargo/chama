@@ -66,16 +66,16 @@ fun CardFaixaEtaria(
         Color(0xFFFB8C00),
         Color(0xFF8E24AA),
         Color(0xFFE53935),
-        Color(0xFF00ACC1)
+        Color(0xFF00ACC1),
+        Color(0xFF795548)
     )
 
-    // Estado da faixa selecionada para exibir os crismandos
     var faixaSelecionada by remember { mutableStateOf<String?>(null) }
 
     // Agrupamento dos crismandos com idade calculada
     val gruposPorFaixa = remember(crismandos) {
         val mapa = linkedMapOf<String, MutableList<CrismandoComIdade>>()
-        val faixasBase = listOf("13 - 15 anos", "16 - 17 anos", "18 - 20 anos", "20 - 25 anos")
+        val faixasBase = listOf("Sub-13", "13 - 15 anos", "16 - 17 anos", "18 - 19 anos", "20 - 25 anos")
         faixasBase.forEach { mapa[it] = mutableListOf() }
 
         val crismandos26Mais = mutableListOf<CrismandoComIdade>()
@@ -90,12 +90,13 @@ fun CardFaixaEtaria(
 
             if (idade != null) {
                 val item = CrismandoComIdade(c, idade)
-                when (idade) {
-                    in 13..15 -> mapa["13 - 15 anos"]?.add(item)
-                    in 16..17 -> mapa["16 - 17 anos"]?.add(item)
-                    in 18..20 -> mapa["18 - 20 anos"]?.add(item)
-                    in 20..25 -> mapa["20 - 25 anos"]?.add(item)
-                    else -> if (idade >= 26) crismandos26Mais.add(item)
+                when {
+                    idade < 13 -> mapa["Sub-13"]?.add(item)
+                    idade in 13..15 -> mapa["13 - 15 anos"]?.add(item)
+                    idade in 16..17 -> mapa["16 - 17 anos"]?.add(item)
+                    idade in 18..19 -> mapa["18 - 19 anos"]?.add(item)
+                    idade in 20..25 -> mapa["20 - 25 anos"]?.add(item)
+                    else -> crismandos26Mais.add(item)
                 }
             }
         }
@@ -107,7 +108,7 @@ fun CardFaixaEtaria(
         mapa
     }
 
-    // Fatias ativas para o gráfico
+    // Fatias ativas para o gráfico (ignora faixas vazias)
     val fatias = remember(gruposPorFaixa) {
         gruposPorFaixa.entries
             .filter { it.value.isNotEmpty() }
@@ -300,7 +301,7 @@ fun CardFaixaEtaria(
                         )
 
                         Text(
-                            text = "Crismandos entre $faixaSelecionada:",
+                            text = "Crismandos em $faixaSelecionada:",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
