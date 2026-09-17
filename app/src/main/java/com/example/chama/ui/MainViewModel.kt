@@ -402,6 +402,155 @@ class MainViewModel(
         }
     }
 
+    fun importarNovoCrismandoCsv(
+        context: Context,
+        uri: Uri,
+        onSucesso: (Long) -> Unit = {},
+        onError: (Exception) -> Unit = {}
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val linhas = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    inputStream.bufferedReader().readLines().filter { it.isNotBlank() }
+                } ?: emptyList()
+
+                if (linhas.size <= 1) return@launch
+
+                val cabecalho = parseCsvLine(linhas[0])
+                val colunas = parseCsvLine(linhas[1]) // Processa o único registro novo
+
+                val nome = NormalizacaoUtils.normalizarNome(colunas.getOrNull(0))
+                if (nome.isBlank()) return@launch
+
+                val dataNasc = NormalizacaoUtils.normalizarDataNascimento(colunas.getOrNull(2))
+                val cpf = colunas.getOrNull(3)?.filter { it.isDigit() }?.ifBlank { null }
+                val celular = NormalizacaoUtils.normalizarTelefone(colunas.getOrNull(4))
+
+                val cidNasc = colunas.getOrNull(5)?.trim()?.ifBlank { null }
+                val ufNasc = colunas.getOrNull(6)?.trim()?.ifBlank { null }
+                val paisNasc = colunas.getOrNull(7)?.trim()?.ifBlank { "Brasil" } ?: "Brasil"
+                val endereco = colunas.getOrNull(8)?.trim()?.ifBlank { null }
+                val cep = colunas.getOrNull(9)?.filter { it.isDigit() }?.ifBlank { null }
+                val cidAtual = colunas.getOrNull(10)?.trim()?.ifBlank { "Santo André" } ?: "Santo André"
+
+                val nomePai = NormalizacaoUtils.normalizarNome(colunas.getOrNull(11)).ifBlank { null }
+                val nomeMae = NormalizacaoUtils.normalizarNome(colunas.getOrNull(12)).ifBlank { null }
+                val relResp = colunas.getOrNull(13)?.trim()?.ifBlank { null }
+                val celResp = NormalizacaoUtils.normalizarTelefone(colunas.getOrNull(14))
+
+                val isBatizadoStr = colunas.getOrNull(15)?.trim() ?: "S"
+                val isBatizado = isBatizadoStr.equals("S", ignoreCase = true) || isBatizadoStr == "1"
+
+                val batNaDioceseStr = colunas.getOrNull(16)?.trim() ?: "S"
+                val batizadoNaDiocese = batNaDioceseStr.equals("S", ignoreCase = true) || batNaDioceseStr == "1"
+
+                val paroquiaBatismo = colunas.getOrNull(17)?.trim()?.ifBlank { null }
+                val cidadeBatismo = colunas.getOrNull(18)?.trim()?.ifBlank { null }
+
+                val certidaoEntregueStr = colunas.getOrNull(19)?.trim() ?: "N"
+                val certidaoEntregue = certidaoEntregueStr.equals("S", ignoreCase = true) || certidaoEntregueStr == "1"
+
+                val temPrimeiraComunhaoStr = colunas.getOrNull(20)?.trim() ?: "S"
+                val temPrimeiraComunhao = temPrimeiraComunhaoStr.equals("S", ignoreCase = true) || temPrimeiraComunhaoStr == "1"
+
+
+                val crismando = Crismando(
+                    crismandoId = 0L,
+                    nome = nome,
+                    dataNascimento = dataNasc,
+                    cpf = cpf,
+                    celular = celular,
+                    fotoUrl = "",
+                    genero = GeneroUtils.inferirGenero(nomeCompleto = nome),
+                    cidadeNascimento = cidNasc,
+                    estadoNascimento = ufNasc,
+                    paisNascimento = paisNasc,
+                    endereco = endereco,
+                    cep = cep,
+                    cidadeAtual = cidAtual,
+                    nomePai = nomePai,
+                    nomeMae = nomeMae,
+                    relacionamentoResponsavel = relResp,
+                    celularResponsavel = celResp,
+                    isBatizado = isBatizado,
+                    batizadoNaDiocese = batizadoNaDiocese,
+                    paroquiaBatismo = paroquiaBatismo,
+                    cidadeBatismo = cidadeBatismo,
+                    certidaoBatismoEntregue = certidaoEntregue,
+                    temPrimeiraComunhao = temPrimeiraComunhao
+                )
+
+                val novoId = crismandoDao.inserir(crismando)
+
+                vendedorDao.inserirVendedor(
+                    Vendedor(vendedorId = novoId, tipo = TipoVendedor.CRISMANDO)
+                )
+
+                val blocosTexto = colunas.getOrNull(21)?.trim() ?: ""
+                if (blocosTexto.isNotBlank()) {
+                    val blocosDoCrismando = blocosTexto.split(";", ",").mapNotNull { it.trim().toIntOrNull() }
+                    val maiorBlocoNecessario = blocosDoCrismando.maxOrNull() ?: 0
+
+                    if (maiorBlocoNecessario > 0) {
+                        val maiorRifaAtual = rifaDao.getMaiorNumeroRifa() ?: 0
+                        val totalRifasNecessarias = maiorBlocoNecessario * 10
+
+                        if (totalRifasNecessarias > maiorRifaAtual) {
+                            val novasRifas = ((maiorRifaAtual + 1)..totalRifasNecessarias).map { numero ->
+                                Rifa(
+                                    numero = numero,
+                                    bloco = ((numero - 1) / 10) + 1,
+                                    estaPaga = false,
+                                    vendedorId = null
+                                )
+                            }
+                            rifaDao.inserirRifas(novasRifas)
+                        }
+                    }
+
+                    blocosDoCrismando.forEach { numBloco ->
+                        rifaDao.vincularVendedorAoBloco(novoId, numBloco)
+                    }
+                }
+
+                val indiceInicioDatas = 22
+                val formatter = DateTimeFormatter.ofPattern("dd/MM/yy")
+
+                val datasCsv = if (cabecalho.size > indiceInicioDatas) {
+                    cabecalho.drop(indiceInicioDatas).mapNotNull { dataStr ->
+                        runCatching { LocalDate.parse(dataStr.trim(), formatter).toString() }.getOrNull()
+                    }
+                } else emptyList()
+
+                val presencasCsv = if (colunas.size > indiceInicioDatas) colunas.drop(indiceInicioDatas) else emptyList()
+                val mapaPresencasImportadas = datasCsv.mapIndexedNotNull { i, dataIso ->
+                    val valor = presencasCsv.getOrNull(i)?.trim() ?: ""
+                    val presente = valor.equals("O", ignoreCase = true) || valor.equals("P", ignoreCase = true)
+                    dataIso to presente
+                }.toMap()
+
+                val todasDatasDoApp = diasComChamada.value
+                val listaPresencasFinal = todasDatasDoApp.map { dataIso ->
+                    Presenca(
+                        crismandoId = novoId,
+                        data = dataIso,
+                        estaPresente = mapaPresencasImportadas[dataIso] ?: false
+                    )
+                }
+
+                if (listaPresencasFinal.isNotEmpty()) {
+                    presencaDao.gerarListaPresenca(listaPresencasFinal)
+                }
+
+                withContext(Dispatchers.Main) { onSucesso(novoId) }
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) { onError(e) }
+            }
+        }
+    }
+
     fun importarBackupZip(context: Context, uri: Uri) {
         viewModelScope.launch(ioDispatcher) {
             try {

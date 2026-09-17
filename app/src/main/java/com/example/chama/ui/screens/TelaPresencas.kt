@@ -1,6 +1,8 @@
 package com.example.chama.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -45,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.chama.FiltroPresenca
 import com.example.chama.data.entity.Crismando
@@ -91,6 +95,21 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
         }
     }
 
+    val context = LocalContext.current
+
+    val importCrismandoLauncher = rememberLauncherForActivityResult (
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            viewModel.importarNovoCrismandoCsv(
+                context = context,
+                uri = it,
+                onSucesso = { },
+                onError = { }
+            )
+        }
+    }
+
     Scaffold(
         floatingActionButton = {
             AnimatedVisibility(
@@ -103,6 +122,29 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (fabExpandido) {
+                        // 1. Importar Crismando via CSV
+                        SmallFloatingActionButton(
+                            onClick = {
+                                fabExpandido = false
+                                importCrismandoLauncher.launch(
+                                    arrayOf("text/csv", "text/comma-separated-values", "*/*")
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.offset(x = (-4).dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Default.FileUpload, contentDescription = null)
+                                Spacer(modifier = Modifier.padding(4.dp))
+                                Text("Importar crismando")
+                            }
+                        }
+
+                        // 2. Criar Manualmente
                         SmallFloatingActionButton(
                             onClick = {
                                 showNovoCrismandoDialog = true
