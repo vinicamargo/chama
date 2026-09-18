@@ -824,6 +824,15 @@ fun DetalhesCrismando(
                         )
                     }
                 } else {
+                    SecaoDadosContato(
+                        crismando = crismando,
+                        corDestaque = corDestaque,
+                        isExpandido = expandirContatos,
+                        onToggleExpandir = { expandirContatos = !expandirContatos }
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
                     SecaoDadosPessoais(
                         crismando = crismando,
                         corDestaque = corDestaque,
@@ -838,15 +847,6 @@ fun DetalhesCrismando(
                         corDestaque = corDestaque,
                         isExpandido = expandirFiliacaoResidencia,
                         onToggleExpandir = { expandirFiliacaoResidencia = !expandirFiliacaoResidencia }
-                    )
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                    SecaoDadosContato(
-                        crismando = crismando,
-                        corDestaque = corDestaque,
-                        isExpandido = expandirContatos,
-                        onToggleExpandir = { expandirContatos = !expandirContatos }
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
