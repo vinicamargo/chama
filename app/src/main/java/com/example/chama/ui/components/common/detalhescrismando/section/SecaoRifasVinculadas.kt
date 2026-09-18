@@ -51,8 +51,9 @@ fun SecaoRifasVinculadas(
         modifier = modifier,
         trailingBadge = {
             Text(
-                text = "${blocosVinculados.size} bloco(s)",
-                style = MaterialTheme.typography.labelSmall,
+                text = "${blocosVinculados.size}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -60,44 +61,58 @@ fun SecaoRifasVinculadas(
         OutlinedCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+            )
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Cabeçalho interno limpo: Apenas o status/aviso e o botão de ação rápida
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.ConfirmationNumber,
-                            contentDescription = null,
-                            tint = corDestaque,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = if (blocosVinculados.isNotEmpty())
-                                "${blocosVinculados.size} bloco(s) em posse"
-                            else
-                                "Nenhum bloco vinculado",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    Text(
+                        text = if (blocosVinculados.isNotEmpty()) {
+                            "Blocos sob posse do crismando"
+                        } else {
+                            "Nenhum bloco vinculado"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
-                    TextButton(onClick = onAbrirVincular) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = corDestaque)
+                    TextButton(
+                        onClick = onAbrirVincular,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = corDestaque
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Vincular", color = corDestaque, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Vincular",
+                            color = corDestaque,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
 
+                // Listagem em Chips (Caso existam blocos)
                 if (blocosVinculados.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
                     FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         blocosVinculados.forEach { blocoItem ->
                             val inicio = (blocoItem.numero - 1) * 10 + 1
@@ -115,11 +130,12 @@ fun SecaoRifasVinculadas(
                                     Text(
                                         text = labelTexto,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (blocoItem.estaPago) FontWeight.Bold else FontWeight.Normal
+                                        fontWeight = if (blocoItem.estaPago) FontWeight.Bold else FontWeight.Medium
                                     )
                                 },
                                 colors = InputChipDefaults.inputChipColors(
-                                    containerColor = corDestaque.copy(alpha = 0.15f),
+                                    containerColor = corDestaque.copy(alpha = 0.12f),
+                                    labelColor = MaterialTheme.colorScheme.onSurface,
                                     selectedContainerColor = Color(0xFF2E7D32).copy(alpha = 0.18f),
                                     selectedLabelColor = Color(0xFF1B5E20)
                                 )
