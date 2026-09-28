@@ -20,6 +20,7 @@ import com.example.chama.data.dao.PresencaDao
 import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.utils.DateProvider
 import com.example.chama.utils.FileUtils
@@ -133,11 +134,11 @@ class MainViewModel(
         when (filtro) {
             FiltroPresenca.TODOS -> porNome
             FiltroPresenca.PRESENTES -> porNome.filter { c ->
-                presencas.any { it.crismandoId == c.crismandoId && it.estaPresente }
+                presencas.any { it.crismandoId == c.crismandoId && it.status != StatusPresenca.FALTA }
             }
             FiltroPresenca.AUSENTES -> porNome.filter { c ->
                 val p = presencas.find { it.crismandoId == c.crismandoId }
-                p == null || !p.estaPresente
+                p == null || p.status == StatusPresenca.FALTA
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -150,7 +151,7 @@ class MainViewModel(
         presencasDoDia
     ) { crismandos, presencas ->
         crismandos.count { c ->
-            presencas.any { p -> p.crismandoId == c.crismandoId && p.estaPresente }
+            presencas.any { p -> p.crismandoId == c.crismandoId && p.status != StatusPresenca.FALTA }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
@@ -222,7 +223,7 @@ class MainViewModel(
                 Presenca(
                     crismandoId = novoId,
                     data = data,
-                    estaPresente = false
+                    status = StatusPresenca.FALTA
                 )
             }
             presencaDao.gerarListaPresenca(listaPresencaInicial)
@@ -247,12 +248,12 @@ class MainViewModel(
             null else crismando
     }
 
-    fun alternarPresenca(id: Long, data: String) {
-        viewModelScope.launch(ioDispatcher) {
-            val isPresenteHoje = presencaDao.buscarPresencaDoDiaPorCrismando(id, data)
-            presencaDao.atualizarPresenca(id, data, !isPresenteHoje)
-        }
-    }
+//    fun alternarPresenca(id: Long, data: String) {
+//        viewModelScope.launch(ioDispatcher) {
+//            val isPresenteHoje = presencaDao.buscarPresencaDoDiaPorCrismando(id, data)
+//            presencaDao.atualizarPresenca(id, data, !isPresenteHoje)
+//        }
+//    }
 
     val todasPresencas: StateFlow<List<Presenca>> = presencaDao.buscarTodasAsPresencas()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -524,9 +525,14 @@ class MainViewModel(
 
                 val presencasCsv = if (colunas.size > indiceInicioDatas) colunas.drop(indiceInicioDatas) else emptyList()
                 val mapaPresencasImportadas = datasCsv.mapIndexedNotNull { i, dataIso ->
-                    val valor = presencasCsv.getOrNull(i)?.trim() ?: ""
-                    val presente = valor.equals("O", ignoreCase = true) || valor.equals("P", ignoreCase = true)
-                    dataIso to presente
+                    val valor = presencasCsv.getOrNull(i)?.trim()?.uppercase() ?: ""
+                    val status = when (valor) {
+                        "O", "P", "•" -> StatusPresenca.PRESENTE
+                        "J" -> StatusPresenca.JUSTIFICADO
+                        "-" -> StatusPresenca.NAO_INSCRITO
+                        else -> StatusPresenca.FALTA
+                    }
+                    dataIso to status
                 }.toMap()
 
                 val todasDatasDoApp = diasComChamada.value
@@ -534,7 +540,7 @@ class MainViewModel(
                     Presenca(
                         crismandoId = novoId,
                         data = dataIso,
-                        estaPresente = mapaPresencasImportadas[dataIso] ?: false
+                        status = mapaPresencasImportadas[dataIso] ?: StatusPresenca.FALTA
                     )
                 }
 
@@ -707,13 +713,18 @@ class MainViewModel(
                     // Presenças (Índice 22 em diante)
                     val presencasColunas = if (colunas.size > indiceInicioDatas) colunas.drop(indiceInicioDatas) else emptyList()
                     val listaPresencas = datasLista.mapIndexed { i, dataIso ->
-                        val valor = presencasColunas.getOrNull(i)?.trim() ?: ""
-                        val presente = valor.equals("O", ignoreCase = true) || valor.equals("P", ignoreCase = true)
+                        val valor = presencasColunas.getOrNull(i)?.trim()?.uppercase() ?: ""
+                        val statusEnum = when (valor) {
+                            "O", "P", "•" -> StatusPresenca.PRESENTE
+                            "J" -> StatusPresenca.JUSTIFICADO
+                            "-" -> StatusPresenca.NAO_INSCRITO
+                            else -> StatusPresenca.FALTA
+                        }
 
                         Presenca(
                             crismandoId = novoId,
                             data = dataIso,
-                            estaPresente = presente
+                            status = statusEnum
                         )
                     }
 
@@ -757,8 +768,9 @@ class MainViewModel(
             runCatching { LocalDate.parse(dataIso).format(formatter) }.getOrDefault(dataIso)
         }
 
+        // Atualizado: agora o valor associado no mapa é o 'status' (Enum) e não mais um booleano
         val mapaPresencas = todasPresencas.associate { presenca ->
-            Pair(presenca.crismandoId, presenca.data) to presenca.estaPresente
+            Pair(presenca.crismandoId, presenca.data) to presenca.status
         }
 
         val mapaBlocosPorCrismando = rifas
@@ -769,7 +781,7 @@ class MainViewModel(
             }
 
         val csv = StringBuilder()
-        csv.append("\uFEFF") // BOM UTF-8 para Excel
+        csv.append("\uFEFF")
 
         // 22 colunas de metadados + datas dos encontros
         val colunasCabecalho = listOf(
@@ -817,8 +829,13 @@ class MainViewModel(
             )
 
             val statusPresencas = datasIso.map { dataStr ->
-                val estaPresente = mapaPresencas[Pair(crismando.crismandoId, dataStr)] ?: false
-                if (estaPresente) "O" else "F"
+                val statusEnum = mapaPresencas[Pair(crismando.crismandoId, dataStr)] ?: StatusPresenca.FALTA
+                when (statusEnum) {
+                    StatusPresenca.PRESENTE -> "O"
+                    StatusPresenca.JUSTIFICADO -> "J"
+                    StatusPresenca.NAO_INSCRITO -> "-"
+                    StatusPresenca.FALTA -> "F"
+                }
             }
 
             val linhaCompleta = (dadosCadastrais + statusPresencas).joinToString(",")

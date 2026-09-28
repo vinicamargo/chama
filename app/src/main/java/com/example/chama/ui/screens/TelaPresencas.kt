@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.chama.FiltroPresenca
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
 import com.example.chama.ui.components.presencas.sheet.BottomSheetAlternaPresenca
@@ -80,7 +81,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     if (currentCrismando != null) {
         lastPresenteState = presencas.find {
             it.crismandoId == currentCrismando.crismandoId
-        }?.estaPresente ?: false
+        }?.status == StatusPresenca.PRESENTE
         lastNameState = currentCrismando.nome
     }
 
@@ -229,7 +230,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.height(8.dp))
 
                 val presencaMap = remember(presencas) {
-                    presencas.associate { it.crismandoId to it.estaPresente }
+                    presencas.associate { it.crismandoId to it.status }
                 }
 
                 if (listaCrismandosFiltrada.isEmpty()) {
@@ -269,7 +270,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
                             CardPresencaCrismando(
                                 crismando = crismando,
-                                estaPresente = presencaCrismando,
+                                estaPresente = presencaCrismando != StatusPresenca.FALTA,
                                 selecionado = crismando == crismandoSelecionado,
                                 onClick = {
                                     viewModel.selecionarCrismando(crismando)
@@ -296,7 +297,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     nome = lastNameState,
                     onConfirmar = {
                         currentCrismando?.let {
-                            viewModel.alternarPresenca(it.crismandoId, dataFiltrada)
+//                            viewModel.alternarPresenca(it.crismandoId, dataFiltrada)
                             viewModel.selecionarCrismando(null)
                             viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
                         }

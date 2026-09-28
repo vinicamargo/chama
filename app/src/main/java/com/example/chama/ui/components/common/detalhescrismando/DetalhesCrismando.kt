@@ -69,6 +69,7 @@ import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.StatusBlocoRifa
 import com.example.chama.ui.VinculoBlocoResult
@@ -190,7 +191,7 @@ private fun DetalhesCrismandoItemCarrossel(
     }
 
     val totalEncontros = datasAteHoje.size
-    val totalPresentes = presencasDoCrismando.count { it.estaPresente }
+    val totalPresentes = presencasDoCrismando.count { it.status != StatusPresenca.FALTA }
     val totalFaltas = totalEncontros - totalPresentes
     val porcentagem = if (totalEncontros > 0) (totalPresentes.toFloat() / totalEncontros) * 100f else 100f
 

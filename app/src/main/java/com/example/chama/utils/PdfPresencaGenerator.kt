@@ -8,15 +8,16 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
+import androidx.core.graphics.toColorInt
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Presenca
+import com.example.chama.data.entity.StatusPresenca
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.core.graphics.toColorInt
 
 object PdfPresencaGenerator {
 
@@ -44,7 +45,7 @@ object PdfPresencaGenerator {
         }
 
         val mapaPresencas = todasPresencas.associate {
-            Pair(it.crismandoId, it.data) to it.estaPresente
+            Pair(it.crismandoId, it.data) to it.status
         }
 
         // Agrupamento por Mês
@@ -215,6 +216,7 @@ object PdfPresencaGenerator {
 
                 var presencasCount = 0
                 var faltasCount = 0
+                var encontrosValidosCount = 0
 
                 // Células de Presença por Domingo
                 datasIso.forEach { dataIso ->
@@ -224,17 +226,35 @@ object PdfPresencaGenerator {
                     val cellTextColor: Int
 
                     if (dataEncontro != null && dataEncontro <= dataLimite) {
-                        val presente = mapaPresencas[Pair(crismando.crismandoId, dataIso)] ?: false
-                        if (presente) {
-                            presencasCount++
-                            cellBg = Color.parseColor("#E8F5E9")
-                            cellText = "•"
-                            cellTextColor = Color.parseColor("#1B5E20")
-                        } else {
-                            faltasCount++
-                            cellBg = Color.parseColor("#FFEBEE")
-                            cellText = "F"
-                            cellTextColor = Color.parseColor("#B71C1C")
+                        val status = mapaPresencas[Pair(crismando.crismandoId, dataIso)] ?: StatusPresenca.FALTA
+
+                        if (status.contaComoOportunidade) {
+                            encontrosValidosCount++
+                        }
+
+                        when (status) {
+                            StatusPresenca.PRESENTE -> {
+                                presencasCount++
+                                cellBg = Color.parseColor("#E8F5E9")
+                                cellText = "•"
+                                cellTextColor = Color.parseColor("#1B5E20")
+                            }
+                            StatusPresenca.FALTA -> {
+                                faltasCount++
+                                cellBg = Color.parseColor("#FFEBEE")
+                                cellText = "F"
+                                cellTextColor = Color.parseColor("#B71C1C")
+                            }
+                            StatusPresenca.JUSTIFICADO -> {
+                                cellBg = Color.parseColor("#FFF8E1") // Âmbar claro
+                                cellText = "J"
+                                cellTextColor = Color.parseColor("#F57F17")
+                            }
+                            StatusPresenca.NAO_INSCRITO -> {
+                                cellBg = Color.parseColor("#EEEEEE") // Cinza suave
+                                cellText = "-"
+                                cellTextColor = Color.parseColor("#757575")
+                            }
                         }
                     } else {
                         cellBg = rowBgColor
@@ -250,8 +270,11 @@ object PdfPresencaGenerator {
                 }
 
                 // Totais (Faltas e %)
-                val totalPassado = presencasCount + faltasCount
-                val perc = if (totalPassado > 0) ((presencasCount.toFloat() / totalPassado) * 100).toInt() else 100
+                val perc = if (encontrosValidosCount > 0) {
+                    ((presencasCount.toFloat() / encontrosValidosCount) * 100).toInt()
+                } else {
+                    100
+                }
 
                 drawCell(
                     canvas, paint, textPaint, rowX, rowTop, colTotaisWidth, rowHeight,
@@ -267,23 +290,28 @@ object PdfPresencaGenerator {
                 currentY += rowHeight
             }
 
-            // 4. Rodapé da Folha com todas as legendas unificadas alinhadas à direita
+            // 4. Rodapé da Folha com todas as legendas atualizadas
             val footerY = PAGE_HEIGHT - 26f
             textPaint.apply {
                 color = Color.DKGRAY
-                textSize = 7f
+                textSize = 6.8f
                 isFakeBoldText = false
                 textAlign = Paint.Align.RIGHT
             }
-            canvas.drawText("Legenda:  [ • ] Presente    [ F ] Falta    [ B ] Batismo    [ CB ] Certidão    [ PC ] 1ª Comunhão", PAGE_WIDTH - MARGIN, footerY, textPaint)
+            canvas.drawText(
+                "Legenda:  [ • ] Presente   [ F ] Falta   [ J ] Justificado   [ - ] Não Inscrito   [ B ] Batismo   [ CB ] Certidão   [ PC ] 1ª Comunhão",
+                PAGE_WIDTH - MARGIN,
+                footerY,
+                textPaint
+            )
             textPaint.textAlign = Paint.Align.LEFT
 
             pdfDocument.finishPage(page)
         }
 
-        // Salva o arquivo PDF no cache com o sufixo da data de geração formatada
+        // Salva o arquivo PDF no cache com identificador único para evitar cache do visualizador
         val dataSufixo = dataLimite.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        val file = File(context.cacheDir, "diario_de_presencas_$dataSufixo.pdf")
+        val file = File(context.cacheDir, "diario_presencas_${dataSufixo}_${System.currentTimeMillis()}.pdf")
         FileOutputStream(file).use { out ->
             pdfDocument.writeTo(out)
         }

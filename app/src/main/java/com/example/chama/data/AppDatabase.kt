@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import com.example.chama.BuildConfig
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.dao.PresencaDao
@@ -11,14 +12,16 @@ import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Presenca
+import com.example.chama.data.entity.PresencaConverters
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.Vendedor
 
 @Database(
     entities = [Crismando::class, Presenca::class, Vendedor::class, Rifa::class],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
+@TypeConverters(PresencaConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun crismandoDao(): CrismandoDao
     abstract fun presencaDao(): PresencaDao

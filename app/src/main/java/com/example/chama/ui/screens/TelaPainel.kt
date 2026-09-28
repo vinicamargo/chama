@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
+import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
 import com.example.chama.ui.components.painel.AniversarianteInfo
@@ -94,7 +95,7 @@ fun TelaPainelGerencial(
         val totalEncontros = datasAteHoje.size
         val totalPossivelPresencas = totalCrismandos * totalEncontros
         val presencasRealizadas = todasPresencas.filter { it.data in datasAteHoje }
-        val totalPresentes = presencasRealizadas.count { it.estaPresente }
+        val totalPresentes = presencasRealizadas.count { it.status != StatusPresenca.FALTA }
         val totalFaltas = (totalPossivelPresencas - totalPresentes).coerceAtLeast(0)
         val porcentagemGeral = if (totalPossivelPresencas > 0) {
             (totalPresentes.toFloat() / totalPossivelPresencas) * 100f
@@ -120,7 +121,7 @@ fun TelaPainelGerencial(
             val presencasDoCrismando = todasPresencas.filter {
                 it.crismandoId == crismando.crismandoId && it.data in datasAteHoje
             }
-            val presentes = presencasDoCrismando.count { it.estaPresente }
+            val presentes = presencasDoCrismando.count { it.status != StatusPresenca.FALTA }
             val faltas = (totalEncontros - presentes).coerceAtLeast(0)
             val porcentagem = if (totalEncontros > 0) (presentes.toFloat() / totalEncontros) * 100f else 100f
 
@@ -294,8 +295,6 @@ fun TelaPainelGerencial(
                     val presencasDoCrismando = remember(todasPresencas, crismando, datasAteHoje) {
                         todasPresencas.filter { it.crismandoId == crismando.crismandoId && it.data in datasAteHoje }
                     }
-                    val totalEncontros = datasAteHoje.size
-                    val totalPresentes = presencasDoCrismando.count { it.estaPresente }
 
                     Box(
                         modifier = Modifier
