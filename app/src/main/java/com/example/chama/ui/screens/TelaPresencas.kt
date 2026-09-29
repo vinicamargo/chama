@@ -85,7 +85,10 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
         lastNameState = currentCrismando.nome
     }
 
-    val isCrismandoSelecionadoPresente = lastPresenteState
+    val statusCrismandoSelecionado = remember(currentCrismando, presencas) {
+        presencas.find { it.crismandoId == currentCrismando?.crismandoId }?.status
+            ?: StatusPresenca.FALTA
+    }
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
 
@@ -266,11 +269,11 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                             items = listaCrismandosFiltrada,
                             key = { it.crismandoId }
                         ) { crismando ->
-                            val presencaCrismando = presencaMap[crismando.crismandoId]
+                            val statusCrismando = presencaMap[crismando.crismandoId] ?: StatusPresenca.FALTA
 
                             CardPresencaCrismando(
                                 crismando = crismando,
-                                estaPresente = presencaCrismando != StatusPresenca.FALTA,
+                                status = statusCrismando,
                                 selecionado = crismando == crismandoSelecionado,
                                 onClick = {
                                     viewModel.selecionarCrismando(crismando)
@@ -293,11 +296,11 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                 exit = slideOutVertically(targetOffsetY = { it })
             ) {
                 BottomSheetAlternaPresenca(
-                    isCrismandoPresente = isCrismandoSelecionadoPresente,
+                    statusAtual = statusCrismandoSelecionado,
                     nome = lastNameState,
-                    onConfirmar = {
+                    onEscolherStatus = { novoStatus ->
                         currentCrismando?.let {
-//                            viewModel.alternarPresenca(it.crismandoId, dataFiltrada)
+                            viewModel.definirStatusPresenca(it.crismandoId, dataFiltrada, novoStatus)
                             viewModel.selecionarCrismando(null)
                             viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
                         }

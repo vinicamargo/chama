@@ -248,12 +248,11 @@ class MainViewModel(
             null else crismando
     }
 
-//    fun alternarPresenca(id: Long, data: String) {
-//        viewModelScope.launch(ioDispatcher) {
-//            val isPresenteHoje = presencaDao.buscarPresencaDoDiaPorCrismando(id, data)
-//            presencaDao.atualizarPresenca(id, data, !isPresenteHoje)
-//        }
-//    }
+    fun definirStatusPresenca(id: Long, data: String, novoStatus: StatusPresenca) {
+        viewModelScope.launch(ioDispatcher) {
+            presencaDao.atualizarPresenca(id, data, novoStatus)
+        }
+    }
 
     val todasPresencas: StateFlow<List<Presenca>> = presencaDao.buscarTodasAsPresencas()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -768,7 +767,6 @@ class MainViewModel(
             runCatching { LocalDate.parse(dataIso).format(formatter) }.getOrDefault(dataIso)
         }
 
-        // Atualizado: agora o valor associado no mapa é o 'status' (Enum) e não mais um booleano
         val mapaPresencas = todasPresencas.associate { presenca ->
             Pair(presenca.crismandoId, presenca.data) to presenca.status
         }
@@ -781,16 +779,42 @@ class MainViewModel(
             }
 
         val csv = StringBuilder()
-        csv.append("\uFEFF")
+        csv.append("\uFEFF") // BOM UTF-8
 
-        // 22 colunas de metadados + datas dos encontros
+        // Helper interno para sanitizar e escapar células CSV (RFC 4180)
+        fun escaparCsv(valor: String?): String {
+            val texto = valor?.trim() ?: ""
+            return if (texto.contains(",") || texto.contains("\"") || texto.contains("\n") || texto.contains(";")) {
+                "\"${texto.replace("\"", "\"\"")}\""
+            } else {
+                texto
+            }
+        }
+
+        // Exatos 22 campos base (índices 0 a 21) + Presenças (índice 22 em diante)
         val colunasCabecalho = listOf(
-            "Nome", "FotoUrl", "DataNascimento", "CPF", "Celular",
-            "CidadeNascimento", "EstadoNascimento", "PaisNascimento",
-            "Endereco", "CEP", "CidadeAtual", "NomePai", "NomeMae",
-            "RelacionamentoResponsavel", "CelularResponsavel",
-            "IsBatizado", "BatizadoNaDiocese", "ParoquiaBatismo", "CidadeBatismo",
-            "CertidaoBatismoEntregue", "TemPrimeiraComunhao", "BlocosRifa"
+            "Nome",                      // 0
+            "FotoUrl",                   // 1
+            "DataNascimento",            // 2
+            "CPF",                       // 3
+            "Celular",                   // 4
+            "CidadeNascimento",          // 5
+            "EstadoNascimento",          // 6
+            "PaisNascimento",            // 7
+            "Endereco",                  // 8
+            "CEP",                       // 9
+            "CidadeAtual",               // 10
+            "NomePai",                   // 11
+            "NomeMae",                   // 12
+            "RelacionamentoResponsavel", // 13
+            "CelularResponsavel",        // 14
+            "IsBatizado",                // 15
+            "BatizadoNaDiocese",         // 16
+            "ParoquiaBatismo",           // 17
+            "CidadeBatismo",             // 18
+            "CertidaoBatismoEntregue",   // 19
+            "TemPrimeiraComunhao",       // 20
+            "BlocosRifa"                 // 21
         ) + datasFormatadas
 
         csv.append(colunasCabecalho.joinToString(",")).append("\n")
@@ -798,34 +822,34 @@ class MainViewModel(
         crismandos.forEach { crismando ->
             val blocosDoCrismando = mapaBlocosPorCrismando[crismando.crismandoId] ?: emptyList()
             val textoBlocos = if (blocosDoCrismando.isNotEmpty()) {
-                "\"${blocosDoCrismando.joinToString(";")}\""
+                blocosDoCrismando.joinToString(";")
             } else {
                 ""
             }
 
             val dadosCadastrais = listOf(
-                crismando.nome,
-                crismando.fotoUrl ?: "",
-                crismando.dataNascimento ?: "",
-                crismando.cpf ?: "",
-                crismando.celular ?: "",
-                crismando.cidadeNascimento ?: "",
-                crismando.estadoNascimento ?: "",
-                crismando.paisNascimento ?: "Brasil",
-                crismando.endereco ?: "",
-                crismando.cep ?: "",
-                crismando.cidadeAtual ?: "Santo André",
-                crismando.nomePai ?: "",
-                crismando.nomeMae ?: "",
-                crismando.relacionamentoResponsavel ?: "",
-                crismando.celularResponsavel ?: "",
+                escaparCsv(crismando.nome),
+                escaparCsv(crismando.fotoUrl),
+                escaparCsv(crismando.dataNascimento),
+                escaparCsv(crismando.cpf?.filter { it.isDigit() }),
+                escaparCsv(crismando.celular),
+                escaparCsv(crismando.cidadeNascimento),
+                escaparCsv(crismando.estadoNascimento),
+                escaparCsv(crismando.paisNascimento ?: "Brasil"),
+                escaparCsv(crismando.endereco),
+                escaparCsv(crismando.cep?.filter { it.isDigit() }),
+                escaparCsv(crismando.cidadeAtual ?: "Santo André"),
+                escaparCsv(crismando.nomePai),
+                escaparCsv(crismando.nomeMae),
+                escaparCsv(crismando.relacionamentoResponsavel),
+                escaparCsv(crismando.celularResponsavel),
                 if (crismando.isBatizado) "S" else "N",
                 if (crismando.batizadoNaDiocese) "S" else "N",
-                crismando.paroquiaBatismo ?: "",
-                crismando.cidadeBatismo ?: "",
+                escaparCsv(crismando.paroquiaBatismo),
+                escaparCsv(crismando.cidadeBatismo),
                 if (crismando.certidaoBatismoEntregue) "S" else "N",
                 if (crismando.temPrimeiraComunhao) "S" else "N",
-                textoBlocos
+                escaparCsv(textoBlocos)
             )
 
             val statusPresencas = datasIso.map { dataStr ->

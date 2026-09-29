@@ -1,7 +1,7 @@
 package com.example.chama.ui.components.presencas
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,23 +32,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.StatusPresenca
 
 @Composable
 fun CardPresencaCrismando(
     crismando: Crismando,
-    estaPresente: Boolean?,
+    status: StatusPresenca,
     selecionado: Boolean,
     onClick: () -> Unit,
     onInfoClick: (() -> Unit)? = null
 ) {
     val corFundo by animateColorAsState(
-        targetValue = if (estaPresente == true)
-            Color(0x4A15981C)
-        else if (estaPresente == false)
-            Color(0x4A9B0A0A)
-        else
-            MaterialTheme.colorScheme.surfaceVariant,
-        label = "AnimacaoCor"
+        targetValue = when (status) {
+            StatusPresenca.PRESENTE -> Color(0x4A15981C)
+            StatusPresenca.FALTA -> Color(0x4A9B0A0A)
+            StatusPresenca.JUSTIFICADO,
+            StatusPresenca.NAO_INSCRITO -> Color(0x59E65100)
+        },
+        label = "AnimacaoCorStatus"
     )
 
     Card(
@@ -68,7 +69,7 @@ fun CardPresencaCrismando(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar / Foto do Crismando (agora clicável)
+            // Avatar / Foto do Crismando
             Box(
                 modifier = Modifier
                     .size(40.dp)
