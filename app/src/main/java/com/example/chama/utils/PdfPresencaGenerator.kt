@@ -357,7 +357,7 @@ object PdfPresencaGenerator {
         }
 
         val dataSufixo = dataLimite.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        val file = File(context.cacheDir, "diario_presencas_${dataSufixo}_${System.currentTimeMillis()}.pdf")
+        val file = File(context.cacheDir, "diario_presencas_${dataSufixo}.pdf")
         FileOutputStream(file).use { out ->
             pdfDocument.writeTo(out)
             out.flush()
