@@ -2,6 +2,7 @@ package com.example.chama.ui.components.painel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,16 @@ import coil.compose.AsyncImage
 import com.example.chama.data.entity.Crismando
 import com.example.chama.ui.screens.CrismandoFaltasInfo
 
+enum class OpcaoFiltroFaltas(val label: String) {
+    TODOS("Todos"),
+    UMA("1"),
+    DUAS("2"),
+    TRES("3"),
+    QUATRO("4"),
+    MAIS_CINCO("+5"),
+    MAIS_DEZ("+10")
+}
+
 @Composable
 fun CardCrismandosPorFaltas(
     lista: List<CrismandoFaltasInfo>,
@@ -46,16 +60,27 @@ fun CardCrismandosPorFaltas(
     modifier: Modifier = Modifier
 ) {
     var expandido by remember { mutableStateOf(false) }
+    var filtroSelecionado by remember { mutableStateOf(OpcaoFiltroFaltas.TODOS) }
 
-    val listaOrdenadaFaltosos = remember(lista) {
-        lista.filter { it.totalFaltas > 0 }
-            .sortedByDescending { it.totalFaltas }
+    // Aplica o filtro de faltas e ordena do maior para o menor
+    val listaFiltradaFaltosos = remember(lista, filtroSelecionado) {
+        lista.filter { item ->
+            when (filtroSelecionado) {
+                OpcaoFiltroFaltas.TODOS -> item.totalFaltas > 0
+                OpcaoFiltroFaltas.UMA -> item.totalFaltas == 1
+                OpcaoFiltroFaltas.DUAS -> item.totalFaltas == 2
+                OpcaoFiltroFaltas.TRES -> item.totalFaltas == 3
+                OpcaoFiltroFaltas.QUATRO -> item.totalFaltas == 4
+                OpcaoFiltroFaltas.MAIS_CINCO -> item.totalFaltas >= 5 // Engloba 5 ou mais (inclusive +10)
+                OpcaoFiltroFaltas.MAIS_DEZ -> item.totalFaltas >= 10   // Apenas 10 ou mais
+            }
+        }.sortedByDescending { it.totalFaltas }
     }
 
     val listaExibida = if (expandido) {
-        listaOrdenadaFaltosos
+        listaFiltradaFaltosos
     } else {
-        listaOrdenadaFaltosos.take(5)
+        listaFiltradaFaltosos.take(5)
     }
 
     Card(
@@ -71,25 +96,26 @@ fun CardCrismandosPorFaltas(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Cabeçalho do Card
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (expandido) "Todos com Faltas" else "Top 5 Mais Faltas",
+                    text = if (expandido) "Crismandos Filtrados" else "Top 5 Mais Faltas",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (listaOrdenadaFaltosos.size > 5) {
+                if (listaFiltradaFaltosos.size > 5) {
                     TextButton(
                         onClick = { expandido = !expandido },
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) {
                         Text(
-                            text = if (expandido) "Ver menos" else "Ver todos (${listaOrdenadaFaltosos.size})",
+                            text = if (expandido) "Ver menos" else "Ver todos (${listaFiltradaFaltosos.size})",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -98,9 +124,42 @@ fun CardCrismandosPorFaltas(
                 }
             }
 
-            if (listaOrdenadaFaltosos.isEmpty()) {
+            // Barra horizontal de chips de filtro (Todos, 1, 2, 3, 4, +5, +10)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OpcaoFiltroFaltas.entries.forEach { opcao ->
+                    val selecionado = filtroSelecionado == opcao
+                    FilterChip(
+                        selected = selecionado,
+                        onClick = {
+                            filtroSelecionado = opcao
+                            expandido = false // Reseta o ver mais ao mudar de filtro
+                        },
+                        label = {
+                            Text(
+                                text = if (opcao == OpcaoFiltroFaltas.TODOS) opcao.label else "${opcao.label} falta(s)"
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    )
+                }
+            }
+
+            // Exibição da Lista ou Mensagem de Vazio
+            if (listaFiltradaFaltosos.isEmpty()) {
                 Text(
-                    text = "Nenhum crismando possui faltas registradas até o momento.",
+                    text = if (filtroSelecionado == OpcaoFiltroFaltas.TODOS) {
+                        "Nenhum crismando possui faltas registradas até o momento."
+                    } else {
+                        "Nenhum crismando encontrado para o filtro selecionado (${filtroSelecionado.label})."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.padding(vertical = 8.dp)
