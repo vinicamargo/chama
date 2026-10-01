@@ -12,6 +12,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -21,9 +22,10 @@ object ZipBackupUtils {
     suspend fun criarZipBackup(
         context: Context,
         conteudoCsv: String,
-        crismandosComFoto: List<Triple<String, String, String?>> // ChaveUnica, Nome, FotoRef
+        crismandosComFoto: List<Triple<String, String, String?>>
     ): File = withContext(Dispatchers.IO) {
-        val zipFile = File(context.cacheDir, "backup_geral_chama.zip")
+        val data = DateProvider.dataDeHoje
+        val zipFile = File(context.cacheDir, "backup_chama_${data}.zip")
         if (zipFile.exists()) zipFile.delete()
 
         ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zos ->

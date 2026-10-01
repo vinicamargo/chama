@@ -139,7 +139,6 @@ fun CardFrequenciaGeral(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Cabeçalho
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -235,7 +234,6 @@ fun CardFrequenciaGeral(
                 }
             }
 
-            // Estatísticas numéricas
             AnimatedContent(
                 targetState = metricasDia,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -346,8 +344,8 @@ fun CardFrequenciaGeral(
                 drawStopIndicator = {}
             )
 
-            // Gráfico de Barras Minimalista
-            if (ultimos5Encontros.size >= 2) {
+            // Gráfico exibido a partir de 1 encontro
+            if (ultimos5Encontros.isNotEmpty()) {
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                     modifier = Modifier.padding(top = 4.dp)
@@ -376,7 +374,8 @@ fun CardFrequenciaGeral(
 }
 
 /**
- * Gráfico minimalista de colunas verticais com detecção precisa de toque direto no Canvas.
+ * Gráfico com distribuição centrada dinâmica.
+ * Se tiver 1, 2, 3 ou 4 barras, elas não esticam até as bordas, mantendo proporção ideal.
  */
 @Composable
 fun GraficoBarrasFrequencia(
@@ -407,19 +406,22 @@ fun GraficoBarrasFrequencia(
 
     Canvas(
         modifier = modifier
-            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .pointerInput(pontos) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val up = waitForUpOrCancellation()
 
-                    if (up != null) {
+                    if (up != null && pontos.isNotEmpty()) {
                         val touchX = up.position.x
                         val width = size.width.toFloat()
-                        val stepX = width / (pontos.size - 1).coerceAtLeast(1)
+
+                        val stepX = (width / pontos.size).coerceAtMost(70.dp.toPx())
+                        val totalContentWidth = stepX * pontos.size
+                        val offsetX = (width - totalContentWidth) / 2f
 
                         val indexMaisProximo = pontos.indices.minByOrNull { index ->
-                            val centroBarraX = index * stepX
+                            val centroBarraX = offsetX + (index * stepX) + (stepX / 2f)
                             kotlin.math.abs(touchX - centroBarraX)
                         }
 
@@ -430,6 +432,8 @@ fun GraficoBarrasFrequencia(
                 }
             }
     ) {
+        if (pontos.isEmpty()) return@Canvas
+
         val width = size.width
         val height = size.height
 
@@ -438,9 +442,13 @@ fun GraficoBarrasFrequencia(
         val graphHeight = height - paddingBottom - paddingTop
         val baseY = height - paddingBottom
 
-        val stepX = width / (pontos.size - 1).coerceAtLeast(1)
-        val barWidth = 40.dp.toPx()
+        val barWidth = 38.dp.toPx()
         val barCornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+
+        // Distribuição em colunas: limita o espaçamento para não criar buracos vazios
+        val stepX = (width / pontos.size).coerceAtMost(70.dp.toPx())
+        val totalContentWidth = stepX * pontos.size
+        val offsetX = (width - totalContentWidth) / 2f
 
         // 1. Linha Guia de Meta (75%)
         val metaY = paddingTop + graphHeight * (1f - (75f / 100f))
@@ -451,9 +459,9 @@ fun GraficoBarrasFrequencia(
             strokeWidth = 1.dp.toPx()
         )
 
-        // 2. Coordenadas
+        // 2. Coordenadas dos Centros
         val coordenadas = pontos.mapIndexed { index, ponto ->
-            val x = index * stepX
+            val x = offsetX + (index * stepX) + (stepX / 2f)
             val normalizado = (ponto.porcentagem / 100f).coerceIn(0f, 1f)
             val y = paddingTop + graphHeight * (1f - (normalizado * progressAnim.value))
             Offset(x, y)
@@ -482,7 +490,7 @@ fun GraficoBarrasFrequencia(
                 cornerRadius = barCornerRadius
             )
 
-            // Quantidade de presentes desenhada dentro da coluna
+            // Quantidade dentro da coluna
             val corTextoInterno = if (isEssaSelecionada) corTextoColuna else corPrimaria
             androidPaint.color = android.graphics.Color.argb(
                 (corTextoInterno.alpha * 255).toInt(),
@@ -502,7 +510,7 @@ fun GraficoBarrasFrequencia(
                 )
             }
 
-            // Data formatada no eixo inferior
+            // Data no eixo inferior
             val corData = if (isEssaSelecionada) corPrimaria else corTextoEixo
             androidPaint.color = android.graphics.Color.argb(
                 (corData.alpha * 255).toInt(),

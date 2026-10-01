@@ -82,7 +82,7 @@ object PdfFichasGenerator {
 
         context.cacheDir.listFiles { _, name -> name.startsWith("fichas_crismandos_") }?.forEach { it.delete() }
 
-        val file = File(context.cacheDir, "fichas_crismandos_${System.currentTimeMillis()}.pdf")
+        val file = File(context.cacheDir, "fichas_crismandos_${DateProvider.dataDeHoje}.pdf")
         FileOutputStream(file).use { out ->
             pdfDocument.writeTo(out)
             out.flush()
