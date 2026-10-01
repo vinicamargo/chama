@@ -250,10 +250,12 @@ fun TelaPainelGerencial(
                 )
 
                 CardFrequenciaGeral(
-                    porcentagemPresenca = metricasGerais.porcentagem,
-                    mediaFaltasPorEncontro = metricasGerais.mediaFaltas
+                    porcentagemGeral = metricasGerais.porcentagem,
+                    mediaFaltasPorEncontro = metricasGerais.mediaFaltas,
+                    encontrosDisponiveis = datasAteHoje,
+                    todasPresencas = todasPresencas,
+                    totalCrismandos = totalCrismandos
                 )
-
                 CardCrismandosPorFaltas(
                     lista = listaCrismandosComFaltas,
                     onCrismandoClick = { crismandoDetalhes = it }
