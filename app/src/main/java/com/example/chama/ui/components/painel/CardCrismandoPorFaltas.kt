@@ -1,5 +1,10 @@
 package com.example.chama.ui.components.painel
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -43,16 +48,6 @@ import coil.compose.AsyncImage
 import com.example.chama.data.entity.Crismando
 import com.example.chama.ui.screens.CrismandoFaltasInfo
 
-enum class OpcaoFiltroFaltas(val label: String) {
-    TODOS("Todos"),
-    UMA("1"),
-    DUAS("2"),
-    TRES("3"),
-    QUATRO("4"),
-    MAIS_CINCO("+5"),
-    MAIS_DEZ("+10")
-}
-
 @Composable
 fun CardCrismandosPorFaltas(
     lista: List<CrismandoFaltasInfo>,
@@ -60,19 +55,22 @@ fun CardCrismandosPorFaltas(
     modifier: Modifier = Modifier
 ) {
     var expandido by remember { mutableStateOf(false) }
-    var filtroSelecionado by remember { mutableStateOf(OpcaoFiltroFaltas.TODOS) }
 
-    // Aplica o filtro de faltas e ordena do maior para o menor
-    val listaFiltradaFaltosos = remember(lista, filtroSelecionado) {
+    // null = desmarcado (exibe todos os botões e todos com faltas > 0)
+    var faltasSelecionadas by remember { mutableStateOf<Int?>(null) }
+    // Define se inclui os que têm mais faltas (>= vs ==)
+    var incluirMaiores by remember { mutableStateOf(false) }
+
+    // Aplica o filtro de faltas
+    val listaFiltradaFaltosos = remember(lista, faltasSelecionadas, incluirMaiores) {
         lista.filter { item ->
-            when (filtroSelecionado) {
-                OpcaoFiltroFaltas.TODOS -> item.totalFaltas > 0
-                OpcaoFiltroFaltas.UMA -> item.totalFaltas == 1
-                OpcaoFiltroFaltas.DUAS -> item.totalFaltas == 2
-                OpcaoFiltroFaltas.TRES -> item.totalFaltas == 3
-                OpcaoFiltroFaltas.QUATRO -> item.totalFaltas == 4
-                OpcaoFiltroFaltas.MAIS_CINCO -> item.totalFaltas >= 5 // Engloba 5 ou mais (inclusive +10)
-                OpcaoFiltroFaltas.MAIS_DEZ -> item.totalFaltas >= 10   // Apenas 10 ou mais
+            val selecionado = faltasSelecionadas
+            if (selecionado == null) {
+                item.totalFaltas > 0
+            } else if (incluirMaiores) {
+                item.totalFaltas >= selecionado
+            } else {
+                item.totalFaltas == selecionado
             }
         }.sortedByDescending { it.totalFaltas }
     }
@@ -103,8 +101,8 @@ fun CardCrismandosPorFaltas(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (expandido) "Crismandos Filtrados" else "Top 5 Mais Faltas",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "Faltas",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,25 +122,37 @@ fun CardCrismandosPorFaltas(
                 }
             }
 
-            // Barra horizontal de chips de filtro (Todos, 1, 2, 3, 4, +5, +10)
+            // Barra de filtros: se selecionado, exibe apenas ele + o botão "+"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OpcaoFiltroFaltas.entries.forEach { opcao ->
-                    val selecionado = filtroSelecionado == opcao
+                // Se nenhum estiver selecionado, exibe todos (5 a 1). Se houver seleção, exibe apenas o selecionado.
+                val opcoesExibidas = remember(faltasSelecionadas) {
+                    if (faltasSelecionadas != null) listOf(faltasSelecionadas!!) else (5 downTo 1).toList()
+                }
+
+                opcoesExibidas.forEach { qtd ->
+                    val isEsseSelecionado = faltasSelecionadas == qtd
+
                     FilterChip(
-                        selected = selecionado,
+                        selected = isEsseSelecionado,
                         onClick = {
-                            filtroSelecionado = opcao
-                            expandido = false // Reseta o ver mais ao mudar de filtro
+                            if (isEsseSelecionado) {
+                                // Clicar nele novamente limpa a seleção e volta todos os botões
+                                faltasSelecionadas = null
+                                incluirMaiores = false
+                            } else {
+                                faltasSelecionadas = qtd
+                                incluirMaiores = false
+                            }
+                            expandido = false
                         },
                         label = {
-                            Text(
-                                text = if (opcao == OpcaoFiltroFaltas.TODOS) opcao.label else "${opcao.label} falta(s)"
-                            )
+                            Text(text = "$qtd falta${if (qtd > 1) "s" else ""}")
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
@@ -150,16 +160,40 @@ fun CardCrismandosPorFaltas(
                         )
                     )
                 }
+
+                // O "+" surge isolado logo ao lado do único botão que restou
+                AnimatedVisibility(
+                    visible = faltasSelecionadas != null,
+                    enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.8f)
+                ) {
+                    FilterChip(
+                        selected = incluirMaiores,
+                        onClick = { incluirMaiores = !incluirMaiores },
+                        label = {
+                            Text(
+                                text = "+",
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
             }
 
             // Exibição da Lista ou Mensagem de Vazio
             if (listaFiltradaFaltosos.isEmpty()) {
+                val textoVazio = when {
+                    faltasSelecionadas == null -> "Nenhum crismando possui faltas registradas até o momento."
+                    incluirMaiores -> "Nenhum crismando com $faltasSelecionadas ou mais faltas."
+                    else -> "Nenhum crismando com exatamente $faltasSelecionadas falta(s)."
+                }
                 Text(
-                    text = if (filtroSelecionado == OpcaoFiltroFaltas.TODOS) {
-                        "Nenhum crismando possui faltas registradas até o momento."
-                    } else {
-                        "Nenhum crismando encontrado para o filtro selecionado (${filtroSelecionado.label})."
-                    },
+                    text = textoVazio,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.padding(vertical = 8.dp)
