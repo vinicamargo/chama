@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
             db.rifaDao()
         )
 
-        NotificacaoAgendador.agendarNotificacaoDiaria(this)
+        NotificacaoAgendador.agendarProximaExecucao(this)
         processarIntentNotificacao(intent)
 
         setContent {

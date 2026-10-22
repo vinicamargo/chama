@@ -1,8 +1,8 @@
 package com.example.chama.utils
 
 import android.content.Context
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.chama.workers.AniversarioWorker
 import java.time.Duration
@@ -12,8 +12,10 @@ import java.util.concurrent.TimeUnit
 
 object NotificacaoAgendador {
 
+    const val WORK_NAME = "verificar_aniversarios_diarios"
+
     fun calcularDelayInicial(
-        agora: LocalDateTime,
+        agora: LocalDateTime = LocalDateTime.now(),
         horarioAlvo: LocalTime = LocalTime.of(8, 0)
     ): Long {
         var proximaExecucao = agora.toLocalDate().atTime(horarioAlvo)
@@ -25,19 +27,16 @@ object NotificacaoAgendador {
         return Duration.between(agora, proximaExecucao).toMillis()
     }
 
-    fun agendarNotificacaoDiaria(context: Context) {
-        val delayInicial = calcularDelayInicial(
-            agora = LocalDateTime.now(),
-            horarioAlvo = LocalTime.of(8, 0)
-        )
+    fun agendarProximaExecucao(context: Context, horarioAlvo: LocalTime = LocalTime.of(8, 0)) {
+        val delayMs = calcularDelayInicial(horarioAlvo = horarioAlvo)
 
-        val workRequest = PeriodicWorkRequestBuilder<AniversarioWorker>(24, TimeUnit.HOURS)
-            .setInitialDelay(delayInicial, TimeUnit.MILLISECONDS)
+        val workRequest = OneTimeWorkRequestBuilder<AniversarioWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
             .build()
 
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            "verificar_aniversarios_diarios",
-            ExistingPeriodicWorkPolicy.UPDATE,
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WORK_NAME,
+            ExistingWorkPolicy.KEEP,
             workRequest
         )
     }
