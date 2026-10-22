@@ -12,7 +12,7 @@ import com.example.chama.BuildConfig
 import com.example.chama.MainActivity
 import com.example.chama.R
 import com.example.chama.data.AppDatabase
-import com.example.chama.utils.NotificacaoAgendador
+import com.example.chama.utils.agendadores.NotificacaoAgendador
 import java.time.LocalDate
 
 class AniversarioWorker(

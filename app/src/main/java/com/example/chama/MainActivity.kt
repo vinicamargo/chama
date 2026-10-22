@@ -35,7 +35,8 @@ import com.example.chama.ui.screens.TelaPainelGerencial
 import com.example.chama.ui.screens.TelaPrincipal
 import com.example.chama.ui.screens.TelaRifas
 import com.example.chama.ui.theme.CHAMATheme
-import com.example.chama.utils.NotificacaoAgendador
+import com.example.chama.utils.BackupAgendador
+import com.example.chama.utils.agendadores.NotificacaoAgendador
 
 class MainActivity : ComponentActivity() {
 
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         )
 
         NotificacaoAgendador.agendarProximaExecucao(this)
+        BackupAgendador.agendarProximaExecucao(this)
         processarIntentNotificacao(intent)
 
         setContent {
