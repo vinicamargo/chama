@@ -25,14 +25,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,11 +81,11 @@ import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogOpc
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosContato
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosPessoais
-import com.example.chama.utils.DataVisualTransformation
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFiliacaoResidencia
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoSacramentos
+import com.example.chama.utils.DataVisualTransformation
 import com.example.chama.utils.FileUtils
 import java.io.File
 import java.time.LocalDate
@@ -104,7 +106,6 @@ fun DetalhesCrismandoContainer(
     listaCrismandos: List<Crismando> = emptyList(),
     onExcluidoComSucesso: () -> Unit = onFechar
 ) {
-    // Estado compartilhado para saber se QUALQUER imagem está expandida no momento
     var imagemExpandidaGlobal by remember { mutableStateOf(false) }
 
     if (listaCrismandos.isNotEmpty()) {
@@ -125,7 +126,6 @@ fun DetalhesCrismandoContainer(
             state = pagerState,
             modifier = modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
-            // Bloqueia o deslizar lateral de todo o carrossel se a imagem estiver expandida
             userScrollEnabled = !imagemExpandidaGlobal
         ) { paginaVirtual ->
             val indexReal = paginaVirtual % total
@@ -211,6 +211,9 @@ private fun DetalhesCrismandoItemCarrossel(
         onAtualizar = { crismandoAtualizado ->
             viewModel.atualizarCrismando(crismandoAtualizado)
         },
+        onAbonarFaltas = {
+            viewModel.abonarFaltasRetroativas(crismando.crismandoId)
+        },
         onVerificarBloco = { bloco ->
             viewModel.checarStatusBloco(bloco, crismando.crismandoId)
         },
@@ -257,6 +260,7 @@ fun DetalhesCrismando(
     onFechar: () -> Unit,
     onExcluir: (Crismando) -> Unit,
     onAtualizar: (Crismando) -> Unit,
+    onAbonarFaltas: () -> Unit = {},
     onVerificarBloco: suspend (numeroBloco: Int) -> StatusBlocoRifa = { StatusBlocoRifa.Disponivel },
     onVincularBloco: (crismandoId: Long, numeroBloco: Int, onError: (String) -> Unit, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     onDesvincularBloco: (numeroBloco: Int) -> Unit = { _ -> },
@@ -266,7 +270,6 @@ fun DetalhesCrismando(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
-    // Estados de edição inline
     var isEditing by remember { mutableStateOf(false) }
 
     var nome by remember(crismando) { mutableStateOf(crismando.nome) }
@@ -313,16 +316,13 @@ fun DetalhesCrismando(
         }.getOrNull()
     }
 
-    // Estados de expansão das seções
     var expandirDadosPessoais by remember { mutableStateOf(false) }
     var expandirContatos by remember { mutableStateOf(false) }
     var expandirFiliacaoResidencia by remember { mutableStateOf(false) }
     var expandirSacramentos by remember { mutableStateOf(false) }
-    var expandirPadrinhos by remember { mutableStateOf(false) }
     var expandirFrequencia by remember { mutableStateOf(false) }
     var expandirRifas by remember { mutableStateOf(false) }
 
-    // Estado para controlar a expansão da imagem em tela cheia
     var imagemExpandida by remember { mutableStateOf(false) }
 
     LaunchedEffect(imagemExpandida) {
@@ -330,6 +330,7 @@ fun DetalhesCrismando(
     }
 
     var showConfirmarExclusaoDialog by remember { mutableStateOf(false) }
+    var showAbonarDialog by remember { mutableStateOf(false) }
     var showOpcoesFotoDialog by remember { mutableStateOf(false) }
     var showVincularBlocoDialog by remember { mutableStateOf(false) }
     var blocoSelecionadoParaAcoes by remember { mutableStateOf<BlocoItemUI?>(null) }
@@ -871,6 +872,17 @@ fun DetalhesCrismando(
                         onToggleExpandir = { expandirFrequencia = !expandirFrequencia }
                     )
 
+                    if (expandirFrequencia && totalPresentes == 0) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { showAbonarDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Abonar Início Tardio (Limpar Faltas)")
+                        }
+                    }
+
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     SecaoRifasVinculadas(
@@ -991,45 +1003,35 @@ fun DetalhesCrismando(
                 }
             }
 
-            // --- TELA CHEIA / ZOOM DA IMAGEM ---
+            // Zoom da Imagem
             if (imagemExpandida) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.95f))
-                        // Bloqueia qualquer gesto de toque/deslize de vazar para o Pager e detecta o clique fora
                         .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = {
-                                    // Clicar fora da imagem fecha a visualização
-                                    imagemExpandida = false
-                                }
-                            )
+                            detectTapGestures(onTap = { imagemExpandida = false })
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Imagem Ocupando Toda a Largura Horizontalmente
                     AsyncImage(
                         model = crismando.fotoUrl,
                         contentDescription = "Foto ampliada de ${crismando.nome}",
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(400.dp)
-                            // Consome o toque na imagem para não fechar o overlay por engano
                             .pointerInput(Unit) {
-                                detectTapGestures(onTap = { /* Não faz nada, apenas consome */ })
+                                detectTapGestures(onTap = { })
                             },
                         contentScale = ContentScale.Crop
                     )
 
-                    // Opções de Trocar ou Remover na parte de baixo
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            // Consome o toque na barra de botões para não fechar o overlay
                             .pointerInput(Unit) {
-                                detectTapGestures(onTap = { /* Não faz nada, apenas consome */ })
+                                detectTapGestures(onTap = { })
                             }
                             .padding(24.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1071,6 +1073,25 @@ fun DetalhesCrismando(
                 }
             }
         }
+    }
+
+    if (showAbonarDialog) {
+        AlertDialog(
+            onDismissRequest = { showAbonarDialog = false },
+            title = { Text(text = "Abonar faltas passadas?", fontWeight = FontWeight.Bold) },
+            text = { Text("Isso transformará todas as faltas antigas deste crismando no status 'Ainda não ingressou', removendo-as do cálculo de assiduidade.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onAbonarFaltas()
+                        showAbonarDialog = false
+                    }
+                ) { Text("Confirmar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAbonarDialog = false }) { Text("Cancelar") }
+            }
+        )
     }
 
     if (showVincularBlocoDialog) {

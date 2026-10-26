@@ -911,4 +911,16 @@ class MainViewModel(
             }
         }
     }
+
+    fun abonarFaltasRetroativas(crismandoId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dataLimite = dataDeHoje.toString()
+            presencaDao.atualizarStatusRetroativo(
+                crismandoId = crismandoId,
+                dataLimite = dataLimite,
+                novoStatus = StatusPresenca.NAO_INSCRITO,
+                statusAtual = StatusPresenca.FALTA
+            )
+        }
+    }
 }

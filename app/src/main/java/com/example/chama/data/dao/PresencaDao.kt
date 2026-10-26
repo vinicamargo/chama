@@ -37,4 +37,12 @@ interface PresencaDao {
 
     @Query("DELETE FROM presencas")
     fun deleteAllPresencas()
+
+    @Query("UPDATE presencas SET status = :novoStatus WHERE crismandoId = :crismandoId AND data < :dataLimite AND status = :statusAtual")
+    fun atualizarStatusRetroativo(
+        crismandoId: Long,
+        dataLimite: String,
+        novoStatus: StatusPresenca,
+        statusAtual: StatusPresenca = StatusPresenca.FALTA
+    )
 }
