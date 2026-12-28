@@ -84,7 +84,12 @@ fun SecaoRifasVinculadas(
                             "Nenhum bloco vinculado"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Ocupa só o espaço que sobrar: o botão "Vincular" mede primeiro
+                        // e nunca é espremido (antes quebrava uma letra por linha).
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
                     )
 
                     TextButton(
@@ -102,7 +107,9 @@ fun SecaoRifasVinculadas(
                             text = "Vincular",
                             color = corDestaque,
                             fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
