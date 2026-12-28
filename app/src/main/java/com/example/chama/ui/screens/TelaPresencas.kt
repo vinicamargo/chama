@@ -134,7 +134,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             // Descarta a snackbar anterior para não enfileirar durante a chamada
             snackbarHostState.currentSnackbarData?.dismiss()
             val resultado = snackbarHostState.showSnackbar(
-                message = "${crismando.nome}: ${novoStatus.descricao.lowercase()}",
+                message = "${crismando.nome}: ${novoStatus.descricao}",
                 actionLabel = "Desfazer",
                 duration = SnackbarDuration.Short
             )

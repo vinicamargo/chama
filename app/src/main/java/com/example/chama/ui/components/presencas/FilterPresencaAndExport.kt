@@ -46,6 +46,9 @@ fun FilterPresencaAndExport(
     val filtroSelecionado by viewModel.filtroPresencaSelecionado
     val totalPresentes by viewModel.totalPresentes.collectAsState()
     val totalAusentes by viewModel.totalAusentes.collectAsState()
+    // Total da turma no chip "Todos": permite conferir presentes + ausentes = total
+    // sem adicionar nenhuma linha nova na tela.
+    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsState().value.size
 
     var mostrarOpcoesExport by remember { mutableStateOf(false) }
 
@@ -57,7 +60,7 @@ fun FilterPresencaAndExport(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ButtonFiltroPresenca(
-            label = "Todos",
+            label = "Todos ($totalCrismandos)",
             icone = null,
             selecionado = filtroSelecionado == FiltroPresenca.TODOS,
             modifier = Modifier.weight(1f)

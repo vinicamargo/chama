@@ -56,7 +56,9 @@ fun ButtonFiltroPresenca(
             }
             Text(
                 text = label,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
