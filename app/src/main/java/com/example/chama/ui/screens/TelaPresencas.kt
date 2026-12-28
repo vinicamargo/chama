@@ -75,7 +75,6 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     val presencas by viewModel.presencasDoDia.collectAsState()
     val textoBusca by viewModel.filtroNomeSelecionado
     val crismandoSelecionado by viewModel.crismandoSelecionado
-    val filtroPresenca by viewModel.filtroPresencaSelecionado
     val dataFiltrada by viewModel.diaSelecionado.collectAsState()
 
     var fabExpandido by remember { mutableStateOf(false) }
@@ -128,6 +127,8 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
         val data = dataFiltrada
         viewModel.definirStatusPresenca(crismando.crismandoId, data, novoStatus)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        // Limpa a busca para já digitar o próximo nome (o teclado continua aberto)
+        if (textoBusca.isNotEmpty()) viewModel.alterarFiltroNome("")
 
         scope.launch {
             // Descarta a snackbar anterior para não enfileirar durante a chamada
@@ -254,24 +255,25 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (filtroPresenca == FiltroPresenca.TODOS) {
-                    OutlinedTextField(
-                        value = textoBusca,
-                        onValueChange = { viewModel.alterarFiltroNome(it) },
-                        label = { Text("Filtrar por nome") },
-                        modifier = Modifier.fillMaxWidth(),
-                        trailingIcon = {
-                            if (textoBusca.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.alterarFiltroNome("") }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Clear,
-                                        contentDescription = "Limpar campo"
-                                    )
-                                }
+                // Visível em todos os filtros: o filtro de nome já é aplicado junto com
+                // Presentes/Ausentes no ViewModel, então o campo precisa estar sempre à vista.
+                OutlinedTextField(
+                    value = textoBusca,
+                    onValueChange = { viewModel.alterarFiltroNome(it) },
+                    label = { Text("Filtrar por nome") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (textoBusca.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.alterarFiltroNome("") }) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Limpar campo"
+                                )
                             }
                         }
-                    )
-                }
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -356,6 +358,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                             viewModel.definirStatusPresenca(it.crismandoId, dataFiltrada, novoStatus)
                             viewModel.selecionarCrismando(null)
                             viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
+                            if (textoBusca.isNotEmpty()) viewModel.alterarFiltroNome("")
                         }
                     },
                     onCancelar = { viewModel.selecionarCrismando(null) }
