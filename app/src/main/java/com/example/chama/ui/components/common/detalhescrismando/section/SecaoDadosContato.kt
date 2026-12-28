@@ -1,8 +1,8 @@
 package com.example.chama.ui.components.common.detalhescrismando.section
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ContactPhone
-import androidx.compose.material.icons.filled.FamilyRestroom
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -27,23 +26,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
 
+private val VerdeWhatsApp = Color(0xFF25D366)
+
+/**
+ * Contatos (crismando e responsável) sempre visíveis nos detalhes, agrupados num
+ * único cartão com atalhos de WhatsApp e ligação. Substitui a antiga seção
+ * recolhível "Contato".
+ */
 @Composable
-fun SecaoDadosContato(
+fun CardsContato(
     crismando: Crismando,
     corDestaque: Color,
-    isExpandido: Boolean,
-    onToggleExpandir: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
 
-    // Resolve o nome direto do responsável com o parentesco para o cabeçalho
+    // Resolve o nome direto do responsável com o parentesco para o título
     val nomeResponsavel = when (crismando.relacionamentoResponsavel?.trim()?.lowercase()) {
         "pai" -> crismando.nomePai?.ifBlank { null }
         "mãe", "mae" -> crismando.nomeMae?.ifBlank { null }
@@ -62,117 +66,124 @@ fun SecaoDadosContato(
         }
     }
 
-    SecaoColapsavelCard(
-        titulo = "Contato",
-        icone = Icons.Default.ContactPhone,
-        corDestaque = corDestaque,
-        isExpandido = isExpandido,
-        onToggleExpandir = onToggleExpandir,
-        modifier = modifier
+    OutlinedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+        )
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // 1. Contato do Crismando
-            ItemContatoCard(
-                icone = Icons.Default.Phone,
-                titulo = "Celular do Crismando",
-                telefone = crismando.celular,
-                corIcone = corDestaque,
-                onLigar = { tel -> context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel"))) },
-                onWhatsApp = { tel -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/55$tel"))) }
-            )
+        LinhaContato(
+            titulo = "Crismando",
+            telefone = crismando.celular,
+            corDestaque = corDestaque,
+            onLigar = { tel -> ligar(context, tel) },
+            onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
+        )
 
-            // 2. Contato do Responsável (Título direto com Nome + Parentesco, sem subtítulo abaixo)
-            ItemContatoCard(
-                icone = Icons.Default.FamilyRestroom,
-                titulo = tituloResponsavel,
-                telefone = crismando.celularResponsavel,
-                corIcone = corDestaque,
-                onLigar = { tel -> context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel"))) },
-                onWhatsApp = { tel -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/55$tel"))) }
-            )
-        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+
+        LinhaContato(
+            titulo = tituloResponsavel,
+            telefone = crismando.celularResponsavel,
+            corDestaque = corDestaque,
+            onLigar = { tel -> ligar(context, tel) },
+            onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
+        )
     }
 }
 
+private fun ligar(context: Context, digitos: String) {
+    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$digitos")))
+}
+
+private fun abrirWhatsApp(context: Context, digitos: String) {
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/55$digitos")))
+}
+
 @Composable
-private fun ItemContatoCard(
-    icone: ImageVector,
+private fun LinhaContato(
     titulo: String,
     telefone: String?,
-    corIcone: Color = MaterialTheme.colorScheme.primary,
+    corDestaque: Color,
     onLigar: (String) -> Unit,
     onWhatsApp: (String) -> Unit
 ) {
     val digitos = telefone?.filter { it.isDigit() } ?: ""
+    val temNumero = digitos.isNotBlank()
     val telefoneFormatado = when (digitos.length) {
         11 -> "(${digitos.substring(0, 2)}) ${digitos.substring(2, 7)}-${digitos.substring(7)}"
         10 -> "(${digitos.substring(0, 2)}) ${digitos.substring(2, 6)}-${digitos.substring(6)}"
-        else -> telefone?.ifBlank { "Não informado" } ?: "Não informado"
+        else -> telefone?.ifBlank { null } ?: "Não informado"
     }
 
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-        )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icone,
-                contentDescription = null,
-                tint = corIcone,
-                modifier = Modifier.size(20.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Text(
+                text = telefoneFormatado,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (temNumero) FontWeight.SemiBold else FontWeight.Normal,
+                // O número nunca quebra: "(11)" e o resto ficam sempre juntos
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                color = if (temNumero) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                }
+            )
+        }
 
-            Spacer(modifier = Modifier.width(12.dp))
+        if (temNumero) {
+            Spacer(modifier = Modifier.width(6.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = titulo,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Botões tonais de 40dp (ícone 22dp), lado a lado
+            FilledTonalIconButton(
+                onClick = { onWhatsApp(digitos) },
+                modifier = Modifier.size(40.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = VerdeWhatsApp.copy(alpha = 0.15f),
+                    contentColor = VerdeWhatsApp
                 )
-                Text(
-                    text = telefoneFormatado,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                    contentDescription = "WhatsApp de $titulo",
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
-            if (digitos.isNotBlank()) {
-                Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    IconButton(
-                        onClick = { onWhatsApp(digitos) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Send,
-                            contentDescription = "WhatsApp",
-                            tint = Color(0xFF25D366),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onLigar(digitos) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Ligar",
-                            tint = corIcone,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+            FilledTonalIconButton(
+                onClick = { onLigar(digitos) },
+                modifier = Modifier.size(40.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = corDestaque.copy(alpha = 0.15f),
+                    contentColor = corDestaque
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Call,
+                    contentDescription = "Ligar para $titulo",
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }

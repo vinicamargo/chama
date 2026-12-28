@@ -31,12 +31,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,7 +83,7 @@ import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogExc
 import com.example.chama.BuildConfig
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogOpcoesFoto
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosContato
+import com.example.chama.ui.components.common.detalhescrismando.section.CardsContato
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosPessoais
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFiliacaoResidencia
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
@@ -318,7 +321,6 @@ fun DetalhesCrismando(
     }
 
     var expandirDadosPessoais by remember { mutableStateOf(false) }
-    var expandirContatos by remember { mutableStateOf(false) }
     var expandirFiliacaoResidencia by remember { mutableStateOf(false) }
     var expandirSacramentos by remember { mutableStateOf(false) }
     var expandirFrequencia by remember { mutableStateOf(false) }
@@ -331,6 +333,7 @@ fun DetalhesCrismando(
     }
 
     var showConfirmarExclusaoDialog by remember { mutableStateOf(false) }
+    var menuOpcoesAberto by remember { mutableStateOf(false) }
     var showAbonarDialog by remember { mutableStateOf(false) }
     var showOpcoesFotoDialog by remember { mutableStateOf(false) }
     var showVincularBlocoDialog by remember { mutableStateOf(false) }
@@ -432,6 +435,42 @@ fun DetalhesCrismando(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
+
+                    // Ações destrutivas ficam no menu ⋮, longe do botão principal "Editar"
+                    if (!isEditing) {
+                        Box {
+                            IconButton(onClick = { menuOpcoesAberto = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "Mais opções"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuOpcoesAberto,
+                                onDismissRequest = { menuOpcoesAberto = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Excluir crismando",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        menuOpcoesAberto = false
+                                        showConfirmarExclusaoDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                     IconButton(onClick = onFechar) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Fechar detalhes")
@@ -831,11 +870,11 @@ fun DetalhesCrismando(
                         )
                     }
                 } else {
-                    SecaoDadosContato(
+                    // Contatos sempre visíveis no topo (antes era uma seção recolhível)
+                    CardsContato(
                         crismando = crismando,
                         corDestaque = corDestaque,
-                        isExpandido = expandirContatos,
-                        onToggleExpandir = { expandirContatos = !expandirContatos }
+                        modifier = Modifier.padding(vertical = 12.dp)
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -978,6 +1017,7 @@ fun DetalhesCrismando(
                             Text("Cancelar")
                         }
                     } else {
+                        // "Editar" é a ação principal; "Excluir" foi para o menu ⋮ do cabeçalho
                         OutlinedButton(
                             onClick = { isEditing = true },
                             modifier = Modifier.weight(1f),
@@ -989,20 +1029,6 @@ fun DetalhesCrismando(
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Editar")
-                        }
-
-                        OutlinedButton(
-                            onClick = { showConfirmarExclusaoDialog = true },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Excluir")
                         }
                     }
                 }
