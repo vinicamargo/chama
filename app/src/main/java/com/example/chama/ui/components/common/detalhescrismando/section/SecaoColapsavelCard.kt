@@ -61,10 +61,13 @@ fun SecaoColapsavelCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // Título na cor do texto (só o ícone na cor de destaque), para os
+                // indicadores à direita ("Pendências", "100%") se destacarem.
+                // Quando a seção está aberta, o título assume a cor de destaque.
                 Text(
                     text = titulo,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = corDestaque
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (isExpandido) corDestaque else MaterialTheme.colorScheme.onSurface
                 )
             }
 
