@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 
 sealed class TipoSacramentoGrafico(val titulo: String) {
@@ -331,24 +332,26 @@ fun CardGraficoSacramentos(
                                     .padding(vertical = 6.dp, horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!crismando.fotoUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = crismando.fotoUrl,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                                    if (!crismando.fotoUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = crismando.fotoUrl,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
 
-                                Spacer(modifier = Modifier.width(10.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                }
 
                                 Text(
                                     text = crismando.nome,

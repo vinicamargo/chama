@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import java.time.LocalDate
 import java.time.Period
@@ -316,24 +317,26 @@ fun CardFaixaEtaria(
                                     .padding(vertical = 6.dp, horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!item.crismando.fotoUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.crismando.fotoUrl,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                                    if (!item.crismando.fotoUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = item.crismando.fotoUrl,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
 
-                                Spacer(modifier = Modifier.width(10.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                }
 
                                 Text(
                                     text = item.crismando.nome,

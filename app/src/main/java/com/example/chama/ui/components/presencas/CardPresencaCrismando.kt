@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -27,10 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 
@@ -42,13 +45,16 @@ fun CardPresencaCrismando(
     onClick: () -> Unit,
     onInfoClick: (() -> Unit)? = null
 ) {
+    // As cores de status são translúcidas; elas são compostas sobre a surface para gerar
+    // um fundo opaco. Com fundo translúcido, a sombra da elevação aparece através do card.
+    val surface = MaterialTheme.colorScheme.surface
     val corFundo by animateColorAsState(
         targetValue = when (status) {
             StatusPresenca.PRESENTE -> Color(0x4A15981C)
             StatusPresenca.FALTA -> Color(0x4A9B0A0A)
             StatusPresenca.JUSTIFICADO,
             StatusPresenca.NAO_INSCRITO -> Color(0x59E65100)
-        },
+        }.compositeOver(surface),
         label = "AnimacaoCorStatus"
     )
 
@@ -70,38 +76,59 @@ fun CardPresencaCrismando(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Avatar / Foto do Crismando
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .then(
-                        if (onInfoClick != null) {
-                            Modifier.clickable { onInfoClick() }
-                        } else {
-                            Modifier
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!crismando.fotoUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = crismando.fotoUrl,
-                        contentDescription = "Foto de ${crismando.nome}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
+            if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .then(
+                            if (onInfoClick != null) {
+                                Modifier.clickable { onInfoClick() }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!crismando.fotoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = crismando.fotoUrl,
+                            contentDescription = "Foto de ${crismando.nome}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+            } else if (onInfoClick != null) {
+                // Sem a feature de foto, o ícone de info ocupa o lugar do avatar
+                // (mesmo tamanho, 40dp) e abre os detalhes do crismando.
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClickLabel = "Ver detalhes") { onInfoClick() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "Detalhes de ${crismando.nome}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+            }
 
             Text(
                 text = crismando.nome,

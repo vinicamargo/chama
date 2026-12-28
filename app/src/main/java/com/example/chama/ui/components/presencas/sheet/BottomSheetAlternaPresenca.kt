@@ -89,7 +89,10 @@ fun BottomSheetAlternaPresenca(
                         onClick = { onEscolherStatus(StatusPresenca.FALTA) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFB71C1C),
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
@@ -101,7 +104,10 @@ fun BottomSheetAlternaPresenca(
                         onClick = { onEscolherStatus(StatusPresenca.PRESENTE) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B5E20))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1B5E20),
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
@@ -113,7 +119,10 @@ fun BottomSheetAlternaPresenca(
                             onClick = { onEscolherStatus(StatusPresenca.JUSTIFICADO) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF57F17))
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFF57F17),
+                                contentColor = Color.White
+                            )
                         ) {
                             Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.padding(horizontal = 4.dp))

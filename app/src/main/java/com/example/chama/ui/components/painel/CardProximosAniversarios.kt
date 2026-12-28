@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -124,31 +125,33 @@ fun CardProximosAniversarios(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Foto ou Ícone
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!item.crismando.fotoUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.crismando.fotoUrl,
-                                        contentDescription = "Foto de ${item.crismando.nome}",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                            if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!item.crismando.fotoUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = item.crismando.fotoUrl,
+                                            contentDescription = "Foto de ${item.crismando.nome}",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
-                            }
 
-                            Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

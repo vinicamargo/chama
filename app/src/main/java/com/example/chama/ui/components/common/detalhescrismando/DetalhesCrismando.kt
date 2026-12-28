@@ -77,6 +77,7 @@ import com.example.chama.ui.StatusBlocoRifa
 import com.example.chama.ui.VinculoBlocoResult
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogExclusaoCrismando
+import com.example.chama.BuildConfig
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogOpcoesFoto
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosContato
@@ -444,38 +445,42 @@ fun DetalhesCrismando(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(135.dp)
-                            .clip(CircleShape)
-                            .background(corDestaque.copy(alpha = 0.2f))
-                            .clickable {
-                                if (!crismando.fotoUrl.isNullOrBlank()) {
-                                    imagemExpandida = true
-                                } else {
-                                    showOpcoesFotoDialog = true
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (!crismando.fotoUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = crismando.fotoUrl,
-                                contentDescription = "Foto de ${crismando.nome}",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.size(68.dp)
-                            )
+                    // Com a feature desligada, o avatar some e, com ele, os únicos gatilhos
+                    // do zoom da imagem e do diálogo de foto (câmera/galeria/remover).
+                    if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                        Box(
+                            modifier = Modifier
+                                .size(135.dp)
+                                .clip(CircleShape)
+                                .background(corDestaque.copy(alpha = 0.2f))
+                                .clickable {
+                                    if (!crismando.fotoUrl.isNullOrBlank()) {
+                                        imagemExpandida = true
+                                    } else {
+                                        showOpcoesFotoDialog = true
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!crismando.fotoUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = crismando.fotoUrl,
+                                    contentDescription = "Foto de ${crismando.nome}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(68.dp)
+                                )
+                            }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
 
                     if (!isEditing) {
                         Text(
