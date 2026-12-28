@@ -38,6 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,12 +49,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.example.chama.FiltroPresenca
+import kotlinx.coroutines.launch
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
@@ -100,6 +108,40 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     }
 
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Toque único: alterna entre Presente e Falta, com opção de desfazer.
+    // Status especiais (Justificado / Não Inscrito) não são sobrescritos por um toque:
+    // nesses casos abre o sheet com as opções completas.
+    fun alternarPresencaRapida(crismando: Crismando, statusAtual: StatusPresenca) {
+        val novoStatus = when (statusAtual) {
+            StatusPresenca.PRESENTE -> StatusPresenca.FALTA
+            StatusPresenca.FALTA -> StatusPresenca.PRESENTE
+            StatusPresenca.JUSTIFICADO,
+            StatusPresenca.NAO_INSCRITO -> {
+                viewModel.selecionarCrismando(crismando)
+                return
+            }
+        }
+        val data = dataFiltrada
+        viewModel.definirStatusPresenca(crismando.crismandoId, data, novoStatus)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+
+        scope.launch {
+            // Descarta a snackbar anterior para não enfileirar durante a chamada
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val resultado = snackbarHostState.showSnackbar(
+                message = "${crismando.nome}: ${novoStatus.descricao.lowercase()}",
+                actionLabel = "Desfazer",
+                duration = SnackbarDuration.Short
+            )
+            if (resultado == SnackbarResult.ActionPerformed) {
+                viewModel.definirStatusPresenca(crismando.crismandoId, data, statusAtual)
+            }
+        }
+    }
 
     val importCrismandoLauncher = rememberLauncherForActivityResult (
         contract = ActivityResultContracts.OpenDocument()
@@ -115,6 +157,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             AnimatedVisibility(
                 visible = crismandoSelecionado == null && crismandoDetalhes == null,
@@ -276,8 +319,18 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                 status = statusCrismando,
                                 selecionado = crismando == crismandoSelecionado,
                                 onClick = {
-                                    viewModel.selecionarCrismando(crismando)
                                     fabExpandido = false
+                                    if (crismandoSelecionado != null) {
+                                        // Com o sheet aberto, o toque só fecha o sheet
+                                        viewModel.selecionarCrismando(null)
+                                    } else {
+                                        alternarPresencaRapida(crismando, statusCrismando)
+                                    }
+                                },
+                                onLongClick = {
+                                    fabExpandido = false
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.selecionarCrismando(crismando)
                                 },
                                 onInfoClick = {
                                     crismandoDetalhes = crismando
