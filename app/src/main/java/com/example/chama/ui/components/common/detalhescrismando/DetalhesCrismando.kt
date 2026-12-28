@@ -29,6 +29,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -44,6 +46,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -100,6 +105,14 @@ data class BlocoItemUI(
     val estaPago: Boolean
 )
 
+/** Posição no carrossel de detalhes e ações para ir ao anterior/próximo crismando. */
+data class NavegacaoCrismandos(
+    val posicao: Int,
+    val total: Int,
+    val onAnterior: () -> Unit,
+    val onProximo: () -> Unit
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetalhesCrismandoContainer(
@@ -125,6 +138,7 @@ fun DetalhesCrismandoContainer(
             initialPage = paginaInicialVirtual,
             pageCount = { contagemVirtual }
         )
+        val scope = rememberCoroutineScope()
 
         HorizontalPager(
             state = pagerState,
@@ -148,7 +162,13 @@ fun DetalhesCrismandoContainer(
                     onExcluidoComSucesso = onExcluidoComSucesso,
                     onImagemExpandidaMudou = { expandida ->
                         imagemExpandidaGlobal = expandida
-                    }
+                    },
+                    navegacao = NavegacaoCrismandos(
+                        posicao = indexReal + 1,
+                        total = total,
+                        onAnterior = { scope.launch { pagerState.animateScrollToPage(paginaVirtual - 1) } },
+                        onProximo = { scope.launch { pagerState.animateScrollToPage(paginaVirtual + 1) } }
+                    )
                 )
             }
         }
@@ -171,7 +191,8 @@ private fun DetalhesCrismandoItemCarrossel(
     onFechar: () -> Unit,
     onExcluidoComSucesso: () -> Unit,
     modifier: Modifier = Modifier,
-    onImagemExpandidaMudou: (Boolean) -> Unit
+    onImagemExpandidaMudou: (Boolean) -> Unit,
+    navegacao: NavegacaoCrismandos? = null
 ) {
     val listaRifas by viewModel.listaRifas.collectAsState()
     val diasComChamada by viewModel.diasComChamada.collectAsState()
@@ -247,7 +268,8 @@ private fun DetalhesCrismandoItemCarrossel(
                 viewModel.alternarPagamentoRifa(rifaExemplo)
             }
         },
-        onImagemExpandidaMudou = onImagemExpandidaMudou
+        onImagemExpandidaMudou = onImagemExpandidaMudou,
+        navegacao = navegacao
     )
 }
 
@@ -269,12 +291,14 @@ fun DetalhesCrismando(
     onVincularBloco: (crismandoId: Long, numeroBloco: Int, onError: (String) -> Unit, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     onDesvincularBloco: (numeroBloco: Int) -> Unit = { _ -> },
     onAlternarPagamentoBloco: (numeroBloco: Int, estaPagoAtual: Boolean) -> Unit = { _, _ -> },
-    onImagemExpandidaMudou: (Boolean) -> Unit
+    onImagemExpandidaMudou: (Boolean) -> Unit,
+    navegacao: NavegacaoCrismandos? = null
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
     var isEditing by remember { mutableStateOf(false) }
+    val mostrarNavegacao = !isEditing && navegacao != null && navegacao.total > 1
 
     var nome by remember(crismando) { mutableStateOf(crismando.nome) }
     var cpf by remember(crismando) { mutableStateOf(crismando.cpf ?: "") }
@@ -524,13 +548,54 @@ fun DetalhesCrismando(
                     if (!isEditing) {
                         Text(
                             text = crismando.nome,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
+
+                        // Indicador "‹ 12 de 60 ›": mostra que dá para deslizar entre
+                        // crismandos; as setas também navegam (o carrossel é circular).
+                        if (mostrarNavegacao) {
+                            // 8dp acima + ~4dp do respiro da fonte do nome ≈ 12dp abaixo até o divisor
+                            Row(
+                                modifier = Modifier.padding(top = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Botões de 32dp (em vez dos 48dp padrão) para a barra ficar compacta
+                                IconButton(
+                                    onClick = navegacao.onAnterior,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronLeft,
+                                        contentDescription = "Crismando anterior",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "${navegacao.posicao} de ${navegacao.total}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                IconButton(
+                                    onClick = navegacao.onProximo,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = "Próximo crismando",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // Com a barra de navegação, 12dp deixa a barra centralizada entre nome e divisor
+                Spacer(modifier = Modifier.height(if (mostrarNavegacao) 12.dp else 16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 if (isEditing) {

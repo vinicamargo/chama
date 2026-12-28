@@ -14,13 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -66,33 +65,34 @@ fun CardsContato(
         }
     }
 
-    OutlinedCard(
+    // Sem borda: só um fundo suave agrupa os dois contatos
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-        )
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ) {
-        LinhaContato(
-            titulo = "Crismando",
-            telefone = crismando.celular,
-            corDestaque = corDestaque,
-            onLigar = { tel -> ligar(context, tel) },
-            onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
-        )
+        Column {
+            LinhaContato(
+                titulo = "Crismando",
+                telefone = crismando.celular,
+                corDestaque = corDestaque,
+                onLigar = { tel -> ligar(context, tel) },
+                onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
+            )
 
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
 
-        LinhaContato(
-            titulo = tituloResponsavel,
-            telefone = crismando.celularResponsavel,
-            corDestaque = corDestaque,
-            onLigar = { tel -> ligar(context, tel) },
-            onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
-        )
+            LinhaContato(
+                titulo = tituloResponsavel,
+                telefone = crismando.celularResponsavel,
+                corDestaque = corDestaque,
+                onLigar = { tel -> ligar(context, tel) },
+                onWhatsApp = { tel -> abrirWhatsApp(context, tel) }
+            )
+        }
     }
 }
 
