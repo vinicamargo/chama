@@ -6,6 +6,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -44,6 +45,18 @@ fun FilterSelecaoData(
 
     var isDropdownExpanded by remember { mutableStateOf(false) }
 
+    // Aviso quando a data selecionada não é o encontro mais recente, para evitar
+    // marcar presença num encontro antigo sem perceber. Fica dentro do próprio campo
+    // (rótulo + cor), sem ocupar espaço extra na tela.
+    val encontroMaisRecente = diasDeCrisma.lastOrNull()
+    val dataSelecionada = remember(diaSelecionadoString) {
+        runCatching { LocalDate.parse(diaSelecionadoString) }.getOrNull()
+    }
+    val isEncontroAnterior = encontroMaisRecente != null &&
+        dataSelecionada != null &&
+        dataSelecionada != encontroMaisRecente
+    val formatterCurto = remember { DateTimeFormatter.ofPattern("dd/MM") }
+
     val textoExibicao = remember(diaSelecionadoString) {
         if (diaSelecionadoString.isNotBlank()) {
             runCatching {
@@ -66,13 +79,35 @@ fun FilterSelecaoData(
             value = textoExibicao,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Data da lista") },
+            label = {
+                if (isEncontroAnterior) {
+                    Text("Encontro anterior · o mais recente é ${encontroMaisRecente.format(formatterCurto)}")
+                } else {
+                    Text("Data da lista")
+                }
+            },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDropdownExpanded) },
-            colors = ExposedDropdownMenuDefaults.textFieldColors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent
-            ),
+            colors = if (isEncontroAnterior) {
+                ExposedDropdownMenuDefaults.textFieldColors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    focusedTextColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    focusedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    focusedTrailingIconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    unfocusedTrailingIconColor = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            } else {
+                ExposedDropdownMenuDefaults.textFieldColors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent
+                )
+            },
             shape = RoundedCornerShape(12.dp)
         )
 

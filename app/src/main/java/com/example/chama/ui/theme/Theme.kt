@@ -15,6 +15,8 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = VinhoOnPrimaryDark,
     primaryContainer = VinhoPrimaryContainerDark,
     onPrimaryContainer = VinhoOnPrimaryContainerDark,
+    // Ação da snackbar ("Desfazer") sobre fundo claro
+    inversePrimary = VinhoPrimary,
     secondary = RosadoSecondaryDark,
     onSecondary = RosadoOnSecondaryDark,
     secondaryContainer = RosadoSecondaryContainerDark,
@@ -30,6 +32,8 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = VinhoOnPrimary,
     primaryContainer = VinhoPrimaryContainer,
     onPrimaryContainer = VinhoOnPrimaryContainer,
+    // Ação da snackbar ("Desfazer") sobre fundo escuro
+    inversePrimary = VinhoPrimaryDark,
     secondary = RosadoSecondary,
     onSecondary = RosadoOnSecondary,
     secondaryContainer = RosadoSecondaryContainer,

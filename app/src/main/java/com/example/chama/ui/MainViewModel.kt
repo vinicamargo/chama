@@ -93,7 +93,10 @@ class MainViewModel(
                         diaSelecionado.value = if (dias.contains(ultimoDomingo)) {
                             ultimoDomingo
                         } else {
-                            diasOrdenados.first()
+                            // Sem chamada no último domingo (feriado, recesso): abre no encontro
+                            // mais recente até hoje, e não no primeiro do ano.
+                            diasOrdenados.lastOrNull { it <= dataDeHoje.toString() }
+                                ?: diasOrdenados.first()
                         }
                     }
                 }
