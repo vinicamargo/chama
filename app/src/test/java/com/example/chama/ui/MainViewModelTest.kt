@@ -969,6 +969,147 @@ class MainViewModelTest {
         assertTrue(csv.contains("F"))
     }
 
+    // region importarNovoCrismandoCsv
+
+    private val cabecalhoCsvNovo = listOf(
+        "Nome", "FotoUrl", "DataNascimento", "CPF", "Celular",
+        "CidadeNascimento", "EstadoNascimento", "PaisNascimento",
+        "Endereco", "CEP", "CidadeAtual", "NomePai", "NomeMae",
+        "RelacionamentoResponsavel", "CelularResponsavel",
+        "IsBatizado", "BatizadoNaDiocese", "ParoquiaBatismo", "CidadeBatismo",
+        "CertidaoBatismoEntregue", "TemPrimeiraComunhao", "BlocosRifa", "20/09/26", "27/09/26"
+    ).joinToString(",")
+
+    private fun contextoComCsv(conteudo: String): Pair<Context, Uri> {
+        val arquivo = Files.createTempFile("novo_crismando", ".csv").toFile()
+        arquivo.writeText(conteudo, Charsets.UTF_8)
+        val mockContext = mockk<Context>(relaxed = true)
+        val mockUri = mockk<Uri>()
+        every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(arquivo) }
+        return mockContext to mockUri
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_completo_criaRifasVinculaBlocoEPresencas() = runTest {
+        subscribeToFlows()
+        advanceUntilIdle()
+
+        val linha = listOf(
+            "ana souza", "", "03/02/2010", "123.456.789-00", "(11) 98888-7777",
+            "Santo André", "SP", "", "Rua A, 10", "09000-000", "",
+            "jose souza", "maria souza", "Mãe", "11977776666",
+            "1", "N", "Paróquia X", "Mauá", "S", "N", "3", "J", "-"
+        ).joinToString(",") { if (it.contains(",")) "\"$it\"" else it }
+        val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n$linha\n")
+
+        coEvery { crismandoDao.inserir(any()) } returns 60L
+        coEvery { rifaDao.getMaiorNumeroRifa() } returns 10
+        var idCriado: Long? = null
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri, onSucesso = { idCriado = it })
+        advanceUntilIdle()
+
+        assertEquals(60L, idCriado)
+        coVerify {
+            crismandoDao.inserir(match {
+                it.cpf == "12345678900" &&
+                    it.paisNascimento == "Brasil" &&
+                    it.cidadeAtual == "Santo André" &&
+                    it.cep == "09000000" &&
+                    it.isBatizado && !it.batizadoNaDiocese &&
+                    it.certidaoBatismoEntregue && !it.temPrimeiraComunhao &&
+                    it.paroquiaBatismo == "Paróquia X" &&
+                    it.endereco == "Rua A, 10"
+            })
+        }
+        coVerify { vendedorDao.inserirVendedor(Vendedor(vendedorId = 60L, tipo = TipoVendedor.CRISMANDO)) }
+        coVerify { rifaDao.inserirRifas(match { it.size == 20 && it.first().numero == 11 && it.last().bloco == 3 }) }
+        coVerify { rifaDao.vincularVendedorAoBloco(60L, 3) }
+        coVerify {
+            presencaDao.gerarListaPresenca(match { lista ->
+                lista.size == 2 &&
+                    lista.first { it.data == "2026-09-20" }.status == StatusPresenca.JUSTIFICADO &&
+                    lista.first { it.data == "2026-09-27" }.status == StatusPresenca.NAO_INSCRITO
+            })
+        }
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_blocoJaExistenteEPresenteSemCabecalhoDeDatas() = runTest {
+        subscribeToFlows()
+        advanceUntilIdle()
+
+        val cabecalhoSemDatas = cabecalhoCsvNovo.substringBefore(",20/09/26")
+        val linha = "Bruno Lima" + ",".repeat(21) + "1"
+        val (ctx, uri) = contextoComCsv("$cabecalhoSemDatas\n$linha\n")
+
+        coEvery { crismandoDao.inserir(any()) } returns 61L
+        coEvery { rifaDao.getMaiorNumeroRifa() } returns 50
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { rifaDao.inserirRifas(any()) }
+        coVerify { rifaDao.vincularVendedorAoBloco(61L, 1) }
+        // Sem datas no CSV: todas as datas do app entram como FALTA
+        coVerify {
+            presencaDao.gerarListaPresenca(match { lista ->
+                lista.size == 2 && lista.all { it.status == StatusPresenca.FALTA }
+            })
+        }
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_apenasCabecalho_naoInsere() = runTest {
+        val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n")
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { crismandoDao.inserir(any()) }
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_nomeEmBranco_naoInsere() = runTest {
+        val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n,,2010-01-01\n")
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { crismandoDao.inserir(any()) }
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_erroNaLeitura_chamaOnError() = runTest {
+        val mockContext = mockk<Context>(relaxed = true)
+        val mockUri = mockk<Uri>()
+        every { mockContext.contentResolver.openInputStream(mockUri) } throws RuntimeException("falha")
+        var erro: Exception? = null
+
+        viewModel.importarNovoCrismandoCsv(mockContext, mockUri, onError = { erro = it })
+        advanceUntilIdle()
+
+        assertEquals("falha", erro?.message)
+        coVerify(exactly = 0) { crismandoDao.inserir(any()) }
+    }
+
+    // endregion
+
+    @Test
+    fun testAbonarFaltasRetroativas_viraNaoInscritoAteHoje() = runTest {
+        viewModel.abonarFaltasRetroativas(7L)
+        advanceUntilIdle()
+
+        coVerify {
+            presencaDao.atualizarStatusRetroativo(
+                crismandoId = 7L,
+                dataLimite = any(),
+                novoStatus = StatusPresenca.NAO_INSCRITO,
+                statusAtual = StatusPresenca.FALTA
+            )
+        }
+    }
+
     private fun colunaDaLinha(csv: String, nome: String, indice: Int): String? =
         csv.lines().firstOrNull { it.startsWith(nome) }?.split(",")?.getOrNull(indice)
 }

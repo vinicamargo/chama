@@ -241,7 +241,10 @@ sonar {
                 "**/ui/screens/**",
                 "**/navigation/**",
                 "**/PdfPresencaGenerator*.*",
-                "**/NotificacaoAgendador*.*"
+                "**/PdfFichasGenerator*.*",
+                "**/NotificacaoAgendador*.*",
+                "**/BackupAgendador*.*",
+                "**/BackupWorker*.*"
             ).joinToString(",")
         )
     }

@@ -916,7 +916,7 @@ class MainViewModel(
     }
 
     fun abonarFaltasRetroativas(crismandoId: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             val dataLimite = dataDeHoje.toString()
             presencaDao.atualizarStatusRetroativo(
                 crismandoId = crismandoId,
