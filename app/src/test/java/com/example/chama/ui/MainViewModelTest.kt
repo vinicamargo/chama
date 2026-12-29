@@ -12,6 +12,7 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.utils.TipoVendedor
 import io.mockk.coEvery
@@ -74,8 +75,8 @@ class MainViewModelTest {
 
         crismandosFlow.value = listOf(crismandoMock1, crismandoMock2)
         presencasPorDataFlow.value = listOf(
-            Presenca(crismandoId = 1L, data = "2026-09-20", estaPresente = true),
-            Presenca(crismandoId = 2L, data = "2026-09-20", estaPresente = false)
+            Presenca(crismandoId = 1L, data = "2026-09-20", status = StatusPresenca.PRESENTE),
+            Presenca(crismandoId = 2L, data = "2026-09-20", status = StatusPresenca.FALTA)
         )
         diasComChamadaFlow.value = listOf("2026-09-20", "2026-09-27")
         vendedoresFlow.value = emptyList()
@@ -135,7 +136,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testInit_comDiasSemUltimoDomingo_selecionaPrimeiroDia() = runTest {
+    fun testInit_comDiasSemUltimoDomingo_selecionaEncontroMaisRecente() = runTest {
         val mockPresencaDao = mockk<PresencaDao>(relaxed = true)
         coEvery { mockPresencaDao.buscarDiasComPresencas() } returns flowOf(listOf("2025-01-01", "2025-01-08"))
         coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
@@ -143,7 +144,8 @@ class MainViewModelTest {
         val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, testDispatcher)
         advanceUntilIdle()
 
-        assertEquals("2025-01-01", localViewModel.diaSelecionado.value)
+        // Sem o último domingo na lista, cai no encontro mais recente até hoje
+        assertEquals("2025-01-08", localViewModel.diaSelecionado.value)
     }
 
     @Test
@@ -309,7 +311,7 @@ class MainViewModelTest {
         }
         coVerify(timeout = 2000) {
             presencaDao.gerarListaPresenca(match {
-                it.size == 2 && it.all { p -> p.crismandoId == 100L && !p.estaPresente }
+                it.size == 2 && it.all { p -> p.crismandoId == 100L && p.status == StatusPresenca.FALTA }
             })
         }
     }
@@ -334,28 +336,38 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testAlternarPresenca_quandoPresente_mudaParaAusente() = runTest {
-        coEvery { presencaDao.buscarPresencaDoDiaPorCrismando(1L, "2026-09-20") } returns true
-
-        viewModel.alternarPresenca(1L, "2026-09-20")
+    fun testDefinirStatusPresenca_falta() = runTest {
+        viewModel.definirStatusPresenca(1L, "2026-09-20", StatusPresenca.FALTA)
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) { presencaDao.atualizarPresenca(1L, "2026-09-20", false) }
+        coVerify(timeout = 2000) {
+            presencaDao.atualizarPresenca(1L, "2026-09-20", StatusPresenca.FALTA)
+        }
     }
 
     @Test
-    fun testAlternarPresenca_quandoAusente_mudaParaPresente() = runTest {
-        coEvery { presencaDao.buscarPresencaDoDiaPorCrismando(2L, "2026-09-20") } returns false
-
-        viewModel.alternarPresenca(2L, "2026-09-20")
+    fun testDefinirStatusPresenca_presente() = runTest {
+        viewModel.definirStatusPresenca(2L, "2026-09-20", StatusPresenca.PRESENTE)
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) { presencaDao.atualizarPresenca(2L, "2026-09-20", true) }
+        coVerify(timeout = 2000) {
+            presencaDao.atualizarPresenca(2L, "2026-09-20", StatusPresenca.PRESENTE)
+        }
+    }
+
+    @Test
+    fun testDefinirStatusPresenca_justificado() = runTest {
+        viewModel.definirStatusPresenca(2L, "2026-09-20", StatusPresenca.JUSTIFICADO)
+        advanceUntilIdle()
+
+        coVerify(timeout = 2000) {
+            presencaDao.atualizarPresenca(2L, "2026-09-20", StatusPresenca.JUSTIFICADO)
+        }
     }
 
     @Test
     fun testObterTodasPresencasAtualizadas() = runTest {
-        val presencas = listOf(Presenca(crismandoId = 1L, data = "2026-09-20", estaPresente = true))
+        val presencas = listOf(Presenca(crismandoId = 1L, data = "2026-09-20", status = StatusPresenca.PRESENTE))
         coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns presencas
 
         val resultado = viewModel.obterTodasPresencasAtualizadas()
@@ -521,8 +533,8 @@ class MainViewModelTest {
     @Test
     fun testExportarBackupCompletoCSV() = runTest {
         coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns listOf(
-            Presenca(crismandoId = 1L, data = "2026-09-20", estaPresente = true),
-            Presenca(crismandoId = 2L, data = "2026-09-20", estaPresente = false)
+            Presenca(crismandoId = 1L, data = "2026-09-20", status = StatusPresenca.PRESENTE),
+            Presenca(crismandoId = 2L, data = "2026-09-20", status = StatusPresenca.FALTA)
         )
         rifasFlow.value = listOf(Rifa(numero = 1, bloco = 1, vendedorId = 1L))
 
@@ -534,7 +546,7 @@ class MainViewModelTest {
         assertTrue(csv.startsWith("\uFEFF"))
         assertTrue(csv.contains("Lucas Cavalcanti"))
         assertTrue(csv.contains("Mariana Costa"))
-        assertTrue(csv.contains("\"1\""))
+        assertEquals("1", colunaDaLinha(csv, "Lucas Cavalcanti", 21))
     }
 
     @Test
@@ -552,7 +564,7 @@ class MainViewModelTest {
         val zip = viewModel.exportarBackupCompletoZip(mockContext)
 
         assertTrue(zip.exists())
-        assertEquals("backup_geral_chama.zip", zip.name)
+        assertTrue(zip.name.matches(Regex("""backup_chama_\d{4}-\d{2}-\d{2}\.zip""")))
     }
 
     @Test
@@ -598,7 +610,7 @@ class MainViewModelTest {
         coVerify(timeout = 2000) { vendedorDao.inserirVendedor(Vendedor(vendedorId = 50L, tipo = TipoVendedor.CRISMANDO)) }
         verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 1) }
         verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 2) }
-        coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.first().estaPresente }) }
+        coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.first().status == StatusPresenca.PRESENTE }) }
     }
 
     @Test
@@ -750,7 +762,7 @@ class MainViewModelTest {
             })
         }
         coVerify(timeout = 2000) {
-            presencaDao.gerarListaPresenca(match { it.first().estaPresente })
+            presencaDao.gerarListaPresenca(match { it.first().status == StatusPresenca.PRESENTE })
         }
     }
 
@@ -938,7 +950,7 @@ class MainViewModelTest {
         rifasFlow.value = listOf(Rifa(numero = 1, bloco = 5, vendedorId = 10L))
 
         coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns listOf(
-            Presenca(crismandoId = 10L, data = "2026-09-20", estaPresente = false)
+            Presenca(crismandoId = 10L, data = "2026-09-20", status = StatusPresenca.FALTA)
         )
 
         subscribeToFlows()
@@ -953,7 +965,10 @@ class MainViewModelTest {
         assertTrue(csv.contains("Mae da Ana"))
         assertTrue(csv.contains("11977776666"))
         assertTrue(csv.contains(",N,S,Paróquia São José,,S,N,"))
-        assertTrue(csv.contains("\"5\""))
+        assertEquals("5", colunaDaLinha(csv, "Ana Completa", 21))
         assertTrue(csv.contains("F"))
     }
+
+    private fun colunaDaLinha(csv: String, nome: String, indice: Int): String? =
+        csv.lines().firstOrNull { it.startsWith(nome) }?.split(",")?.getOrNull(indice)
 }

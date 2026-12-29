@@ -22,6 +22,7 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkAll
+import com.example.chama.utils.agendadores.NotificacaoAgendador
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,6 +48,9 @@ class AniversarioWorkerTest {
     @Before
     fun setUp() {
         mockkObject(AppDatabase.Companion)
+        // O worker reagenda a próxima execução via WorkManager, indisponível no teste JVM
+        mockkObject(NotificacaoAgendador)
+        every { NotificacaoAgendador.agendarProximaExecucao(any(), any()) } just runs
         every { AppDatabase.getDatabase(any()) } returns database
         every { database.crismandoDao() } returns crismandoDao
 
