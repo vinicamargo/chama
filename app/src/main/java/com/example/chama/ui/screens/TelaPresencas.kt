@@ -320,10 +320,16 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                 crismando = crismando,
                                 status = statusCrismando,
                                 selecionado = crismando == crismandoSelecionado,
+                                // Toque simples não altera presença (evita marcações acidentais
+                                // ao rolar a lista); só fecha o sheet/FAB se estiverem abertos.
                                 onClick = {
                                     fabExpandido = false
+                                    if (crismandoSelecionado != null) viewModel.selecionarCrismando(null)
+                                },
+                                onDoubleClick = {
+                                    fabExpandido = false
                                     if (crismandoSelecionado != null) {
-                                        // Com o sheet aberto, o toque só fecha o sheet
+                                        // Com o sheet aberto, o gesto só fecha o sheet
                                         viewModel.selecionarCrismando(null)
                                     } else {
                                         alternarPresencaRapida(crismando, statusCrismando)

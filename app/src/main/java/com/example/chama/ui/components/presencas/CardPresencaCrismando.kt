@@ -46,7 +46,8 @@ fun CardPresencaCrismando(
     selecionado: Boolean,
     onClick: () -> Unit,
     onInfoClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null
 ) {
     // As cores de status são translúcidas; elas são compostas sobre a surface para gerar
     // um fundo opaco. Com fundo translúcido, a sombra da elevação aparece através do card.
@@ -68,7 +69,8 @@ fun CardPresencaCrismando(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
-                onLongClickLabel = "Mais opções de presença"
+                onLongClickLabel = "Mais opções de presença",
+                onDoubleClick = onDoubleClick
             ),
         colors = CardDefaults.cardColors(containerColor = corFundo),
         elevation = CardDefaults.cardElevation(
