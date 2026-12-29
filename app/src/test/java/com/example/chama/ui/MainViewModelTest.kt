@@ -1060,6 +1060,26 @@ class MainViewModelTest {
     }
 
     @Test
+    fun testImportarNovoCrismandoCsv_siglasAlternativasDePresenca() = runTest {
+        subscribeToFlows()
+        advanceUntilIdle()
+
+        val linha = "Carla Dias" + ",".repeat(21) + ",p,•"
+        val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n$linha\n")
+        coEvery { crismandoDao.inserir(any()) } returns 62L
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { rifaDao.vincularVendedorAoBloco(62L, any()) }
+        coVerify {
+            presencaDao.gerarListaPresenca(match { lista ->
+                lista.size == 2 && lista.all { it.status == StatusPresenca.PRESENTE }
+            })
+        }
+    }
+
+    @Test
     fun testImportarNovoCrismandoCsv_apenasCabecalho_naoInsere() = runTest {
         val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n")
 

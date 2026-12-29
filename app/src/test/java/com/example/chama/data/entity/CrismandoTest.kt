@@ -52,4 +52,46 @@ class CrismandoTest {
         )
         Assert.assertFalse(regular.batismoPendenteDocumentacao)
     }
+
+    @Test
+    fun batismoPendenteDocumentacao_todosOsRamos() {
+        // Não batizado: nunca pendente
+        Assert.assertFalse(Crismando(nome = "A", isBatizado = false).batismoPendenteDocumentacao)
+
+        // Batizado na diocese: pendente só sem paróquia
+        Assert.assertTrue(
+            Crismando(nome = "B", isBatizado = true, batizadoNaDiocese = true, paroquiaBatismo = " ")
+                .batismoPendenteDocumentacao
+        )
+        Assert.assertTrue(
+            Crismando(nome = "C", isBatizado = true, batizadoNaDiocese = true, paroquiaBatismo = null)
+                .batismoPendenteDocumentacao
+        )
+
+        // Fora da diocese: pendente sem certidão entregue e sem arquivo da certidão
+        Assert.assertTrue(
+            Crismando(
+                nome = "D", isBatizado = true, batizadoNaDiocese = false,
+                certidaoBatismoEntregue = false, certidaoBatismoUrl = null
+            ).batismoPendenteDocumentacao
+        )
+        Assert.assertTrue(
+            Crismando(
+                nome = "E", isBatizado = true, batizadoNaDiocese = false,
+                certidaoBatismoEntregue = false, certidaoBatismoUrl = ""
+            ).batismoPendenteDocumentacao
+        )
+        Assert.assertFalse(
+            Crismando(
+                nome = "F", isBatizado = true, batizadoNaDiocese = false,
+                certidaoBatismoEntregue = true, certidaoBatismoUrl = null
+            ).batismoPendenteDocumentacao
+        )
+        Assert.assertFalse(
+            Crismando(
+                nome = "G", isBatizado = true, batizadoNaDiocese = false,
+                certidaoBatismoEntregue = false, certidaoBatismoUrl = "file://certidao.pdf"
+            ).batismoPendenteDocumentacao
+        )
+    }
 }
