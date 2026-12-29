@@ -10,6 +10,16 @@ val localProperties = Properties().apply {
 val mockHojeProp = localProperties.getProperty("MOCK_HOJE_DEV", "").replace("\"", "")
 val mockHojeDev = "\"$mockHojeProp\""
 
+// Assinatura de release lida do local.properties (fora do git).
+// Só é aplicada se as 4 chaves RELEASE_* estiverem preenchidas.
+val releaseStoreFile: String? = localProperties.getProperty("RELEASE_STORE_FILE")
+val temAssinaturaRelease = listOf(
+    releaseStoreFile,
+    localProperties.getProperty("RELEASE_STORE_PASSWORD"),
+    localProperties.getProperty("RELEASE_KEY_ALIAS"),
+    localProperties.getProperty("RELEASE_KEY_PASSWORD")
+).all { !it.isNullOrBlank() }
+
 val roomVersion = providers.gradleProperty("roomVersion").get()
 
 plugins {
@@ -31,11 +41,29 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        // Feature de foto dos crismandos (avatar, câmera/galeria, zoom).
+        // Desligada nesta turma; mude para "true" para reativar.
+        buildConfigField("Boolean", "FEATURE_FOTO_CRISMANDO", "false")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (temAssinaturaRelease) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (temAssinaturaRelease) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -213,7 +241,10 @@ sonar {
                 "**/ui/screens/**",
                 "**/navigation/**",
                 "**/PdfPresencaGenerator*.*",
-                "**/NotificacaoAgendador*.*"
+                "**/PdfFichasGenerator*.*",
+                "**/NotificacaoAgendador*.*",
+                "**/BackupAgendador*.*",
+                "**/BackupWorker*.*"
             ).joinToString(",")
         )
     }

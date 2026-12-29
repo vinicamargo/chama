@@ -1,5 +1,6 @@
 package com.example.chama.utils
 
+import com.example.chama.utils.agendadores.NotificacaoAgendador
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDateTime

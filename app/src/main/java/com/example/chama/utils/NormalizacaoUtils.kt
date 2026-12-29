@@ -68,4 +68,29 @@ object NormalizacaoUtils {
         val valor = valorBruto.trim().uppercase()
         return valor in setOf("O", "P", "1", "TRUE", "SIM", "X", "PRESENTE")
     }
+
+    fun abreviarNomeMeio(nomeCompleto: String?): String {
+        if (nomeCompleto.isNullOrBlank()) return ""
+
+        val preposicoes = setOf("de", "da", "do", "das", "dos", "e")
+        // Divide os nomes ignorando espaços duplicados
+        val partes = nomeCompleto.trim().split("\\s+".toRegex())
+
+        if (partes.size <= 2) return nomeCompleto.trim()
+
+        val primeiroNome = partes.first()
+        val ultimoNome = partes.last()
+        val nomesDoMeio = partes.subList(1, partes.size - 1)
+
+        val nomesMeioAbreviados = nomesDoMeio.mapNotNull { parte ->
+            val limpo = parte.lowercase()
+            if (preposicoes.contains(limpo)) {
+                null
+            } else {
+                "${parte.first().uppercase()}."
+            }
+        }
+
+        return (listOf(primeiroNome) + nomesMeioAbreviados + listOf(ultimoNome)).joinToString(" ")
+    }
 }
