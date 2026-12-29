@@ -2,8 +2,6 @@ package com.example.chama.workers
 
 import android.content.ContentValues
 import android.content.Context
-import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.work.CoroutineWorker
@@ -14,8 +12,6 @@ import com.example.chama.utils.ZipBackupUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -50,10 +46,8 @@ class BackupWorker(
     private suspend fun realizarBackupPublico(context: Context) {
         val database = AppDatabase.getDatabase(context)
         val crismandoDao = database.crismandoDao()
-        val presencaDao = database.presencaDao()
 
         val crismandos = crismandoDao.getAllCrismandosStatic()
-        val presencas = presencaDao.buscarTodasAsPresencasStatic()
 
         val csvBuilder = StringBuilder()
         csvBuilder.append("ID,Nome,DataNascimento,FotoUrl\n")
@@ -79,41 +73,25 @@ class BackupWorker(
         zipTemp.delete()
     }
 
+    // minSdk 29: MediaStore (scoped storage) cobre todas as versões suportadas
     private fun salvarEmDownloadsPublicos(context: Context, arquivoOrigem: File, nomeArquivo: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val contentValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, nomeArquivo)
-                put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
-                put(
-                    MediaStore.MediaColumns.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_DOWNLOADS}/CHAMA_Backups"
-                )
-            }
-
-            val uri: Uri? = context.contentResolver.insert(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                contentValues
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, nomeArquivo)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                "${Environment.DIRECTORY_DOWNLOADS}/CHAMA_Backups"
             )
+        }
 
-            uri?.let { destinoUri ->
-                context.contentResolver.openOutputStream(destinoUri)?.use { output ->
-                    arquivoOrigem.inputStream().use { input ->
-                        input.copyTo(output)
-                    }
-                }
-            }
-        } else {
-            // Android 9 ou inferior
-            val pastaDestino = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "CHAMA_Backups"
-            ).apply { mkdirs() }
+        val destinoUri = context.contentResolver.insert(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            contentValues
+        ) ?: return
 
-            val arquivoFinal = File(pastaDestino, nomeArquivo)
+        context.contentResolver.openOutputStream(destinoUri)?.use { output ->
             arquivoOrigem.inputStream().use { input ->
-                FileOutputStream(arquivoFinal).use { output ->
-                    input.copyTo(output)
-                }
+                input.copyTo(output)
             }
         }
     }
