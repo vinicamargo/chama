@@ -55,4 +55,23 @@ class NormalizacaoUtilsTest {
         assertFalse(NormalizacaoUtils.normalizarPresenca(null))
         assertFalse(NormalizacaoUtils.normalizarPresenca("F"))
     }
+
+    @Test
+    fun abreviarNomeMeio() {
+        // Vazio ou nulo
+        assertEquals("", NormalizacaoUtils.abreviarNomeMeio(null))
+        assertEquals("", NormalizacaoUtils.abreviarNomeMeio("   "))
+
+        // Até dois nomes: mantém (só apara espaços)
+        assertEquals("Ana", NormalizacaoUtils.abreviarNomeMeio(" Ana "))
+        assertEquals("Ana Souza", NormalizacaoUtils.abreviarNomeMeio("Ana Souza"))
+
+        // Abrevia os nomes do meio e remove preposições
+        assertEquals("Ana C. Silveira", NormalizacaoUtils.abreviarNomeMeio("Ana Clara da Silveira"))
+        assertEquals(
+            "Enzo G. P. Santos",
+            NormalizacaoUtils.abreviarNomeMeio("Enzo  gabriel Pereira dos   Santos")
+        )
+        assertEquals("João Silva", NormalizacaoUtils.abreviarNomeMeio("João de Silva"))
+    }
 }

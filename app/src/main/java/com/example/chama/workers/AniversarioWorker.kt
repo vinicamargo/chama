@@ -12,6 +12,7 @@ import com.example.chama.BuildConfig
 import com.example.chama.MainActivity
 import com.example.chama.R
 import com.example.chama.data.AppDatabase
+import com.example.chama.utils.agendadores.NotificacaoAgendador
 import java.time.LocalDate
 
 class AniversarioWorker(
@@ -51,6 +52,8 @@ class AniversarioWorker(
                 primeiroId = aniversariantes.firstOrNull()?.crismandoId
             )
         }
+
+        NotificacaoAgendador.agendarProximaExecucao(context)
 
         return Result.success()
     }
@@ -93,9 +96,9 @@ class AniversarioWorker(
             .setColor(0xFF5B0000.toInt())
             .setContentTitle("🎂 Aniversariante do Dia!")
             .setContentText(texto)
-            .setContentIntent(pendingIntent) // 👈 Vincula a ação de clique
+            .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true) // 👈 Fecha a notificação ao clicar nela
+            .setAutoCancel(true)
             .build()
 
         notificationManager.notify(1001, notification)
