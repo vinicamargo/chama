@@ -1,6 +1,20 @@
 package com.example.chama.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
+import java.text.NumberFormat
+import java.util.Locale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +91,7 @@ fun TelaRifas(
     viewModel: MainViewModel
 ) {
     val listaRifas by viewModel.listaRifas.collectAsState()
+    val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
     val rifaSelecionada by viewModel.rifaSelecionada
 
     var fabExpandido by remember { mutableStateOf(false) }
@@ -208,6 +223,10 @@ fun TelaRifas(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    item(key = "resumo", span = { GridItemSpan(maxLineSpan) }) {
+                        ResumoRifas(blocos = blocos)
+                    }
+
                     items(blocos, key = { it.first }) { item: Pair<Int, List<Rifa>> ->
                         val rifasDoBloco = item.second
                         val primeiraRifa = rifasDoBloco.first()
@@ -216,6 +235,7 @@ fun TelaRifas(
                         BlocoGridItem(
                             blocoNum = primeiraRifa.bloco,
                             rifas = rifasDoBloco,
+                            nomeVendedor = primeiraRifa.vendedorId?.let { mapaNomeVendedores[it] },
                             isSelecionado = isSelecionado,
                             onClick = {
                                 viewModel.selecionarRifa(primeiraRifa)
@@ -441,61 +461,225 @@ fun TelaRifas(
     }
 }
 
+enum class StatusBloco { LIVRE, PENDENTE, PAGO }
+
+fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
+    val primeira = rifas.firstOrNull()
+    return when {
+        primeira?.estaPaga == true -> StatusBloco.PAGO
+        primeira?.vendedorId != null -> StatusBloco.PENDENTE
+        else -> StatusBloco.LIVRE
+    }
+}
+
+private val VerdePago = Color(0xFF2E7D32)
+// Mel âmbar: escuro o bastante para texto branco em negrito (contraste ~3,9:1)
+private val MelPendente = Color(0x72B07414)
+
+/** Âmbar para texto solto: claro no tema escuro, escuro no tema claro (contraste). */
+@Composable
+private fun corTextoPendente(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFE6B04F) else Color(0xFF9A6B00)
+
+private const val PRECO_RIFA = 5.0
+private const val RIFAS_POR_BLOCO = 10
+private const val VALOR_BLOCO = PRECO_RIFA * RIFAS_POR_BLOCO
+
+private fun formatarReais(valor: Double): String =
+    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")).format(valor)
+
+/** Cores de fundo e de conteúdo de cada status (o livre é o mais discreto). */
+@Composable
+private fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (status) {
+    StatusBloco.PAGO -> VerdePago to Color.White
+    StatusBloco.PENDENTE -> MelPendente to Color.White
+    StatusBloco.LIVRE -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+private fun rotuloDoStatus(status: StatusBloco): String = when (status) {
+    StatusBloco.PAGO -> "pago"
+    StatusBloco.PENDENTE -> "pendente"
+    StatusBloco.LIVRE -> "livre"
+}
+
+/** Totais por status + legenda de cores + progresso de pagamento. */
+@Composable
+fun ResumoRifas(blocos: List<Pair<Int, List<Rifa>>>) {
+    val contagem = remember(blocos) {
+        blocos.groupingBy { statusDoBloco(it.second) }.eachCount()
+    }
+    val total = blocos.size
+    val pagos = contagem[StatusBloco.PAGO] ?: 0
+    val progresso = if (total > 0) pagos.toFloat() / total else 0f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = "$total blocos",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "${(progresso * 100).roundToInt()}% pagos",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        LinearProgressIndicator(
+            progress = { progresso },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = VerdePago,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            drawStopIndicator = {}
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${formatarReais(pagos * VALOR_BLOCO)} arrecadados",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = VerdePago
+            )
+            Text(
+                text = "${formatarReais((contagem[StatusBloco.PENDENTE] ?: 0) * VALOR_BLOCO)} a receber",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = corTextoPendente()
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            listOf(StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PAGO).forEach { status ->
+                val (cor, _) = coresDoStatus(status)
+                val qtd = contagem[status] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(cor)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "$qtd ${if (qtd == 1) rotuloDoStatus(status) else rotuloDoStatus(status) + "s"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BlocoGridItem(
     blocoNum: Int,
     rifas: List<Rifa>,
+    nomeVendedor: String?,
     isSelecionado: Boolean,
     onClick: () -> Unit
 ) {
-    val primeiraRifa = rifas.firstOrNull()
-    val isPago = primeiraRifa?.estaPaga == true
-    val temVendedor = primeiraRifa?.vendedorId != null
+    val status = statusDoBloco(rifas)
+    val (containerColor, contentColor) = coresDoStatus(status)
+    val primeiroNome = nomeVendedor?.trim()?.substringBefore(" ")?.ifBlank { null }
 
     val inicio = (blocoNum - 1) * 10 + 1
     val fim = inicio + 9
 
-    val containerColor = when {
-        isPago -> Color(0xFF2E7D32)            // Verde (Pago)
-        temVendedor -> Color(0xFF3F51B5)       // Azul / Vinculado
-        else -> Color(0xFF1F0003)              // Vermelho escuro / Disponível
+    val descricao = buildString {
+        append("Bloco $blocoNum, rifas $inicio a $fim, ${rotuloDoStatus(status)}")
+        nomeVendedor?.let { append(", vendedor $it") }
     }
-
-    val contentColor = Color.White
 
     Card(
         modifier = Modifier
-            .aspectRatio(1f)
-            .combinedClickable(onClick = onClick),
+            .aspectRatio(0.95f)
+            .combinedClickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = descricao },
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        border = if (isSelecionado) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = when {
+            isSelecionado -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
+            status == StatusBloco.LIVRE -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            else -> null
+        },
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (status == StatusBloco.LIVRE) 0.dp else 2.dp
+        )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "$blocoNum",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = contentColor
-            )
-            Text(
-                text = "$inicio-$fim",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = contentColor.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (status == StatusBloco.PAGO) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .size(13.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 3.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "$blocoNum",
+                    fontSize = 20.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor
+                )
+                Text(
+                    text = "$inicio-$fim",
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor.copy(alpha = 0.8f),
+                    textAlign = TextAlign.Center
+                )
+                if (primeiroNome != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = primeiroNome,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }
