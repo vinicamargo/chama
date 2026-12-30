@@ -565,7 +565,11 @@ class MainViewModelTest {
             Presenca(crismandoId = 1L, data = "2026-09-20", status = StatusPresenca.PRESENTE),
             Presenca(crismandoId = 2L, data = "2026-09-20", status = StatusPresenca.FALTA)
         )
-        rifasFlow.value = listOf(Rifa(numero = 1, bloco = 1, vendedorId = 1L))
+        rifasFlow.value = listOf(
+            Rifa(numero = 1, bloco = 1, vendedorId = 1L, estaPaga = true),
+            Rifa(numero = 2, bloco = 1, vendedorId = 1L, estaPaga = false),
+            Rifa(numero = 3, bloco = 1, vendedorId = 1L, estaPaga = true)
+        )
 
         subscribeToFlows()
         advanceUntilIdle()
@@ -576,6 +580,54 @@ class MainViewModelTest {
         assertTrue(csv.contains("Lucas Cavalcanti"))
         assertTrue(csv.contains("Mariana Costa"))
         assertEquals("1", colunaDaLinha(csv, "Lucas Cavalcanti", 21))
+
+        val cabecalho = csv.removePrefix("\uFEFF").lines().first().split(",")
+        assertEquals("RifasPagas", cabecalho.last())
+        assertEquals("\"1;3\"", ultimaColunaDaLinha(csv, "Lucas Cavalcanti"))
+        assertEquals("", ultimaColunaDaLinha(csv, "Mariana Costa"))
+    }
+
+    @Test
+    fun testImportarBackupZip_comRifasPagas_marcaPagamentosDosBlocos() = runTest {
+        val tempDir = Files.createTempDirectory("test_import_pagas").toFile()
+        val zipFile = File(tempDir, "backup.zip")
+
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+            zos.putNextEntry(ZipEntry("dados.csv"))
+            val cabecalho = listOf(
+                "Nome", "FotoUrl", "DataNascimento", "CPF", "Celular",
+                "CidadeNascimento", "EstadoNascimento", "PaisNascimento",
+                "Endereco", "CEP", "CidadeAtual", "NomePai", "NomeMae",
+                "RelacionamentoResponsavel", "CelularResponsavel",
+                "IsBatizado", "BatizadoNaDiocese", "ParoquiaBatismo", "CidadeBatismo",
+                "CertidaoBatismoEntregue", "TemPrimeiraComunhao", "BlocosRifa", "20/09/26", "RifasPagas"
+            ).joinToString(",") + "\n"
+
+            // 35 pertence ao bloco 4, que não é dele: deve ser ignorada
+            val linha = listOf(
+                "Lucas Cavalcanti", "", "2000-01-01", "", "", "", "", "", "", "", "", "", "", "", "",
+                "S", "S", "", "", "N", "S", "1;2", "O", "\"1;12;35\""
+            ).joinToString(",") + "\n"
+
+            zos.write((cabecalho + linha).toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+        }
+
+        val mockContext = mockk<Context>(relaxed = true)
+        val mockUri = mockk<Uri>()
+        every { mockContext.cacheDir } returns tempDir
+        every { mockContext.getCacheDir() } returns tempDir
+        every { mockContext.filesDir } returns tempDir
+        every { mockContext.getFilesDir() } returns tempDir
+        every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
+
+        coEvery { crismandoDao.inserir(any()) } returns 50L
+
+        viewModel.importarBackupZip(mockContext, mockUri)
+        advanceUntilIdle()
+
+        verify(timeout = 2000) { rifaDao.atualizarPagamentoRifas(listOf(1, 12), true) }
+        coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.size == 1 && it.first().status == StatusPresenca.PRESENTE }) }
     }
 
     @Test
@@ -640,6 +692,7 @@ class MainViewModelTest {
         verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 1) }
         verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 2) }
         coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.first().status == StatusPresenca.PRESENTE }) }
+        verify(exactly = 0) { rifaDao.atualizarPagamentoRifas(any(), any()) }
     }
 
     @Test
@@ -1161,4 +1214,7 @@ class MainViewModelTest {
 
     private fun colunaDaLinha(csv: String, nome: String, indice: Int): String? =
         csv.lines().firstOrNull { it.startsWith(nome) }?.split(",")?.getOrNull(indice)
+
+    private fun ultimaColunaDaLinha(csv: String, nome: String): String? =
+        csv.lines().firstOrNull { it.startsWith(nome) }?.substringAfterLast(",")
 }

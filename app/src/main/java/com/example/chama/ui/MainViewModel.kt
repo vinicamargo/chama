@@ -445,7 +445,11 @@ class MainViewModel(
                     }
                 }
 
-                val novoId = inserirCrismandoImportado(crismando, blocosDoCrismando)
+                val novoId = inserirCrismandoImportado(
+                    crismando,
+                    blocosDoCrismando,
+                    rifasPagasDaLinhaCsv(cabecalho, colunas)
+                )
 
                 val datasCsv = datasDoCabecalhoCsv(cabecalho)
                 val presencasCsv = colunas.drop(INDICE_INICIO_DATAS_CSV)
@@ -527,7 +531,11 @@ class MainViewModel(
                     val chaveFoto = FileUtils.gerarChaveCrismando(lido.nome, lido.dataNascimento)
                     val crismando = lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl)
 
-                    val novoId = inserirCrismandoImportado(crismando, blocosDaLinhaCsv(colunas))
+                    val novoId = inserirCrismandoImportado(
+                        crismando,
+                        blocosDaLinhaCsv(colunas),
+                        rifasPagasDaLinhaCsv(cabecalho, colunas)
+                    )
 
                     val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
                     val listaPresencas = datasLista.mapIndexed { i, dataIso ->
@@ -589,6 +597,11 @@ class MainViewModel(
                 rifasDoVendedor.map { it.bloco }.distinct().sorted()
             }
 
+        val mapaRifasPagasPorCrismando = rifas
+            .filter { it.vendedorId != null && it.estaPaga }
+            .groupBy { it.vendedorId!! }
+            .mapValues { (_, pagas) -> pagas.map { it.numero }.sorted() }
+
         val csv = StringBuilder()
         csv.append("\uFEFF") // BOM UTF-8
 
@@ -602,7 +615,8 @@ class MainViewModel(
             }
         }
 
-        // Exatos 22 campos base (índices 0 a 21) + Presenças (índice 22 em diante)
+        // 22 campos base (índices 0 a 21) + Presenças (índice 22 em diante) + RifasPagas (última coluna).
+        // RifasPagas fica no fim para manter compatibilidade com backups antigos, que não a têm.
         val colunasCabecalho = listOf(
             "Nome",                      // 0
             "FotoUrl",                   // 1
@@ -626,7 +640,7 @@ class MainViewModel(
             "CertidaoBatismoEntregue",   // 19
             "TemPrimeiraComunhao",       // 20
             "BlocosRifa"                 // 21
-        ) + datasFormatadas
+        ) + datasFormatadas + COLUNA_RIFAS_PAGAS_CSV
 
         csv.append(colunasCabecalho.joinToString(",")).append("\n")
 
@@ -673,7 +687,9 @@ class MainViewModel(
                 }
             }
 
-            val linhaCompleta = (dadosCadastrais + statusPresencas).joinToString(",")
+            val rifasPagas = mapaRifasPagasPorCrismando[crismando.crismandoId].orEmpty().joinToString(";")
+
+            val linhaCompleta = (dadosCadastrais + statusPresencas + escaparCsv(rifasPagas)).joinToString(",")
             csv.append(linhaCompleta).append("\n")
         }
 
@@ -727,6 +743,15 @@ class MainViewModel(
             .split(";", ",")
             .mapNotNull { it.trim().toIntOrNull() }
 
+    /** Números de rifa pagos, lidos da coluna RifasPagas (procurada pelo nome; ausente em backups antigos). */
+    private fun rifasPagasDaLinhaCsv(cabecalho: List<String>, colunas: List<String>): List<Int> {
+        val indice = cabecalho.indexOfFirst { it.trim().removePrefix("\uFEFF") == COLUNA_RIFAS_PAGAS_CSV }
+        if (indice < 0) return emptyList()
+        return colunas.getOrNull(indice)?.trim().orEmpty()
+            .split(";", ",")
+            .mapNotNull { it.trim().toIntOrNull() }
+    }
+
     private fun datasDoCabecalhoCsv(cabecalho: List<String>): List<String> {
         val formatter = DateTimeFormatter.ofPattern("dd/MM/yy")
         return cabecalho.drop(INDICE_INICIO_DATAS_CSV).mapNotNull { dataStr ->
@@ -751,11 +776,23 @@ class MainViewModel(
         )
     }
 
-    /** Insere o crismando, registra-o como vendedor e vincula os blocos de rifa. */
-    private fun inserirCrismandoImportado(crismando: Crismando, blocos: List<Int>): Long {
+    /**
+     * Insere o crismando, registra-o como vendedor, vincula os blocos de rifa e marca como pagas
+     * as rifas informadas (apenas as que pertencem aos blocos dele).
+     */
+    private fun inserirCrismandoImportado(
+        crismando: Crismando,
+        blocos: List<Int>,
+        rifasPagas: List<Int> = emptyList()
+    ): Long {
         val novoId = crismandoDao.inserir(crismando)
         vendedorDao.inserirVendedor(Vendedor(vendedorId = novoId, tipo = TipoVendedor.CRISMANDO))
         blocos.forEach { numBloco -> rifaDao.vincularVendedorAoBloco(novoId, numBloco) }
+
+        val pagasDosBlocos = rifasPagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.distinct()
+        if (pagasDosBlocos.isNotEmpty()) {
+            rifaDao.atualizarPagamentoRifas(pagasDosBlocos, true)
+        }
         return novoId
     }
 
@@ -820,5 +857,6 @@ class MainViewModel(
         const val RIFAS_POR_BLOCO = 10
         const val INDICE_BLOCOS_CSV = 21
         const val INDICE_INICIO_DATAS_CSV = 22
+        const val COLUNA_RIFAS_PAGAS_CSV = "RifasPagas"
     }
 }
