@@ -245,7 +245,7 @@ fun TelaRifas(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
+                    columns = GridCells.Fixed(4),
                     // O espaçamento extra no bottom (88.dp) impede que o FAB tampe os últimos itens ao rolar
                     contentPadding = PaddingValues(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -803,7 +803,7 @@ fun BlocoGridItem(
 
     Card(
         modifier = Modifier
-            .aspectRatio(0.95f)
+            .aspectRatio(1.1f)
             .combinedClickable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = descricao },
         shape = RoundedCornerShape(10.dp),
@@ -824,13 +824,13 @@ fun BlocoGridItem(
             if (status == StatusBloco.PARCIAL) {
                 Text(
                     text = "${rifas.count { it.estaPaga }}/${rifas.size}",
-                    fontSize = 7.sp,
-                    lineHeight = 8.sp,
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = contentColor.copy(alpha = 0.9f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(horizontal = 3.dp, vertical = 2.dp)
+                        .padding(horizontal = 4.dp, vertical = 3.dp)
                 )
             }
             if (status == StatusBloco.PAGO) {
@@ -840,8 +840,8 @@ fun BlocoGridItem(
                     tint = contentColor,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(3.dp)
-                        .size(9.dp)
+                        .padding(4.dp)
+                        .size(12.dp)
                 )
             }
 
@@ -871,7 +871,7 @@ fun BlocoGridItem(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = primeiroNome,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = contentColor,
