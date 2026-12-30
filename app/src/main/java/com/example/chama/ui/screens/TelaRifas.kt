@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Person
@@ -58,14 +56,15 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -106,7 +105,7 @@ fun TelaRifas(
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
     val rifaSelecionada by viewModel.rifaSelecionada
 
-    var fabExpandido by remember { mutableStateOf(false) }
+    var menuExpandido by remember { mutableStateOf(false) }
 
     var showNovoVendedorDialog by remember { mutableStateOf(false) }
     var nomeNovoVendedor by remember { mutableStateOf("") }
@@ -150,88 +149,55 @@ fun TelaRifas(
     )
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Gestão de Rifas") }) },
-        floatingActionButton = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (fabExpandido) {
-                    SmallFloatingActionButton(
-                        onClick = {
-                            fabExpandido = false
-                            showDialogInserirBlocos = true
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.offset(x = (-4).dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        ) {
-                            Icon(Icons.Default.AddCircleOutline, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(4.dp))
-                            Text("Gerar blocos")
+        topBar = {
+            TopAppBar(
+                title = { Text("Gestão de Rifas") },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuExpandido = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
                         }
-                    }
-
-                    if (totalBlocos > 0) {
-                        SmallFloatingActionButton(
-                            onClick = {
-                                fabExpandido = false
-                                showDialogExcluirBlocos = true
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.offset(x = (-4).dp)
+                        DropdownMenu(
+                            expanded = menuExpandido,
+                            onDismissRequest = { menuExpandido = false }
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                                Spacer(modifier = Modifier.padding(4.dp))
-                                Text("Remover blocos")
+                            DropdownMenuItem(
+                                text = { Text("Novo vendedor") },
+                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                onClick = {
+                                    menuExpandido = false
+                                    showNovoVendedorDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Gerar blocos") },
+                                leadingIcon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
+                                onClick = {
+                                    menuExpandido = false
+                                    showDialogInserirBlocos = true
+                                }
+                            )
+                            if (totalBlocos > 0) {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Remover blocos", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.DeleteSweep,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpandido = false
+                                        showDialogExcluirBlocos = true
+                                    }
+                                )
                             }
                         }
                     }
-
-                    SmallFloatingActionButton(
-                        onClick = {
-                            fabExpandido = false
-                            showNovoVendedorDialog = true
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.offset(x = (-4).dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        ) {
-                            Icon(Icons.Default.Person, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(4.dp))
-                            Text("Novo vendedor")
-                        }
-                    }
                 }
-
-                FloatingActionButton(
-                    onClick = { fabExpandido = !fabExpandido },
-                    shape = RoundedCornerShape(12.dp),
-                    containerColor = if (fabExpandido) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .offset(x = (-4).dp)
-                ) {
-                    Icon(
-                        imageVector = if (fabExpandido) Icons.Default.Close else Icons.Default.Add,
-                        contentDescription = "Menu"
-                    )
-                }
-            }
+            )
         }
     ) { innerPadding ->
         Box(
@@ -246,8 +212,7 @@ fun TelaRifas(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
-                    // O espaçamento extra no bottom (88.dp) impede que o FAB tampe os últimos itens ao rolar
-                    contentPadding = PaddingValues(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 88.dp),
+                    contentPadding = PaddingValues(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
