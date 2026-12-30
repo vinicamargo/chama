@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
+import com.example.chama.ui.components.rifas.DialogPagamentoBloco
 
 @Composable
 fun DialogAcoesBloco(
@@ -38,7 +38,7 @@ fun DialogAcoesBloco(
     nomeCrismando: String,
     corDestaque: Color,
     onDismiss: () -> Unit,
-    onAlternarPagamento: (numeroBloco: Int, estaPagoAtual: Boolean) -> Unit,
+    onSalvarPagamentos: (numeroBloco: Int, numerosPagos: Set<Int>) -> Unit,
     onDesvincular: (numeroBloco: Int) -> Unit
 ) {
     var showConfirmarPagamento by remember { mutableStateOf(false) }
@@ -86,16 +86,13 @@ fun DialogAcoesBloco(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(
-                            imageVector = if (blocoItem.estaPago) Icons.Default.RemoveCircleOutline else Icons.Default.CheckCircle,
+                            imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = if (blocoItem.estaPago) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
+                            tint = Color(0xFF2E7D32)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (blocoItem.estaPago) "Marcar como Não Pago" else "Marcar como Pago",
-                            color = if (blocoItem.estaPago) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
-                        )
+                        Text(text = "Registrar pagamento", color = Color(0xFF2E7D32))
                     }
 
                     OutlinedButton(
@@ -118,24 +115,14 @@ fun DialogAcoesBloco(
     }
 
     if (showConfirmarPagamento) {
-        val novoStatus = if (blocoItem.estaPago) "NÃO PAGO" else "PAGO"
-        AlertDialog(
-            onDismissRequest = { showConfirmarPagamento = false },
-            title = { Text("Confirmar Pagamento", fontWeight = FontWeight.Bold) },
-            text = { Text("Deseja marcar todos os 10 bilhetes do Bloco ${blocoItem.numero} como $novoStatus?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onAlternarPagamento(blocoItem.numero, blocoItem.estaPago)
-                        showConfirmarPagamento = false
-                        onDismiss()
-                    }
-                ) {
-                    Text("Confirmar", fontWeight = FontWeight.Bold, color = corDestaque)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmarPagamento = false }) { Text("Cancelar") }
+        DialogPagamentoBloco(
+            bloco = blocoItem.numero,
+            rifas = blocoItem.rifas,
+            onDismiss = { showConfirmarPagamento = false },
+            onConfirmar = { numerosPagos ->
+                onSalvarPagamentos(blocoItem.numero, numerosPagos)
+                showConfirmarPagamento = false
+                onDismiss()
             }
         )
     }
