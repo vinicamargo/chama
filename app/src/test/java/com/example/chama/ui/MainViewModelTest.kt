@@ -420,6 +420,35 @@ class MainViewModelTest {
     }
 
     @Test
+    fun testSalvarPagamentosBloco_parcial() = runTest {
+        rifasFlow.value = (1..20).map { n -> Rifa(numero = n, bloco = (n - 1) / 10 + 1, vendedorId = 1L) }
+        advanceUntilIdle()
+
+        viewModel.salvarPagamentosBloco(bloco = 1, numerosPagos = setOf(1, 2, 3))
+        advanceUntilIdle()
+
+        coVerify { rifaDao.atualizarPagamentoRifas(listOf(1, 2, 3), true) }
+        coVerify { rifaDao.atualizarPagamentoRifas((4..10).toList(), false) }
+        // Não mexe em rifas de outros blocos
+        coVerify(exactly = 0) { rifaDao.atualizarPagamentoRifas(match { 11 in it }, any()) }
+    }
+
+    @Test
+    fun testSalvarPagamentosBloco_todasOuNenhuma() = runTest {
+        rifasFlow.value = (1..10).map { n -> Rifa(numero = n, bloco = 1, vendedorId = 1L) }
+        advanceUntilIdle()
+
+        viewModel.salvarPagamentosBloco(bloco = 1, numerosPagos = (1..10).toSet())
+        advanceUntilIdle()
+        coVerify { rifaDao.atualizarPagamentoRifas((1..10).toList(), true) }
+        coVerify(exactly = 0) { rifaDao.atualizarPagamentoRifas(any(), false) }
+
+        viewModel.salvarPagamentosBloco(bloco = 1, numerosPagos = emptySet())
+        advanceUntilIdle()
+        coVerify { rifaDao.atualizarPagamentoRifas((1..10).toList(), false) }
+    }
+
+    @Test
     fun testAtualizarCrismando() = runTest {
         viewModel.atualizarCrismando(crismandoMock1)
         advanceUntilIdle()

@@ -37,6 +37,9 @@ interface RifaDao {
     @Query("UPDATE rifas SET estaPaga = :estaPaga WHERE bloco = :bloco")
     fun atualizarPagamentoBloco (bloco: Int, estaPaga: Boolean)
 
+    @Query("UPDATE rifas SET estaPaga = :estaPaga WHERE numero IN (:numeros)")
+    fun atualizarPagamentoRifas(numeros: List<Int>, estaPaga: Boolean)
+
     @Query("UPDATE rifas SET vendedorId = NULL WHERE vendedorId = :vendedorId")
     fun desvincularRifasDoVendedor(vendedorId: Long)
 

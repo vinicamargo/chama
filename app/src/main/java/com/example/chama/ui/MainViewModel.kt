@@ -346,6 +346,16 @@ class MainViewModel(
         }
     }
 
+    /** Pagamento por número: [numerosPagos] ficam pagos; as demais rifas do bloco, não pagas. */
+    fun salvarPagamentosBloco(bloco: Int, numerosPagos: Set<Int>) {
+        viewModelScope.launch(ioDispatcher) {
+            val numerosDoBloco = listaRifas.value.filter { it.bloco == bloco }.map { it.numero }
+            val (pagos, naoPagos) = numerosDoBloco.partition { it in numerosPagos }
+            if (pagos.isNotEmpty()) rifaDao.atualizarPagamentoRifas(pagos, true)
+            if (naoPagos.isNotEmpty()) rifaDao.atualizarPagamentoRifas(naoPagos, false)
+        }
+    }
+
     fun atualizarCrismando(crismando: Crismando) {
         viewModelScope.launch(ioDispatcher) {
             crismandoDao.atualizar(crismando)

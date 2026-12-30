@@ -23,8 +23,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
-import java.text.NumberFormat
-import java.util.Locale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +87,10 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
 import com.example.chama.ui.components.rifas.DialogInserirBlocosEmLote
+import com.example.chama.ui.components.rifas.DialogPagamentoBloco
+import com.example.chama.ui.components.rifas.PRECO_RIFA
+import com.example.chama.ui.components.rifas.RIFAS_POR_BLOCO
+import com.example.chama.ui.components.rifas.formatarReais
 import com.example.chama.ui.components.rifas.sheet.ListaVendedoresSheet
 import com.example.chama.ui.components.rifas.sheet.MenuSheet
 import com.example.chama.utils.TipoVendedor
@@ -251,7 +253,12 @@ fun TelaRifas(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item(key = "resumo", span = { GridItemSpan(maxLineSpan) }) {
-                        ResumoRifas(total = blocos.size, contagem = contagemPorStatus)
+                        ResumoRifas(
+                            totalBlocos = blocos.size,
+                            totalRifas = listaRifas.size,
+                            rifasPagas = listaRifas.count { it.estaPaga },
+                            rifasAReceber = listaRifas.count { it.vendedorId != null && !it.estaPaga }
+                        )
                     }
 
                     item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
@@ -435,7 +442,9 @@ fun TelaRifas(
                                 onAlterarVendedor = { conteudoSheet = TipoConteudoSheet.SELECAO_VENDEDOR },
                                 onRemoverVendedor = { shouldShowRemovalDialog = true },
                                 onAlternarIsPago = { shouldShowAlternarPagamentoDialog = true },
-                                rifaSelecionada = rifa
+                                rifaSelecionada = rifa,
+                                rifasPagas = listaRifas.count { it.bloco == rifa.bloco && it.estaPaga },
+                                totalRifas = listaRifas.count { it.bloco == rifa.bloco }
                             )
                         }
                     }
@@ -486,40 +495,31 @@ fun TelaRifas(
         }
 
         if (shouldShowAlternarPagamentoDialog) {
-            val title = if (rifaSelecionada?.estaPaga == true) "Cancelar confirmação de pagamento" else "Confirmar pagamento"
-            val text = if (rifaSelecionada?.estaPaga == true) "Deseja cancelar a confirmação de pagamento para o bloco?" else "Deseja confirmar o pagamento para o bloco?"
-
-            AlertDialog(
-                onDismissRequest = { shouldShowAlternarPagamentoDialog = false },
-                confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.alternarPagamentoRifa(rifaSelecionada!!)
+            rifaSelecionada?.let { rifa ->
+                DialogPagamentoBloco(
+                    bloco = rifa.bloco,
+                    rifas = listaRifas.filter { it.bloco == rifa.bloco },
+                    onDismiss = { shouldShowAlternarPagamentoDialog = false },
+                    onConfirmar = { numerosPagos ->
+                        viewModel.salvarPagamentosBloco(rifa.bloco, numerosPagos)
                         shouldShowAlternarPagamentoDialog = false
                         showAcoesSheet = false
                         viewModel.selecionarRifa(null)
-                    }) {
-                        Text("Confirmar", color = MaterialTheme.colorScheme.primary)
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { shouldShowAlternarPagamentoDialog = false }) {
-                        Text("Cancelar")
-                    }
-                },
-                title = { Text(title) },
-                text = { Text(text) }
-            )
+                )
+            }
         }
     }
 }
 
-enum class StatusBloco { LIVRE, PENDENTE, PAGO }
+enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
 
 fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
-    val primeira = rifas.firstOrNull()
+    val pagas = rifas.count { it.estaPaga }
     return when {
-        primeira?.estaPaga == true -> StatusBloco.PAGO
-        primeira?.vendedorId != null -> StatusBloco.PENDENTE
+        rifas.isNotEmpty() && pagas == rifas.size -> StatusBloco.PAGO
+        pagas > 0 -> StatusBloco.PARCIAL
+        rifas.any { it.vendedorId != null } -> StatusBloco.PENDENTE
         else -> StatusBloco.LIVRE
     }
 }
@@ -533,32 +533,30 @@ private val MelPendente = Color(0x72B07414)
 private fun corTextoPendente(): Color =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFE6B04F) else Color(0xFF9A6B00)
 
-private const val PRECO_RIFA = 5.0
-private const val RIFAS_POR_BLOCO = 10
-private const val VALOR_BLOCO = PRECO_RIFA * RIFAS_POR_BLOCO
-
-private fun formatarReais(valor: Double): String =
-    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")).format(valor)
+// Verde mais claro: parte do bloco já foi paga
+private val VerdeParcial = Color(0x8C2E7D32)
 
 /** Cores de fundo e de conteúdo de cada status (o livre é o mais discreto). */
 @Composable
 private fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (status) {
     StatusBloco.PAGO -> VerdePago to Color.White
+    StatusBloco.PARCIAL -> VerdeParcial to Color.White
     StatusBloco.PENDENTE -> MelPendente to Color.White
     StatusBloco.LIVRE -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private fun rotuloDoStatus(status: StatusBloco): String = when (status) {
     StatusBloco.PAGO -> "pago"
+    StatusBloco.PARCIAL -> "parcial"
     StatusBloco.PENDENTE -> "pendente"
     StatusBloco.LIVRE -> "livre"
 }
 
-/** Totais por status + progresso de pagamento + valores. */
+/** Totais + progresso de pagamento + valores (calculados por rifa, aceitando pagamento parcial). */
 @Composable
-fun ResumoRifas(total: Int, contagem: Map<StatusBloco, Int>) {
-    val pagos = contagem[StatusBloco.PAGO] ?: 0
-    val progresso = if (total > 0) pagos.toFloat() / total else 0f
+fun ResumoRifas(totalBlocos: Int, totalRifas: Int, rifasPagas: Int, rifasAReceber: Int) {
+    val total = totalBlocos
+    val progresso = if (totalRifas > 0) rifasPagas.toFloat() / totalRifas else 0f
 
     Column(
         modifier = Modifier
@@ -599,13 +597,13 @@ fun ResumoRifas(total: Int, contagem: Map<StatusBloco, Int>) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${formatarReais(pagos * VALOR_BLOCO)} arrecadados",
+                text = "${formatarReais(rifasPagas * PRECO_RIFA)} arrecadados",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = VerdePago
             )
             Text(
-                text = "${formatarReais((contagem[StatusBloco.PENDENTE] ?: 0) * VALOR_BLOCO)} a receber",
+                text = "${formatarReais(rifasAReceber * PRECO_RIFA)} a receber",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = corTextoPendente()
@@ -628,8 +626,13 @@ fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boo
     return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
 }
 
-private fun rotuloPlural(status: StatusBloco?): String =
-    status?.let { rotuloDoStatus(it).replaceFirstChar { c -> c.uppercase() } + "s" } ?: "Todos"
+private fun rotuloPlural(status: StatusBloco?): String = when (status) {
+    null -> "Todos"
+    StatusBloco.LIVRE -> "Livres"
+    StatusBloco.PENDENTE -> "Pendentes"
+    StatusBloco.PARCIAL -> "Parciais"
+    StatusBloco.PAGO -> "Pagos"
+}
 
 /** Campo com a moldura do OutlinedTextField, mas com 44dp de altura (o padrão tem 56dp). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -754,7 +757,7 @@ fun FiltrosRifas(
                 onDismissRequest = { menuAberto = false },
                 matchTextFieldWidth = false
             ) {
-                listOf<StatusBloco?>(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PAGO)
+                listOf<StatusBloco?>(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO)
                     .forEach { status ->
                         val qtd = status?.let { contagem[it] ?: 0 } ?: total
                         DropdownMenuItem(
@@ -794,6 +797,7 @@ fun BlocoGridItem(
 
     val descricao = buildString {
         append("Bloco $blocoNum, rifas $inicio a $fim, ${rotuloDoStatus(status)}")
+        if (status == StatusBloco.PARCIAL) append(", ${rifas.count { it.estaPaga }} de ${rifas.size} pagas")
         nomeVendedor?.let { append(", vendedor $it") }
     }
 
@@ -817,6 +821,18 @@ fun BlocoGridItem(
         )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (status == StatusBloco.PARCIAL) {
+                Text(
+                    text = "${rifas.count { it.estaPaga }}/${rifas.size}",
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                )
+            }
             if (status == StatusBloco.PAGO) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
