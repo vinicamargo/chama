@@ -102,8 +102,13 @@ import java.time.format.DateTimeFormatter
 
 data class BlocoItemUI(
     val numero: Int,
-    val estaPago: Boolean
-)
+    val estaPago: Boolean,
+    val rifasPagas: Int = if (estaPago) 10 else 0,
+    val totalRifas: Int = 10
+) {
+    /** Parte das rifas paga, mas não todas. */
+    val parcial: Boolean get() = !estaPago && rifasPagas > 0
+}
 
 /** Posição no carrossel de detalhes e ações para ir ao anterior/próximo crismando. */
 data class NavegacaoCrismandos(
@@ -202,7 +207,14 @@ private fun DetalhesCrismandoItemCarrossel(
         listaRifas
             .filter { it.vendedorId == crismando.crismandoId }
             .groupBy { it.bloco }
-            .map { (bloco, rifas) -> BlocoItemUI(numero = bloco, estaPago = rifas.all { it.estaPaga }) }
+            .map { (bloco, rifas) ->
+                BlocoItemUI(
+                    numero = bloco,
+                    estaPago = rifas.all { it.estaPaga },
+                    rifasPagas = rifas.count { it.estaPaga },
+                    totalRifas = rifas.size
+                )
+            }
             .sortedBy { it.numero }
     }
 

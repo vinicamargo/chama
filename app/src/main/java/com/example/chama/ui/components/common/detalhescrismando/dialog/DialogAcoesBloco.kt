@@ -63,10 +63,19 @@ fun DialogAcoesBloco(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Bilhetes: $inicio ao $fim", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = if (blocoItem.estaPago) "Situação: Pago" else "Situação: Pendente",
+                        text = when {
+                            blocoItem.estaPago -> "Situação: Pago"
+                            blocoItem.parcial ->
+                                "Situação: Parcial (${blocoItem.rifasPagas} de ${blocoItem.totalRifas} pagas)"
+                            else -> "Situação: Pendente"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (blocoItem.estaPago) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                        color = when {
+                            blocoItem.estaPago -> Color(0xFF2E7D32)
+                            blocoItem.parcial -> Color(0xFF9A6B00)
+                            else -> MaterialTheme.colorScheme.error
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
