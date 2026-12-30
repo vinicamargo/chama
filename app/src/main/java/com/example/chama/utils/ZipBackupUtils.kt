@@ -22,7 +22,8 @@ object ZipBackupUtils {
     suspend fun criarZipBackup(
         context: Context,
         conteudoCsv: String,
-        crismandosComFoto: List<Triple<String, String, String?>>
+        crismandosComFoto: List<Triple<String, String, String?>>,
+        arquivosExtras: Map<String, String> = emptyMap()
     ): File = withContext(Dispatchers.IO) {
         val data = DateProvider.dataDeHoje
         val zipFile = File(context.cacheDir, "backup_chama_${data}.zip")
@@ -33,6 +34,13 @@ object ZipBackupUtils {
             zos.putNextEntry(ZipEntry("dados.csv"))
             zos.write(conteudoCsv.toByteArray(Charsets.UTF_8))
             zos.closeEntry()
+
+            // Outros arquivos de dados na raiz (ex: vendedores.csv)
+            for ((nome, conteudo) in arquivosExtras) {
+                zos.putNextEntry(ZipEntry(nome))
+                zos.write(conteudo.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
 
             // 2. Grava as fotos nomeadas pela chave estável (ex: fotos/perfil_abc123.jpg)
             for ((chaveUnica, _, fotoRef) in crismandosComFoto) {

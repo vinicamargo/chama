@@ -29,6 +29,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.chama.data.AppDatabase
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.screens.TelaColaboradores
 import com.example.chama.ui.screens.TelaGestaoEventos
 import com.example.chama.ui.screens.TelaListasPresencas
 import com.example.chama.ui.screens.TelaPainelGerencial
@@ -53,7 +54,8 @@ class MainActivity : ComponentActivity() {
             db.crismandoDao(),
             db.presencaDao(),
             db.vendedorDao(),
-            db.rifaDao()
+            db.rifaDao(),
+            db.colaboradorDao()
         )
 
         NotificacaoAgendador.agendarProximaExecucao(this)
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
                                 onIrParaPainelGerencial = { navController.navigate(Tela.PainelGerencial.rota) },
                                 onIrParaRifas = { navController.navigate(Tela.Rifas.rota) },
                                 onIrParaGestaoEventos = { navController.navigate(Tela.GestaoEventos.rota) },
+                                onIrParaColaboradores = { navController.navigate(Tela.Colaboradores.rota) },
                                 viewModel = viewModel
                             )
                         }
@@ -129,6 +132,9 @@ class MainActivity : ComponentActivity() {
                         }
                         composable(Tela.GestaoEventos.rota) {
                             TelaGestaoEventos(viewModel = viewModel)
+                        }
+                        composable(Tela.Colaboradores.rota) {
+                            TelaColaboradores(viewModel = viewModel)
                         }
                     }
                 }
@@ -157,6 +163,7 @@ sealed class Tela(val rota: String) {
     object PainelGerencial : Tela("painelGerencial")
     object Rifas : Tela("rifas")
     object GestaoEventos : Tela("gestaoEventos")
+    object Colaboradores : Tela("colaboradores")
 }
 
 enum class FiltroPresenca {

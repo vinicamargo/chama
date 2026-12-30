@@ -4,10 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import com.example.chama.FiltroPresenca
+import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.dao.PresencaDao
 import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
+import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.data.entity.Presenca
@@ -55,6 +57,7 @@ class MainViewModelTest {
     private val presencaDao: PresencaDao = mockk(relaxed = true)
     private val vendedorDao: VendedorDao = mockk(relaxed = true)
     private val rifaDao: RifaDao = mockk(relaxed = true)
+    private val colaboradorDao: ColaboradorDao = mockk(relaxed = true)
 
     private val diasComChamadaFlow = MutableStateFlow(listOf("2026-09-20", "2026-09-27"))
     private val crismandosFlow = MutableStateFlow(emptyList<Crismando>())
@@ -62,6 +65,7 @@ class MainViewModelTest {
     private val vendedoresFlow = MutableStateFlow(emptyList<Vendedor>())
     private val rifasFlow = MutableStateFlow(emptyList<Rifa>())
     private val todasPresencasFlow = MutableStateFlow(emptyList<Presenca>())
+    private val colaboradoresFlow = MutableStateFlow(emptyList<Colaborador>())
 
     private lateinit var viewModel: MainViewModel
 
@@ -82,6 +86,7 @@ class MainViewModelTest {
         vendedoresFlow.value = emptyList()
         rifasFlow.value = emptyList()
         todasPresencasFlow.value = emptyList()
+        colaboradoresFlow.value = emptyList()
 
         coEvery { presencaDao.buscarDiasComPresencas() } returns diasComChamadaFlow
         coEvery { crismandoDao.getAllCrismandos() } returns crismandosFlow
@@ -90,8 +95,11 @@ class MainViewModelTest {
         coEvery { rifaDao.getRifas() } returns rifasFlow
         coEvery { presencaDao.buscarTodasAsPresencas() } returns todasPresencasFlow
         coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns emptyList()
+        coEvery { colaboradorDao.getAllColaboradores() } returns colaboradoresFlow
+        coEvery { colaboradorDao.buscarTodosStatic() } returns emptyList()
+        coEvery { vendedorDao.buscarTodosStatic() } returns emptyList()
 
-        viewModel = MainViewModel(crismandoDao, presencaDao, vendedorDao, rifaDao, testDispatcher)
+        viewModel = MainViewModel(crismandoDao, presencaDao, vendedorDao, rifaDao, colaboradorDao, testDispatcher)
     }
 
     @After
@@ -141,7 +149,7 @@ class MainViewModelTest {
         coEvery { mockPresencaDao.buscarDiasComPresencas() } returns flowOf(listOf("2025-01-01", "2025-01-08"))
         coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
 
-        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, testDispatcher)
+        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, colaboradorDao, testDispatcher)
         advanceUntilIdle()
 
         // Sem o último domingo na lista, cai no encontro mais recente até hoje
@@ -154,7 +162,7 @@ class MainViewModelTest {
         coEvery { mockPresencaDao.buscarDiasComPresencas() } returns flowOf(emptyList())
         coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
 
-        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, testDispatcher)
+        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, colaboradorDao, testDispatcher)
         advanceUntilIdle()
 
         assertEquals("", localViewModel.diaSelecionado.value)
@@ -248,19 +256,22 @@ class MainViewModelTest {
     @Test
     fun testListaVendedoresEFiltragem() = runTest {
         val vendedorExterno = Vendedor(vendedorId = 10L, tipo = TipoVendedor.EXTERNO, nomeExterno = "Pedro Rocha")
-        val colaborador = Vendedor(vendedorId = 11L, tipo = TipoVendedor.COLABORADOR, nomeExterno = null)
+        val colaborador = Vendedor(vendedorId = -5L, tipo = TipoVendedor.COLABORADOR, colaboradorId = 5L)
+        val colaboradorSemCadastro = Vendedor(vendedorId = 11L, tipo = TipoVendedor.COLABORADOR)
 
-        vendedoresFlow.value = listOf(vendedorExterno, colaborador)
+        vendedoresFlow.value = listOf(vendedorExterno, colaborador, colaboradorSemCadastro)
+        colaboradoresFlow.value = listOf(Colaborador(colaboradorId = 5L, nome = "Ana Souza"))
 
         subscribeToFlows()
         advanceUntilIdle()
 
         val lista = viewModel.listaVendedores.value
-        assertEquals(4, lista.size)
+        assertEquals(5, lista.size)
 
         val mapa = viewModel.mapaNomeVendedores.value
         assertEquals("Pedro Rocha", mapa[10L])
-        assertEquals("Vendedor Externo", mapa[11L])
+        assertEquals("Ana Souza", mapa[-5L])
+        assertEquals("Colaborador", mapa[11L])
         assertEquals("Lucas Cavalcanti", mapa[1L])
 
         viewModel.alterarFiltroNome("pedro")
@@ -932,7 +943,7 @@ class MainViewModelTest {
         coEvery { mockPresencaDao.buscarDiasComPresencas() } returns flowOf(diasFuturos)
         coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
 
-        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, testDispatcher)
+        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, colaboradorDao, testDispatcher)
         advanceUntilIdle()
 
         assertEquals("2099-01-02", localViewModel.diaSelecionado.value)
@@ -1005,7 +1016,7 @@ class MainViewModelTest {
         coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
         coEvery { mockPresencaDao.buscarTodasAsPresencasStatic() } returns emptyList()
 
-        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, testDispatcher)
+        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, colaboradorDao, testDispatcher)
         advanceUntilIdle()
 
         val csv = localViewModel.exportarBackupCompletoCSV()
@@ -1211,6 +1222,189 @@ class MainViewModelTest {
             )
         }
     }
+
+    // region Colaboradores
+
+    @Test
+    fun testSalvarColaborador_novo_criaColaboradorEVendedorComIdNegativo() = runTest {
+        coEvery { colaboradorDao.inserir(any()) } returns 7L
+
+        viewModel.salvarColaborador(Colaborador(nome = "  ana   souza ", celular = "(11) 91234-5678", email = " Ana@Email.com "))
+        advanceUntilIdle()
+
+        verify {
+            colaboradorDao.inserir(match {
+                it.colaboradorId == 0L && it.nome == "Ana Souza" &&
+                    it.celular == "11912345678" && it.email == "ana@email.com"
+            })
+        }
+        verify { vendedorDao.inserirVendedor(Vendedor(vendedorId = -7L, tipo = TipoVendedor.COLABORADOR, colaboradorId = 7L)) }
+    }
+
+    @Test
+    fun testSalvarColaborador_existente_apenasAtualiza() = runTest {
+        viewModel.salvarColaborador(Colaborador(colaboradorId = 3L, nome = "Ana Souza", celular = "123"))
+        advanceUntilIdle()
+
+        // Celular inválido não é gravado
+        verify { colaboradorDao.atualizar(Colaborador(colaboradorId = 3L, nome = "Ana Souza", celular = null)) }
+        verify(exactly = 0) { colaboradorDao.inserir(any()) }
+        verify(exactly = 0) { vendedorDao.inserirVendedor(any()) }
+    }
+
+    @Test
+    fun testSalvarColaborador_nomeEmBranco_naoGrava() = runTest {
+        viewModel.salvarColaborador(Colaborador(nome = "   "))
+        advanceUntilIdle()
+
+        verify(exactly = 0) { colaboradorDao.inserir(any()) }
+    }
+
+    @Test
+    fun testRegistrarVendedor_colaborador_viraCadastroDeColaborador() = runTest {
+        coEvery { colaboradorDao.inserir(any()) } returns 9L
+
+        viewModel.registrarVendedor("Carla Dias", TipoVendedor.COLABORADOR)
+        advanceUntilIdle()
+
+        verify { colaboradorDao.inserir(match { it.nome == "Carla Dias" }) }
+        verify { vendedorDao.inserirVendedor(match { it.vendedorId == -9L && it.colaboradorId == 9L && it.nomeExterno == null }) }
+    }
+
+    @Test
+    fun testExcluirColaborador_liberaBlocosERemoveCadastro() = runTest {
+        viewModel.excluirColaborador(Colaborador(colaboradorId = 4L, nome = "Ana Souza"))
+        advanceUntilIdle()
+
+        verify { rifaDao.desvincularRifasDoVendedor(-4L) }
+        verify { colaboradorDao.deletar(4L) }
+    }
+
+    @Test
+    fun testExportarVendedoresCSV_incluiColaboradoresEExternosComBlocosEPagamentos() = runTest {
+        coEvery { colaboradorDao.buscarTodosStatic() } returns listOf(
+            Colaborador(colaboradorId = 5L, nome = "Ana Souza", celular = "11912345678", email = "ana@email.com")
+        )
+        coEvery { vendedorDao.buscarTodosStatic() } returns listOf(
+            Vendedor(vendedorId = 1L, tipo = TipoVendedor.CRISMANDO),
+            Vendedor(vendedorId = -5L, tipo = TipoVendedor.COLABORADOR, colaboradorId = 5L),
+            Vendedor(vendedorId = 99L, tipo = TipoVendedor.EXTERNO, nomeExterno = "Pedro Rocha")
+        )
+        rifasFlow.value = listOf(
+            Rifa(numero = 11, bloco = 2, vendedorId = -5L, estaPaga = true),
+            Rifa(numero = 12, bloco = 2, vendedorId = -5L, estaPaga = false),
+            Rifa(numero = 21, bloco = 3, vendedorId = 99L, estaPaga = false)
+        )
+        subscribeToFlows()
+        advanceUntilIdle()
+
+        val linhas = viewModel.exportarVendedoresCSV().removePrefix("\uFEFF").lines().filter { it.isNotBlank() }
+
+        assertEquals("Tipo,Nome,Celular,Email,BlocosRifa,RifasPagas", linhas[0])
+        assertEquals("COLABORADOR,Ana Souza,11912345678,ana@email.com,2,11", linhas[1])
+        assertEquals("EXTERNO,Pedro Rocha,,,3,", linhas[2])
+        assertEquals(3, linhas.size) // crismando fica de fora (já está no dados.csv)
+    }
+
+    @Test
+    fun testImportarBackupZip_comVendedores_substituiERestauraColaboradoresEExternos() = runTest {
+        val tempDir = Files.createTempDirectory("test_import_vendedores").toFile()
+        val zipFile = File(tempDir, "backup.zip")
+
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+            zos.putNextEntry(ZipEntry("dados.csv"))
+            val cabecalho = listOf(
+                "Nome", "FotoUrl", "DataNascimento", "CPF", "Celular",
+                "CidadeNascimento", "EstadoNascimento", "PaisNascimento",
+                "Endereco", "CEP", "CidadeAtual", "NomePai", "NomeMae",
+                "RelacionamentoResponsavel", "CelularResponsavel",
+                "IsBatizado", "BatizadoNaDiocese", "ParoquiaBatismo", "CidadeBatismo",
+                "CertidaoBatismoEntregue", "TemPrimeiraComunhao", "BlocosRifa", "RifasPagas"
+            ).joinToString(",") + "\n"
+            val linha = listOf(
+                "Lucas Cavalcanti", "", "2000-01-01", "", "", "", "", "", "", "", "", "", "", "", "",
+                "S", "S", "", "", "N", "S", "1", ""
+            ).joinToString(",") + "\n"
+            zos.write((cabecalho + linha).toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+
+            zos.putNextEntry(ZipEntry("vendedores.csv"))
+            zos.write(
+                (
+                    "\uFEFFTipo,Nome,Celular,Email,BlocosRifa,RifasPagas\n" +
+                        "COLABORADOR,Ana Souza,11912345678,ana@email.com,\"3;4\",\"21;45\"\n" +
+                        "EXTERNO,Pedro Rocha,,,2,\n" +
+                        "CRISMANDO,Ignorado,,,5,\n"
+                    ).toByteArray(Charsets.UTF_8)
+            )
+            zos.closeEntry()
+        }
+
+        val mockContext = mockk<Context>(relaxed = true)
+        val mockUri = mockk<Uri>()
+        every { mockContext.cacheDir } returns tempDir
+        every { mockContext.getCacheDir() } returns tempDir
+        every { mockContext.filesDir } returns tempDir
+        every { mockContext.getFilesDir() } returns tempDir
+        every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
+
+        coEvery { crismandoDao.inserir(any()) } returns 50L
+        coEvery { colaboradorDao.inserir(any()) } returns 8L
+
+        viewModel.importarBackupZip(mockContext, mockUri)
+        advanceUntilIdle()
+
+        verify(timeout = 2000) { rifaDao.zerarPagamentos() }
+        verify(timeout = 2000) { colaboradorDao.deletarTodos() }
+        verify(timeout = 2000) { vendedorDao.deletarVendedoresExternos() }
+        // Rifas criadas até o maior bloco entre crismandos e vendedores (bloco 4)
+        verify(timeout = 2000) { rifaDao.inserirRifas(match { it.size == 40 }) }
+
+        verify(timeout = 2000) {
+            colaboradorDao.inserir(Colaborador(nome = "Ana Souza", celular = "11912345678", email = "ana@email.com"))
+        }
+        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(-8L, 3) }
+        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(-8L, 4) }
+        verify(timeout = 2000) { rifaDao.atualizarPagamentoRifas(listOf(21), true) }
+
+        verify(timeout = 2000) {
+            vendedorDao.inserirVendedor(match { it.tipo == TipoVendedor.EXTERNO && it.nomeExterno == "Pedro Rocha" })
+        }
+        verify(exactly = 0) { rifaDao.vincularVendedorAoBloco(any(), 5) }
+    }
+
+    @Test
+    fun testImportarBackupZip_semVendedores_mantemColaboradoresAtuais() = runTest {
+        val tempDir = Files.createTempDirectory("test_import_sem_vendedores").toFile()
+        val zipFile = File(tempDir, "backup.zip")
+
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+            zos.putNextEntry(ZipEntry("dados.csv"))
+            val conteudo = "Nome,FotoUrl,DataNascimento\nLucas Cavalcanti,,2000-01-01\n"
+            zos.write(conteudo.toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+        }
+
+        val mockContext = mockk<Context>(relaxed = true)
+        val mockUri = mockk<Uri>()
+        every { mockContext.cacheDir } returns tempDir
+        every { mockContext.getCacheDir() } returns tempDir
+        every { mockContext.filesDir } returns tempDir
+        every { mockContext.getFilesDir() } returns tempDir
+        every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
+
+        coEvery { crismandoDao.inserir(any()) } returns 50L
+
+        viewModel.importarBackupZip(mockContext, mockUri)
+        advanceUntilIdle()
+
+        coVerify(timeout = 2000) { crismandoDao.inserir(any()) }
+        verify(exactly = 0) { colaboradorDao.deletarTodos() }
+        verify(exactly = 0) { vendedorDao.deletarVendedoresExternos() }
+        verify(exactly = 0) { rifaDao.zerarPagamentos() }
+    }
+
+    // endregion
 
     private fun colunaDaLinha(csv: String, nome: String, indice: Int): String? =
         csv.lines().firstOrNull { it.startsWith(nome) }?.split(",")?.getOrNull(indice)

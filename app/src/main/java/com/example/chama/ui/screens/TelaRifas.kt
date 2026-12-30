@@ -503,14 +503,14 @@ private val VerdeParcial = Color(0x8C2E7D32)
 
 /** Cores de fundo e de conteúdo de cada status (o livre é o mais discreto). */
 @Composable
-private fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (status) {
+internal fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (status) {
     StatusBloco.PAGO -> VerdePago to Color.White
     StatusBloco.PARCIAL -> VerdeParcial to Color.White
     StatusBloco.PENDENTE -> MelPendente to Color.White
     StatusBloco.LIVRE -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-private fun rotuloDoStatus(status: StatusBloco): String = when (status) {
+internal fun rotuloDoStatus(status: StatusBloco): String = when (status) {
     StatusBloco.PAGO -> "pago"
     StatusBloco.PARCIAL -> "parcial"
     StatusBloco.PENDENTE -> "pendente"
