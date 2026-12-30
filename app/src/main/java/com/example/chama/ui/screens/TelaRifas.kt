@@ -824,13 +824,13 @@ fun BlocoGridItem(
             if (status == StatusBloco.PARCIAL) {
                 Text(
                     text = "${rifas.count { it.estaPaga }}/${rifas.size}",
-                    fontSize = 9.sp,
-                    lineHeight = 10.sp,
+                    fontSize = 7.sp,
+                    lineHeight = 8.sp,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor,
+                    color = contentColor.copy(alpha = 0.9f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                        .padding(horizontal = 3.dp, vertical = 2.dp)
                 )
             }
             if (status == StatusBloco.PAGO) {
@@ -841,7 +841,7 @@ fun BlocoGridItem(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(3.dp)
-                        .size(13.dp)
+                        .size(9.dp)
                 )
             }
 
