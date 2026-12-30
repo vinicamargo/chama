@@ -1,6 +1,16 @@
 package com.example.chama.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.chama.utils.removerAcentos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -116,6 +126,23 @@ fun TelaRifas(
         listaRifas.groupBy { it.bloco }.toList().sortedBy { it.first }
     }
 
+    var filtroStatus by rememberSaveable { mutableStateOf<StatusBloco?>(null) }
+    var buscaBloco by rememberSaveable { mutableStateOf("") }
+
+    val contagemPorStatus = remember(blocos) {
+        blocos.groupingBy { statusDoBloco(it.second) }.eachCount()
+    }
+    val blocosFiltrados = remember(blocos, filtroStatus, buscaBloco, mapaNomeVendedores) {
+        blocos.filter { (numBloco, rifas) ->
+            (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+                blocoCorrespondeBusca(
+                    bloco = numBloco,
+                    nomeVendedor = rifas.firstOrNull()?.vendedorId?.let { mapaNomeVendedores[it] },
+                    busca = buscaBloco
+                )
+        }
+    }
+
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
@@ -224,10 +251,35 @@ fun TelaRifas(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item(key = "resumo", span = { GridItemSpan(maxLineSpan) }) {
-                        ResumoRifas(blocos = blocos)
+                        ResumoRifas(total = blocos.size, contagem = contagemPorStatus)
                     }
 
-                    items(blocos, key = { it.first }) { item: Pair<Int, List<Rifa>> ->
+                    item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
+                        FiltrosRifas(
+                            total = blocos.size,
+                            contagem = contagemPorStatus,
+                            filtroStatus = filtroStatus,
+                            onFiltroStatus = { filtroStatus = it },
+                            busca = buscaBloco,
+                            onBusca = { buscaBloco = it }
+                        )
+                    }
+
+                    if (blocosFiltrados.isEmpty()) {
+                        item(key = "vazio", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = "Nenhum bloco encontrado com esse filtro.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp)
+                            )
+                        }
+                    }
+
+                    items(blocosFiltrados, key = { it.first }) { item: Pair<Int, List<Rifa>> ->
                         val rifasDoBloco = item.second
                         val primeiraRifa = rifasDoBloco.first()
                         val isSelecionado = rifaSelecionada?.bloco == primeiraRifa.bloco
@@ -502,13 +554,9 @@ private fun rotuloDoStatus(status: StatusBloco): String = when (status) {
     StatusBloco.LIVRE -> "livre"
 }
 
-/** Totais por status + legenda de cores + progresso de pagamento. */
+/** Totais por status + progresso de pagamento + valores. */
 @Composable
-fun ResumoRifas(blocos: List<Pair<Int, List<Rifa>>>) {
-    val contagem = remember(blocos) {
-        blocos.groupingBy { statusDoBloco(it.second) }.eachCount()
-    }
-    val total = blocos.size
+fun ResumoRifas(total: Int, contagem: Map<StatusBloco, Int>) {
     val pagos = contagem[StatusBloco.PAGO] ?: 0
     val progresso = if (total > 0) pagos.toFloat() / total else 0f
 
@@ -564,28 +612,165 @@ fun ResumoRifas(blocos: List<Pair<Int, List<Rifa>>>) {
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            listOf(StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PAGO).forEach { status ->
-                val (cor, _) = coresDoStatus(status)
-                val qtd = contagem[status] ?: 0
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(cor)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+    }
+}
+
+/** Busca por nome do vendedor (sem acentos), número do bloco ou número de uma rifa do bloco. */
+fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boolean {
+    val termo = busca.trim()
+    if (termo.isEmpty()) return true
+
+    termo.toIntOrNull()?.let { numero ->
+        val inicio = (bloco - 1) * RIFAS_POR_BLOCO + 1
+        return numero == bloco || numero in inicio until inicio + RIFAS_POR_BLOCO
+    }
+
+    return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
+}
+
+private fun rotuloPlural(status: StatusBloco?): String =
+    status?.let { rotuloDoStatus(it).replaceFirstChar { c -> c.uppercase() } + "s" } ?: "Todos"
+
+/** Campo com a moldura do OutlinedTextField, mas com 44dp de altura (o padrão tem 56dp). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CampoCompacto(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    readOnly: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val colors = OutlinedTextFieldDefaults.colors()
+    val shape = RoundedCornerShape(12.dp)
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        readOnly = readOnly,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        interactionSource = interactionSource,
+        modifier = modifier.height(44.dp)
+    ) { innerTextField ->
+        OutlinedTextFieldDefaults.DecorationBox(
+            value = value,
+            innerTextField = innerTextField,
+            enabled = true,
+            singleLine = true,
+            visualTransformation = VisualTransformation.None,
+            interactionSource = interactionSource,
+            placeholder = placeholder?.let {
+                {
                     Text(
-                        text = "$qtd ${if (qtd == 1) rotuloDoStatus(status) else rotuloDoStatus(status) + "s"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+            },
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+            colors = colors,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            container = {
+                OutlinedTextFieldDefaults.Container(
+                    enabled = true,
+                    isError = false,
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    shape = shape
+                )
+            }
+        )
+    }
+}
+
+/** Busca + dropdown de status na mesma linha. O menu mostra cor e contagem (legenda). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FiltrosRifas(
+    total: Int,
+    contagem: Map<StatusBloco, Int>,
+    filtroStatus: StatusBloco?,
+    onFiltroStatus: (StatusBloco?) -> Unit,
+    busca: String,
+    onBusca: (String) -> Unit
+) {
+    var menuAberto by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CampoCompacto(
+            value = busca,
+            onValueChange = onBusca,
+            placeholder = "Filtrar",
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            trailingIcon = if (busca.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onBusca("") }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Clear, contentDescription = "Limpar busca", modifier = Modifier.size(18.dp))
+                    }
+                }
+            } else null,
+            modifier = Modifier.weight(1f)
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = menuAberto,
+            onExpandedChange = { menuAberto = it }
+        ) {
+            val formato = RoundedCornerShape(12.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
+                    .height(44.dp)
+                    .clip(formato)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, formato)
+                    .padding(start = 12.dp, end = 4.dp)
+            ) {
+                Text(
+                    text = rotuloPlural(filtroStatus),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAberto)
+            }
+
+            ExposedDropdownMenu(
+                expanded = menuAberto,
+                onDismissRequest = { menuAberto = false },
+                matchTextFieldWidth = false
+            ) {
+                listOf<StatusBloco?>(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PAGO)
+                    .forEach { status ->
+                        val qtd = status?.let { contagem[it] ?: 0 } ?: total
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "${rotuloPlural(status)} ($qtd)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (status == filtroStatus) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            onClick = {
+                                onFiltroStatus(status)
+                                menuAberto = false
+                            }
+                        )
+                    }
             }
         }
     }
