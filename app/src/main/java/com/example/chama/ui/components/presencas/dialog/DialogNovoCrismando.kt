@@ -82,6 +82,10 @@ fun DialogNovoCrismando(
     var celularResponsavel by remember { mutableStateOf(crismandoParaEditar?.celularResponsavel ?: "") }
 
     var isBatizado by remember { mutableStateOf(crismandoParaEditar?.isBatizado ?: true) }
+    // Escolha explícita: novo crismando começa fora da Diocese e não batizado não herda o default true
+    var batizadoNaDiocese by remember {
+        mutableStateOf(crismandoParaEditar?.let { it.isBatizado && it.batizadoNaDiocese } ?: false)
+    }
     var certidaoEntregue by remember { mutableStateOf(crismandoParaEditar?.certidaoBatismoEntregue ?: false) }
     var paroquiaBatismo by remember { mutableStateOf(crismandoParaEditar?.paroquiaBatismo ?: "") }
     var cidadeBatismo by remember { mutableStateOf(crismandoParaEditar?.cidadeBatismo ?: "") }
@@ -118,7 +122,7 @@ fun DialogNovoCrismando(
             relacionamentoResponsavel = if (relacionamentoResponsavel.isNullOrBlank()) null else relacionamentoResponsavel.trim(),
             celularResponsavel = if (celularResponsavel.isNullOrBlank()) null else celularResponsavel.trim(),
             isBatizado = isBatizado,
-            batizadoNaDiocese = crismandoParaEditar?.batizadoNaDiocese ?: false,
+            batizadoNaDiocese = isBatizado && batizadoNaDiocese,
             paroquiaBatismo = if (isBatizado && !paroquiaBatismo.isNullOrBlank()) paroquiaBatismo.trim() else null,
             cidadeBatismo = if (isBatizado && !cidadeBatismo.isNullOrBlank()) cidadeBatismo.trim() else null,
             certidaoBatismoEntregue = if (isBatizado) certidaoEntregue else false,
@@ -345,6 +349,7 @@ fun DialogNovoCrismando(
                             isBatizado = !isBatizado
                             if (!isBatizado) {
                                 temPrimeiraComunhao = false
+                                batizadoNaDiocese = false
                                 certidaoEntregue = false
                                 paroquiaBatismo = ""
                                 cidadeBatismo = ""
@@ -368,6 +373,7 @@ fun DialogNovoCrismando(
                             isBatizado = novoValor
                             if (!novoValor) {
                                 temPrimeiraComunhao = false
+                                batizadoNaDiocese = false
                                 certidaoEntregue = false
                                 paroquiaBatismo = ""
                                 cidadeBatismo = ""
@@ -388,6 +394,34 @@ fun DialogNovoCrismando(
                             .padding(top = 2.dp, bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        // #19: batizado na Diocese de Santo André não precisa entregar a certidão.
+                        // Conferência manual, um a um, pela paróquia de batismo.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { batizadoNaDiocese = !batizadoNaDiocese }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Batizado na Diocese de Santo André?", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (batizadoNaDiocese) {
+                                        "Certidão dispensada — confira a paróquia de batismo"
+                                    } else {
+                                        "Precisa entregar a certidão de batismo"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = batizadoNaDiocese,
+                                onCheckedChange = { batizadoNaDiocese = it }
+                            )
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -514,6 +548,7 @@ fun DialogNovoCrismando(
             diff("Responsável", crismandoParaEditar.relacionamentoResponsavel, crismandoNovo.relacionamentoResponsavel)
             diff("Tel. Responsável", crismandoParaEditar.celularResponsavel, crismandoNovo.celularResponsavel)
             diff("Batizado", boolTxt(crismandoParaEditar.isBatizado), boolTxt(crismandoNovo.isBatizado))
+            diff("Batizado na Diocese", boolTxt(crismandoParaEditar.isBatizado && crismandoParaEditar.batizadoNaDiocese), boolTxt(crismandoNovo.batizadoNaDiocese))
             diff("Certidão Entregue", boolTxt(crismandoParaEditar.certidaoBatismoEntregue), boolTxt(crismandoNovo.certidaoBatismoEntregue))
             diff("Paróquia Batismo", crismandoParaEditar.paroquiaBatismo, crismandoNovo.paroquiaBatismo)
             diff("Cidade Batismo", crismandoParaEditar.cidadeBatismo, crismandoNovo.cidadeBatismo)

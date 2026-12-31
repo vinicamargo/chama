@@ -54,6 +54,31 @@ class CrismandoTest {
     }
 
     @Test
+    fun certidaoBatismo_batizadoNaDioceseFicaDispensadoENaoBatizadoNuncaRegular() {
+        // Não batizado: o default batizadoNaDiocese = true não pode dispensar nada
+        val naoBatizado = Crismando(nome = "A", isBatizado = false, certidaoBatismoEntregue = true)
+        Assert.assertFalse(naoBatizado.certidaoBatismoDispensada)
+        Assert.assertFalse(naoBatizado.certidaoBatismoRegular)
+        Assert.assertFalse(naoBatizado.certidaoBatismoPendente)
+
+        // Batizado na diocese sem certidão: dispensado, regular e sem pendência
+        val naDiocese = Crismando(nome = "B", isBatizado = true, batizadoNaDiocese = true)
+        Assert.assertTrue(naDiocese.certidaoBatismoDispensada)
+        Assert.assertTrue(naDiocese.certidaoBatismoRegular)
+        Assert.assertFalse(naDiocese.certidaoBatismoPendente)
+
+        // Fora da diocese: pendente até entregar
+        val foraSemCertidao = Crismando(nome = "C", isBatizado = true, batizadoNaDiocese = false)
+        Assert.assertFalse(foraSemCertidao.certidaoBatismoDispensada)
+        Assert.assertFalse(foraSemCertidao.certidaoBatismoRegular)
+        Assert.assertTrue(foraSemCertidao.certidaoBatismoPendente)
+
+        val foraComCertidao = foraSemCertidao.copy(certidaoBatismoEntregue = true)
+        Assert.assertTrue(foraComCertidao.certidaoBatismoRegular)
+        Assert.assertFalse(foraComCertidao.certidaoBatismoPendente)
+    }
+
+    @Test
     fun batismoPendenteDocumentacao_todosOsRamos() {
         // Não batizado: nunca pendente
         Assert.assertFalse(Crismando(nome = "A", isBatizado = false).batismoPendenteDocumentacao)

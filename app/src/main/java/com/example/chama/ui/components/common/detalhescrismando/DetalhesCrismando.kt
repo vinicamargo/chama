@@ -341,7 +341,8 @@ fun DetalhesCrismando(
     var celularResponsavel by remember(crismando) { mutableStateOf(crismando.celularResponsavel ?: "") }
 
     var isBatizado by remember(crismando) { mutableStateOf(crismando.isBatizado) }
-    var batizadoNaDiocese by remember(crismando) { mutableStateOf(crismando.batizadoNaDiocese) }
+    // Não batizado não herda o default true do banco: a escolha da Diocese fica explícita
+    var batizadoNaDiocese by remember(crismando) { mutableStateOf(crismando.isBatizado && crismando.batizadoNaDiocese) }
     var paroquiaBatismo by remember(crismando) { mutableStateOf(crismando.paroquiaBatismo ?: "") }
     var cidadeBatismo by remember(crismando) { mutableStateOf(crismando.cidadeBatismo ?: "") }
     var certidaoEntregue by remember(crismando) { mutableStateOf(crismando.certidaoBatismoEntregue) }
@@ -841,6 +842,7 @@ fun DetalhesCrismando(
                                 isBatizado = !isBatizado
                                 if (!isBatizado) {
                                     temPrimeiraComunhao = false
+                                    batizadoNaDiocese = false
                                     certidaoEntregue = false
                                     paroquiaBatismo = ""
                                     cidadeBatismo = ""
@@ -865,6 +867,7 @@ fun DetalhesCrismando(
                                 isBatizado = novoValor
                                 if (!novoValor) {
                                     temPrimeiraComunhao = false
+                                    batizadoNaDiocese = false
                                     certidaoEntregue = false
                                     paroquiaBatismo = ""
                                     cidadeBatismo = ""
@@ -875,6 +878,35 @@ fun DetalhesCrismando(
                     }
 
                     if (isBatizado) {
+                        // #19: batizado na Diocese de Santo André não precisa entregar a certidão.
+                        // Conferência manual, um a um, pela paróquia de batismo.
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { batizadoNaDiocese = !batizadoNaDiocese }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Batizado na Diocese de Santo André?", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (batizadoNaDiocese) {
+                                        "Certidão dispensada — confira a paróquia de batismo"
+                                    } else {
+                                        "Precisa entregar a certidão de batismo"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = batizadoNaDiocese,
+                                onCheckedChange = { batizadoNaDiocese = it }
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
@@ -1059,7 +1091,7 @@ fun DetalhesCrismando(
                                         relacionamentoResponsavel = relacionamentoResponsavel.trim().ifBlank { null },
                                         celularResponsavel = celularResponsavel.trim().ifBlank { null },
                                         isBatizado = isBatizado,
-                                        batizadoNaDiocese = batizadoNaDiocese,
+                                        batizadoNaDiocese = isBatizado && batizadoNaDiocese,
                                         paroquiaBatismo = if (isBatizado) paroquiaBatismo.trim().ifBlank { null } else null,
                                         cidadeBatismo = if (isBatizado) cidadeBatismo.trim().ifBlank { null } else null,
                                         certidaoBatismoEntregue = if (isBatizado) certidaoEntregue else false,

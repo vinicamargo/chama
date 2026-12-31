@@ -19,12 +19,45 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
+
+internal const val MARCA_CERTIDAO_ENTREGUE = "✓"
+internal const val MARCA_CERTIDAO_DISPENSADA = "D"
+
+/**
+ * Rótulo da coluna CB (certidão de batismo) do diário de presenças:
+ * ✓ se entregue; "D" se dispensada (batizado na Diocese de Santo André);
+ * vazio se pendente ou se o crismando não é batizado.
+ */
+internal fun rotuloCertidaoBatismo(
+    isBatizado: Boolean,
+    batizadoNaDiocese: Boolean,
+    certidaoEntregue: Boolean
+): String = when {
+    !isBatizado -> ""
+    certidaoEntregue -> MARCA_CERTIDAO_ENTREGUE
+    batizadoNaDiocese -> MARCA_CERTIDAO_DISPENSADA
+    else -> ""
+}
+
+/** "Catequese de Crisma (2026/2027)" a partir do ano do primeiro e do último encontro. */
+internal fun subtituloCatequese(datasEncontros: List<LocalDate>): String {
+    val base = "Catequese de Crisma"
+    val anoInicio = datasEncontros.minOrNull()?.year ?: return base
+    val anoFim = datasEncontros.maxOrNull()?.year ?: return base
+    return if (anoInicio == anoFim) "$base ($anoInicio)" else "$base ($anoInicio/$anoFim)"
+}
+
+/** Percentual de presença arredondado; sem encontros válidos conta como 100%. */
+internal fun percentualPresenca(presencas: Int, encontrosValidos: Int): Int =
+    if (encontrosValidos > 0) (presencas * 100.0 / encontrosValidos).roundToInt() else 100
 
 object PdfPresencaGenerator {
 
     private const val PAGE_WIDTH = 842 // A4 Paisagem (pontos a 72 DPI)
     private const val PAGE_HEIGHT = 595
     private const val MARGIN = 24f
+    private val LOCALE_BR: Locale = Locale.forLanguageTag("pt-BR")
 
     fun gerarPdfPresencas(
         context: Context,
@@ -32,7 +65,7 @@ object PdfPresencaGenerator {
         diasComChamada: List<String>,
         todasPresencas: List<Presenca>,
         dataLimite: LocalDate = LocalDate.now(),
-        tituloSub: String = "Catequese de Crisma (2026/2027)"
+        tituloSub: String? = null // null = calcula pelos anos dos encontros
     ): File {
         val pdfDocument = PdfDocument()
 
@@ -47,6 +80,8 @@ object PdfPresencaGenerator {
         val datasLocalDate = datasIso.mapNotNull {
             runCatching { LocalDate.parse(it) }.getOrNull()
         }
+
+        val subtitulo = tituloSub ?: subtituloCatequese(datasLocalDate)
 
         val mapaPresencas = todasPresencas.associate {
             Pair(it.crismandoId, it.data) to it.status
@@ -73,7 +108,7 @@ object PdfPresencaGenerator {
         val headerHeight = 32f
 
         // Ordenação idêntica ao app
-        val collator = Collator.getInstance(Locale("pt", "BR")).apply {
+        val collator = Collator.getInstance(LOCALE_BR).apply {
             strength = Collator.SECONDARY
         }
         val crismandosOrdenados = crismandos.sortedWith { a, b ->
@@ -106,7 +141,7 @@ object PdfPresencaGenerator {
                 textSize = 8.5f
                 isFakeBoldText = false
             }
-            canvas.drawText(tituloSub, MARGIN, currentY + 22f, textPaint)
+            canvas.drawText(subtitulo, MARGIN, currentY + 22f, textPaint)
 
             val dataHojeFormatada = dataLimite.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
             textPaint.textAlign = Paint.Align.RIGHT
@@ -147,7 +182,7 @@ object PdfPresencaGenerator {
             }
 
             // Meses
-            val mesFormatter = DateTimeFormatter.ofPattern("MMM/yy", Locale("pt", "BR"))
+            val mesFormatter = DateTimeFormatter.ofPattern("MMM/yy", LOCALE_BR)
             mesesMap.forEach { (anoMes, diasDoMes) ->
                 val larguraMes = colDataWidth * diasDoMes.size
                 val nomeMes = anoMes.format(mesFormatter).replace(".", "").uppercase()
@@ -177,7 +212,7 @@ object PdfPresencaGenerator {
             val subHeaderTop = headerTop + (headerHeight / 2f)
 
             datasLocalDate.forEach { data ->
-                val textoDia = String.format("%02d", data.dayOfMonth)
+                val textoDia = data.dayOfMonth.toString().padStart(2, '0')
                 drawCell(
                     canvas, paint, textPaint, currentX, subHeaderTop, colDataWidth, headerHeight / 2f,
                     bgColor = Color.parseColor("#F5EBEB"), textColor = Color.DKGRAY, text = textoDia, isBold = true, textSize = 6.5f
@@ -211,11 +246,20 @@ object PdfPresencaGenerator {
                 )
                 rowX += colSacramentoWidth
 
-                // Coluna CB (Certidão de Batismo)
-                val temCertidao = if (crismando.certidaoBatismoEntregue || crismando.batizadoNaDiocese) "✓" else ""
+                // Coluna CB (Certidão de Batismo): ✓ entregue, D dispensada (batizado na Diocese)
+                val rotuloCertidao = rotuloCertidaoBatismo(
+                    isBatizado = crismando.isBatizado,
+                    batizadoNaDiocese = crismando.batizadoNaDiocese,
+                    certidaoEntregue = crismando.certidaoBatismoEntregue
+                )
+                val corCertidao = if (rotuloCertidao == MARCA_CERTIDAO_DISPENSADA) {
+                    Color.parseColor("#757575")
+                } else {
+                    Color.parseColor("#1B5E20")
+                }
                 drawCell(
                     canvas, paint, textPaint, rowX, rowTop, colSacramentoWidth, rowHeight,
-                    bgColor = rowBgColor, textColor = Color.parseColor("#1B5E20"), text = temCertidao, isBold = true, textSize = 7f
+                    bgColor = rowBgColor, textColor = corCertidao, text = rotuloCertidao, isBold = true, textSize = 7f
                 )
                 rowX += colSacramentoWidth
 
@@ -283,11 +327,7 @@ object PdfPresencaGenerator {
                 }
 
                 // Totais
-                val perc = if (encontrosValidosCount > 0) {
-                    ((presencasCount.toFloat() / encontrosValidosCount) * 100).toInt()
-                } else {
-                    100
-                }
+                val perc = percentualPresenca(presencasCount, encontrosValidosCount)
 
                 drawCell(
                     canvas, paint, textPaint, rowX, rowTop, colTotaisWidth, rowHeight,
@@ -307,12 +347,13 @@ object PdfPresencaGenerator {
             val footerY = PAGE_HEIGHT - 10f
 
             val itensLegenda = listOf(
-                Triple("•", "Presente", Color.parseColor("#1B5E20")),
+                Triple("●", "Presente", Color.parseColor("#1B5E20")),
                 Triple("F", "Falta", Color.parseColor("#B71C1C")),
                 Triple("J", "Justificado", Color.parseColor("#F57F17")),
                 Triple("-", "Não Inscrito", Color.parseColor("#757575")),
                 Triple("B", "Batismo", Color.DKGRAY),
                 Triple("CB", "Certidão", Color.DKGRAY),
+                Triple(MARCA_CERTIDAO_DISPENSADA, "Cert. dispensada (Diocese)", Color.parseColor("#757575")),
                 Triple("PC", "1ª Comunhão", Color.DKGRAY)
             )
 
