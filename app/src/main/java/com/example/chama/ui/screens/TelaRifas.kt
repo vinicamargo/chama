@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -99,6 +101,7 @@ fun TelaRifas(
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
     val rifaSelecionada by viewModel.rifaSelecionada
 
+    val context = LocalContext.current
     var menuExpandido by remember { mutableStateOf(false) }
 
     var showNovoVendedorDialog by remember { mutableStateOf(false) }
@@ -169,6 +172,14 @@ fun TelaRifas(
                                 }
                             )
                             if (totalBlocos > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Devolução de blocos (PDF)") },
+                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        viewModel.exportarAcertoRifasPdf(context)
+                                    }
+                                )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text("Remover blocos", color = MaterialTheme.colorScheme.error) },

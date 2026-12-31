@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -30,9 +31,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -65,7 +68,10 @@ import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAco
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
+import com.example.chama.utils.ContatoUtils
 import java.time.LocalDate
+
+private val VerdeWhatsApp = Color(0xFF25D366)
 
 /** Liga os detalhes do colaborador ao ViewModel (dados sempre atualizados após editar). */
 @Composable
@@ -253,7 +259,25 @@ fun DetalhesColaborador(
                         valor = colaborador.celular?.let(::formatarCelular),
                         corDestaque = corDestaque,
                         onClick = colaborador.celular?.let { celular ->
-                            { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$celular"))) }
+                            { ContatoUtils.ligar(context, celular) }
+                        },
+                        acao = colaborador.celular?.let { celular ->
+                            {
+                                FilledTonalIconButton(
+                                    onClick = { ContatoUtils.abrirWhatsApp(context, celular) },
+                                    modifier = Modifier.size(40.dp),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = VerdeWhatsApp.copy(alpha = 0.15f),
+                                        contentColor = VerdeWhatsApp
+                                    )
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Chat,
+                                        contentDescription = "WhatsApp de ${colaborador.nome}",
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
                         }
                     )
                 }
@@ -392,7 +416,8 @@ private fun ItemContato(
     rotulo: String,
     valor: String?,
     corDestaque: Color,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    acao: (@Composable () -> Unit)? = null
 ) {
     val conteudo: @Composable () -> Unit = {
         Row(
@@ -411,6 +436,10 @@ private fun ItemContato(
                     color = if (valor != null) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
+            }
+            if (acao != null) {
+                Spacer(modifier = Modifier.weight(1f))
+                acao()
             }
         }
     }

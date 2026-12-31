@@ -35,11 +35,15 @@ import com.example.chama.utils.FileUtils
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
 import com.example.chama.utils.PdfFichasGenerator
+import com.example.chama.utils.PdfAcertoRifasGenerator
+import com.example.chama.ui.components.rifas.montarAcertoRifas
 import com.example.chama.utils.ZipBackupUtils
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -230,7 +234,8 @@ class MainViewModel(
 
     // endregion
 
-    val listaVendedores: StateFlow<List<PessoaVendedora>> = combine(
+    /** Vendedores resolvidos direto do banco (fluxo frio, serve para leituras pontuais). */
+    private val vendedoresDoBanco: Flow<List<PessoaVendedora>> = combine(
         vendedorDao.getAllVendedores(),
         crismandoDao.getAllCrismandos(),
         colaboradorDao.getAllColaboradores()
@@ -255,7 +260,10 @@ class MainViewModel(
             )
         }
         (listaV + listaC).sortedBy { it.nome }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    val listaVendedores: StateFlow<List<PessoaVendedora>> = vendedoresDoBanco
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val listaVendedoresFiltrados: StateFlow<List<PessoaVendedora>> = combine(
         listaVendedores,
@@ -1088,6 +1096,26 @@ class MainViewModel(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(intent, "Compartilhar Fichas em PDF"))
+            }
+        }
+    }
+
+    /** Planilha de acerto das rifas (PDF com caixas de marcação) para imprimir e compartilhar. */
+    fun exportarAcertoRifasPdf(context: Context) {
+        viewModelScope.launch(ioDispatcher) {
+            // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
+            val vendedores = vendedoresDoBanco.first().associateBy { it.id }
+            val acerto = montarAcertoRifas(rifaDao.getRifas().first(), vendedores)
+            val pdfFile = PdfAcertoRifasGenerator.gerarPdf(context, acerto, dataDeHoje)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
+
+            withContext(Dispatchers.Main) {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, "Compartilhar devolução de blocos"))
             }
         }
     }
