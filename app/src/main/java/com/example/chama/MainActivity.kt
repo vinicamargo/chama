@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,6 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.chama.data.AppDatabase
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.mainViewModelFactory
 import com.example.chama.ui.screens.TelaGestaoEventos
 import com.example.chama.ui.screens.TelaListasPresencas
 import com.example.chama.ui.screens.TelaPainelGerencial
@@ -43,21 +45,15 @@ class MainActivity : ComponentActivity() {
     private var crismandoIdDestino by mutableStateOf<Long?>(null)
     private var abrirPainelPorNotificacao by mutableStateOf(false)
 
+    // Obtido do ViewModelStore: a mesma instância sobrevive à rotação da tela
+    private val viewModel: MainViewModel by viewModels {
+        mainViewModelFactory(AppDatabase.getDatabase(applicationContext))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        val db = AppDatabase.getDatabase(applicationContext)
-        val viewModel = MainViewModel(
-            db.crismandoDao(),
-            db.presencaDao(),
-            db.vendedorDao(),
-            db.rifaDao(),
-            db.colaboradorDao(),
-            db.presencaColaboradorDao(),
-            db.backupDao()
-        )
 
         NotificacaoAgendador.agendarProximaExecucao(this)
         BackupAgendador.agendarProximaExecucao(this)
