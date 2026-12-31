@@ -2,6 +2,7 @@ package com.example.chama.ui
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -302,15 +303,30 @@ class MainViewModel(
     var rifaSelecionada = mutableStateOf<Rifa?>(null)
         private set
 
-    fun registrarCrismando(crismando: Crismando) {
+    /**
+     * Cadastra o crismando. CPF repetido não altera o registro existente:
+     * nada é salvo e [onErro] recebe a mensagem para o formulário.
+     */
+    fun registrarCrismando(
+        crismando: Crismando,
+        onSucesso: () -> Unit = {},
+        onErro: (String) -> Unit = {}
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            val crismandoComGenero = if (crismando.genero == null) {
-                crismando.copy(genero = GeneroUtils.inferirGenero(crismando.nome))
+            val normalizado = crismando.copy(cpf = normalizarCpf(crismando.cpf))
+            val crismandoComGenero = if (normalizado.genero == null) {
+                normalizado.copy(genero = GeneroUtils.inferirGenero(normalizado.nome))
             } else {
-                crismando
+                normalizado
             }
 
-            val novoId = crismandoDao.inserir(crismandoComGenero)
+            val novoId = try {
+                crismandoDao.inserir(crismandoComGenero)
+            } catch (e: SQLiteConstraintException) {
+                val mensagem = mensagemCpfDuplicado(crismandoComGenero.cpf)
+                withContext(Dispatchers.Main) { onErro(mensagem) }
+                return@launch
+            }
 
             vendedorDao.inserirVendedor(
                 Vendedor(
@@ -328,7 +344,18 @@ class MainViewModel(
                 )
             }
             presencaDao.gerarListaPresenca(listaPresencaInicial)
+            withContext(Dispatchers.Main) { onSucesso() }
         }
+    }
+
+    /** CPF só com dígitos; vazio vira null (o índice único não compara nulls, mas compararia ""). */
+    private fun normalizarCpf(cpf: String?): String? = cpf?.filter { it.isDigit() }?.ifBlank { null }
+
+    /** Mensagem para CPF repetido, com o nome de quem já usa o CPF quando for possível encontrá-lo. */
+    private fun mensagemCpfDuplicado(cpf: String?): String {
+        val nomeExistente = cpf?.let { runCatching { crismandoDao.buscarPorCpf(it) }.getOrNull()?.nome }
+        return if (nomeExistente.isNullOrBlank()) "Já existe um crismando com este CPF"
+        else "Já existe um crismando com este CPF: $nomeExistente"
     }
 
     fun alterarFiltroNome(novoTexto: String) {
@@ -476,6 +503,36 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Define ou troca o vendedor do bloco (menu "Alterar vendedor" da tela de Rifas).
+     * Diferente de [vincularVendedorAoBloco], não recusa bloco ocupado: os pagamentos
+     * registrados ficam e só a devolução antiga é apagada. Trocar para o mesmo dono não faz nada.
+     */
+    fun trocarVendedorDoBloco(
+        bloco: Int,
+        novoVendedorId: Long,
+        onResultado: (VinculoBlocoResult) -> Unit = {}
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val ultimoBloco = rifaDao.getMaiorNumeroBloco()
+                if (bloco > ultimoBloco || ultimoBloco == 0) {
+                    withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoInexistente(ultimoBloco)) }
+                    return@launch
+                }
+
+                val dono = rifaDao.buscarDonoDoBloco(bloco)
+                if (dono?.vendedorId != novoVendedorId) {
+                    rifaDao.desfazerDevolucao(bloco) // devolução do dono antigo não vale para o novo
+                    rifaDao.vincularVendedorAoBloco(novoVendedorId, bloco)
+                }
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.ErroGenerico(e.localizedMessage ?: "Erro ao trocar vendedor")) }
+            }
+        }
+    }
+
     fun desvincularVendedorDoBloco(bloco: Int) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularVendedorDoBloco(bloco)
@@ -515,9 +572,22 @@ class MainViewModel(
         }
     }
 
-    fun atualizarCrismando(crismando: Crismando) {
+    /** Atualiza o crismando. CPF de outro crismando não derruba o app: nada muda e [onErro] recebe a mensagem. */
+    fun atualizarCrismando(
+        crismando: Crismando,
+        onSucesso: () -> Unit = {},
+        onErro: (String) -> Unit = {}
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            crismandoDao.atualizar(crismando)
+            val normalizado = crismando.copy(cpf = normalizarCpf(crismando.cpf))
+            try {
+                crismandoDao.atualizar(normalizado)
+            } catch (e: SQLiteConstraintException) {
+                val mensagem = mensagemCpfDuplicado(normalizado.cpf)
+                withContext(Dispatchers.Main) { onErro(mensagem) }
+                return@launch
+            }
+            withContext(Dispatchers.Main) { onSucesso() }
         }
     }
 
@@ -583,6 +653,7 @@ class MainViewModel(
         onError: (Exception) -> Unit = {}
     ) {
         viewModelScope.launch(ioDispatcher) {
+            var cpfImportado: String? = null
             try {
                 val linhas = context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     inputStream.bufferedReader().readLines().filter { it.isNotBlank() }
@@ -594,6 +665,7 @@ class MainViewModel(
                 val colunas = parseCsvLine(linhas[1]) // Processa o único registro novo
 
                 val crismando = crismandoDaLinhaCsv(colunas)?.copy(fotoUrl = "") ?: return@launch
+                cpfImportado = crismando.cpf
                 val blocosDoCrismando = blocosDaLinhaCsv(colunas)
 
                 // Cria as rifas que faltarem até o maior bloco do novo crismando
@@ -632,6 +704,10 @@ class MainViewModel(
 
                 withContext(Dispatchers.Main) { onSucesso(novoId) }
 
+            } catch (e: SQLiteConstraintException) {
+                // CPF já cadastrado: o crismando existente fica como está
+                val mensagem = mensagemCpfDuplicado(cpfImportado)
+                withContext(Dispatchers.Main) { onError(IllegalStateException(mensagem, e)) }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) { onError(e) }
@@ -717,11 +793,14 @@ class MainViewModel(
             val chaveFoto = FileUtils.gerarChaveCrismando(lido.nome, lido.dataNascimento)
             val crismando = lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl)
 
-            val novoId = inserirCrismandoImportado(
-                crismando,
-                blocosDaLinhaCsv(colunas),
-                rifasPagasDaLinhaCsv(cabecalho, colunas)
-            )
+            val blocosDoCrismando = blocosDaLinhaCsv(colunas)
+            val rifasPagas = rifasPagasDaLinhaCsv(cabecalho, colunas)
+            val novoId = try {
+                inserirCrismandoImportado(crismando, blocosDoCrismando, rifasPagas)
+            } catch (e: SQLiteConstraintException) {
+                // CPF repetido dentro do próprio backup: mantém os dois, este sem CPF
+                inserirCrismandoImportado(crismando.copy(cpf = null), blocosDoCrismando, rifasPagas)
+            }
             importados++
 
             val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)

@@ -1,5 +1,7 @@
 package com.example.chama.ui.screens
 
+import android.widget.Toast
+import com.example.chama.ui.VinculoBlocoResult
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
@@ -362,7 +364,11 @@ fun TelaRifas(
                                 bloco = rifa.bloco,
                                 onVendedorSelecionado = { v ->
                                     v?.let {
-                                        viewModel.vincularVendedorAoBloco(v, rifa.bloco)
+                                        viewModel.trocarVendedorDoBloco(rifa.bloco, v) { resultado ->
+                                            mensagemFalhaVinculo(resultado)?.let { mensagem ->
+                                                Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+                                            }
+                                        }
                                     } ?: run {
                                         viewModel.desvincularVendedorDoBloco(rifa.bloco)
                                     }
@@ -445,6 +451,14 @@ fun blocoAtendeFiltro(filtro: FiltroBloco?, rifas: List<Rifa>, devolvido: Boolea
         FiltroBloco.A_DEVOLVER -> comVendedor && !devolvido
         FiltroBloco.DEVOLVIDOS -> comVendedor && devolvido
     }
+}
+
+/** Texto do aviso quando a troca de vendedor do bloco falha; null quando deu certo. */
+internal fun mensagemFalhaVinculo(resultado: VinculoBlocoResult): String? = when (resultado) {
+    VinculoBlocoResult.Sucesso -> null
+    is VinculoBlocoResult.BlocoOcupado -> "Bloco em posse de ${resultado.nomeResponsavel}"
+    is VinculoBlocoResult.BlocoInexistente -> "Bloco inexistente (último bloco: ${resultado.ultimoBloco})"
+    is VinculoBlocoResult.ErroGenerico -> "Não foi possível alterar o vendedor: ${resultado.mensagem}"
 }
 
 fun statusDoBloco(rifas: List<Rifa>): StatusBloco {

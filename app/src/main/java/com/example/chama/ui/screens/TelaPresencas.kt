@@ -1,5 +1,6 @@
 package com.example.chama.ui.screens
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -193,7 +194,9 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                 context = context,
                 uri = it,
                 onSucesso = { },
-                onError = { }
+                onError = { e ->
+                    Toast.makeText(context, e.message ?: "Não foi possível importar o crismando", Toast.LENGTH_LONG).show()
+                }
             )
         }
     }
@@ -571,8 +574,12 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
         if (showNovoCrismandoDialog) {
             DialogNovoCrismando(
                 crismandoParaEditar = null,
-                onSalvar = { novoCrismando ->
-                    viewModel.registrarCrismando(novoCrismando)
+                onSalvar = { novoCrismando, onResultado ->
+                    viewModel.registrarCrismando(
+                        novoCrismando,
+                        onSucesso = { onResultado(null) },
+                        onErro = { mensagem -> onResultado(mensagem) }
+                    )
                 },
                 onDismiss = { showNovoCrismandoDialog = false }
             )

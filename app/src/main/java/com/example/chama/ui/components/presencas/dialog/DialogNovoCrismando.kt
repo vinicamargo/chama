@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +46,24 @@ import java.time.format.DateTimeFormatter
 fun DialogNovoCrismando(
     crismandoParaEditar: Crismando? = null, // null = Novo | preenchido = Edição
     corDestaque: Color = MaterialTheme.colorScheme.primary,
-    onSalvar: (Crismando) -> Unit,
+    /** Salva e responde com null (deu certo, o diálogo fecha) ou com a mensagem de erro do CPF. */
+    onSalvar: (crismando: Crismando, onResultado: (erro: String?) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
     val isEdicao = crismandoParaEditar != null
+    var erroCpf by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+
+    // O campo de CPF fica no topo: rola até ele para o aviso aparecer
+    LaunchedEffect(erroCpf) {
+        if (erroCpf != null) scrollState.animateScrollTo(0)
+    }
+
+    fun salvar(crismando: Crismando) {
+        onSalvar(crismando) { erro ->
+            if (erro == null) onDismiss() else erroCpf = erro
+        }
+    }
 
     // 1. Estados dos Campos Completos
     var nome by remember { mutableStateOf(crismandoParaEditar?.nome ?: "") }
@@ -144,7 +159,7 @@ fun DialogNovoCrismando(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // --- SEÇÃO: DADOS PESSOAIS ---
@@ -168,9 +183,12 @@ fun DialogNovoCrismando(
                     value = cpf,
                     onValueChange = { input ->
                         cpf = input.filter { it.isDigit() }.take(11)
+                        erroCpf = null
                     },
                     label = { Text("CPF") },
                     placeholder = { Text("Apenas números") },
+                    isError = erroCpf != null,
+                    supportingText = erroCpf?.let { mensagem -> { Text(mensagem) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -501,8 +519,7 @@ fun DialogNovoCrismando(
                         if (isEdicao) {
                             showConfirmacaoDialog = true
                         } else {
-                            onSalvar(buildCrismando())
-                            onDismiss()
+                            salvar(buildCrismando())
                         }
                     }
                 }
@@ -584,8 +601,7 @@ fun DialogNovoCrismando(
                 TextButton(
                     onClick = {
                         showConfirmacaoDialog = false
-                        onSalvar(crismandoNovo)
-                        onDismiss()
+                        salvar(crismandoNovo)
                     }
                 ) {
                     Text(if (alteracoes.isEmpty()) "Fechar" else "Confirmar", fontWeight = FontWeight.Bold, color = corDestaque)
