@@ -17,8 +17,12 @@ interface CrismandoDao {
     @Query("SELECT * FROM crismandos ORDER BY nome COLLATE LOCALIZED ASC ")
     fun getAllCrismandosStatic(): List<Crismando>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** ABORT: CPF repetido lança SQLiteConstraintException em vez de apagar o crismando existente. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     fun inserir(crismando: Crismando): Long
+
+    @Query("SELECT * FROM crismandos WHERE cpf = :cpf LIMIT 1")
+    fun buscarPorCpf(cpf: String): Crismando?
 
     @Update
     fun atualizar(crismando: Crismando)

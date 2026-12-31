@@ -85,10 +85,14 @@ fun ListaVendedoresSheet(
                             showDialog = true
                         }
                 ) {
-                    Text(
-                        v.nome,
-                        modifier = Modifier.padding(vertical = 12.dp).padding(start = 12.dp)
-                    )
+                    Column(modifier = Modifier.padding(vertical = 10.dp).padding(start = 12.dp)) {
+                        Text(v.nome)
+                        Text(
+                            text = v.tipo.rotulo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

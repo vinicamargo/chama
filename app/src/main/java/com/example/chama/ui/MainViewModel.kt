@@ -2,6 +2,7 @@ package com.example.chama.ui
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -21,13 +22,18 @@ import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.BackupDao
+import com.example.chama.data.backup.BackupLegado
 import com.example.chama.data.backup.BackupNormalizado
+import com.example.chama.data.backup.DadosBackup
+import com.example.chama.data.backup.ResumoBackup
 import com.example.chama.data.backup.ServicoBackup
 import com.example.chama.data.dao.PresencaColaboradorDao
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.utils.ModoPresenca
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.DevolucaoBloco
+import com.example.chama.data.entity.devolucoesValidas
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.utils.DateProvider
@@ -35,11 +41,15 @@ import com.example.chama.utils.FileUtils
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
 import com.example.chama.utils.PdfFichasGenerator
+import com.example.chama.utils.PdfAcertoRifasGenerator
+import com.example.chama.ui.components.rifas.montarAcertoRifas
 import com.example.chama.utils.ZipBackupUtils
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -230,23 +240,36 @@ class MainViewModel(
 
     // endregion
 
-    val listaVendedores: StateFlow<List<PessoaVendedora>> = combine(
+    /** Vendedores resolvidos direto do banco (fluxo frio, serve para leituras pontuais). */
+    private val vendedoresDoBanco: Flow<List<PessoaVendedora>> = combine(
         vendedorDao.getAllVendedores(),
         crismandoDao.getAllCrismandos(),
         colaboradorDao.getAllColaboradores()
     ) { vendedores, crismandos, colaboradores ->
-        val nomePorColaborador = colaboradores.associate { it.colaboradorId to it.nome }
+        val colaboradorPorId = colaboradores.associateBy { it.colaboradorId }
         val listaV = vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }.map {
-            val nome = it.colaboradorId?.let(nomePorColaborador::get)
+            val colaborador = it.colaboradorId?.let(colaboradorPorId::get)
+            val nome = colaborador?.nome
                 ?: it.nomeExterno
                 ?: if (it.tipo == TipoVendedor.COLABORADOR) "Colaborador" else "Vendedor Externo"
-            PessoaVendedora(it.vendedorId, nome, it.tipo)
+            PessoaVendedora(it.vendedorId, nome, it.tipo, celular = colaborador?.celular ?: it.celularExterno)
         }
         val listaC = crismandos.map {
-            PessoaVendedora(it.crismandoId, it.nome, TipoVendedor.CRISMANDO)
+            // Crismando sem celular: a cobrança vai para o responsável
+            val proprio = it.celular?.ifBlank { null }
+            PessoaVendedora(
+                id = it.crismandoId,
+                nome = it.nome,
+                tipo = TipoVendedor.CRISMANDO,
+                celular = proprio ?: it.celularResponsavel?.ifBlank { null },
+                celularDoResponsavel = proprio == null && !it.celularResponsavel.isNullOrBlank()
+            )
         }
         (listaV + listaC).sortedBy { it.nome }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    val listaVendedores: StateFlow<List<PessoaVendedora>> = vendedoresDoBanco
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val listaVendedoresFiltrados: StateFlow<List<PessoaVendedora>> = combine(
         listaVendedores,
@@ -262,6 +285,10 @@ class MainViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val mapaVendedores: StateFlow<Map<Long, PessoaVendedora>> = listaVendedores
+        .map { lista -> lista.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val mapaNomeVendedores: StateFlow<Map<Long, String>> = listaVendedores
         .map { lista ->
             lista.associateBy({ it.id }, { it.nome })
@@ -271,18 +298,38 @@ class MainViewModel(
     val listaRifas: StateFlow<List<Rifa>> = rifaDao.getRifas()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Blocos devolvidos por número, só as devoluções do vendedor atual de cada bloco. */
+    val blocosDevolvidos: StateFlow<Map<Int, DevolucaoBloco>> =
+        combine(rifaDao.getDevolucoes(), listaRifas) { devolucoes, rifas -> devolucoesValidas(devolucoes, rifas) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     var rifaSelecionada = mutableStateOf<Rifa?>(null)
         private set
 
-    fun registrarCrismando(crismando: Crismando) {
+    /**
+     * Cadastra o crismando. CPF repetido não altera o registro existente:
+     * nada é salvo e [onErro] recebe a mensagem para o formulário.
+     */
+    fun registrarCrismando(
+        crismando: Crismando,
+        onSucesso: () -> Unit = {},
+        onErro: (String) -> Unit = {}
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            val crismandoComGenero = if (crismando.genero == null) {
-                crismando.copy(genero = GeneroUtils.inferirGenero(crismando.nome))
+            val normalizado = crismando.copy(cpf = normalizarCpf(crismando.cpf))
+            val crismandoComGenero = if (normalizado.genero == null) {
+                normalizado.copy(genero = GeneroUtils.inferirGenero(normalizado.nome))
             } else {
-                crismando
+                normalizado
             }
 
-            val novoId = crismandoDao.inserir(crismandoComGenero)
+            val novoId = try {
+                crismandoDao.inserir(crismandoComGenero)
+            } catch (e: SQLiteConstraintException) {
+                val mensagem = mensagemCpfDuplicado(crismandoComGenero.cpf)
+                withContext(Dispatchers.Main) { onErro(mensagem) }
+                return@launch
+            }
 
             vendedorDao.inserirVendedor(
                 Vendedor(
@@ -300,7 +347,18 @@ class MainViewModel(
                 )
             }
             presencaDao.gerarListaPresenca(listaPresencaInicial)
+            withContext(Dispatchers.Main) { onSucesso() }
         }
+    }
+
+    /** CPF só com dígitos; vazio vira null (o índice único não compara nulls, mas compararia ""). */
+    private fun normalizarCpf(cpf: String?): String? = cpf?.filter { it.isDigit() }?.ifBlank { null }
+
+    /** Mensagem para CPF repetido, com o nome de quem já usa o CPF quando for possível encontrá-lo. */
+    private fun mensagemCpfDuplicado(cpf: String?): String {
+        val nomeExistente = cpf?.let { runCatching { crismandoDao.buscarPorCpf(it) }.getOrNull()?.nome }
+        return if (nomeExistente.isNullOrBlank()) "Já existe um crismando com este CPF"
+        else "Já existe um crismando com este CPF: $nomeExistente"
     }
 
     fun alterarFiltroNome(novoTexto: String) {
@@ -379,6 +437,7 @@ class MainViewModel(
     fun excluirColaborador(colaborador: Colaborador) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularRifasDoVendedor(colaborador.vendedorId)
+            rifaDao.limparDevolucoesInvalidas()
             colaboradorDao.deletar(colaborador.colaboradorId)
         }
     }
@@ -430,6 +489,7 @@ class MainViewModel(
                 val dono = rifaDao.buscarDonoDoBloco(bloco)
                 when {
                     dono == null -> {
+                        rifaDao.desfazerDevolucao(bloco) // devolução antiga não vale para o novo vínculo
                         rifaDao.vincularVendedorAoBloco(vendedorId, bloco)
                         withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
                     }
@@ -446,9 +506,56 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Define ou troca o vendedor do bloco (menu "Alterar vendedor" da tela de Rifas).
+     * Diferente de [vincularVendedorAoBloco], não recusa bloco ocupado: os pagamentos
+     * registrados ficam e só a devolução antiga é apagada. Trocar para o mesmo dono não faz nada.
+     */
+    fun trocarVendedorDoBloco(
+        bloco: Int,
+        novoVendedorId: Long,
+        onResultado: (VinculoBlocoResult) -> Unit = {}
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val ultimoBloco = rifaDao.getMaiorNumeroBloco()
+                if (bloco > ultimoBloco || ultimoBloco == 0) {
+                    withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoInexistente(ultimoBloco)) }
+                    return@launch
+                }
+
+                val dono = rifaDao.buscarDonoDoBloco(bloco)
+                if (dono?.vendedorId != novoVendedorId) {
+                    rifaDao.desfazerDevolucao(bloco) // devolução do dono antigo não vale para o novo
+                    rifaDao.vincularVendedorAoBloco(novoVendedorId, bloco)
+                }
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.ErroGenerico(e.localizedMessage ?: "Erro ao trocar vendedor")) }
+            }
+        }
+    }
+
     fun desvincularVendedorDoBloco(bloco: Int) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularVendedorDoBloco(bloco)
+            rifaDao.desfazerDevolucao(bloco)
+        }
+    }
+
+    /**
+     * Marca (ou desfaz) a devolução física do bloco, sem mexer nos pagamentos.
+     * Bloco sem vendedor não tem o que devolver.
+     */
+    fun marcarDevolucaoBloco(bloco: Int, devolvido: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            if (!devolvido) {
+                rifaDao.desfazerDevolucao(bloco)
+                return@launch
+            }
+            val vendedorId = listaRifas.value.firstOrNull { it.bloco == bloco && it.vendedorId != null }?.vendedorId
+                ?: return@launch
+            rifaDao.registrarDevolucao(DevolucaoBloco(bloco, vendedorId, dataDeHoje.toString()))
         }
     }
 
@@ -468,15 +575,29 @@ class MainViewModel(
         }
     }
 
-    fun atualizarCrismando(crismando: Crismando) {
+    /** Atualiza o crismando. CPF de outro crismando não derruba o app: nada muda e [onErro] recebe a mensagem. */
+    fun atualizarCrismando(
+        crismando: Crismando,
+        onSucesso: () -> Unit = {},
+        onErro: (String) -> Unit = {}
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            crismandoDao.atualizar(crismando)
+            val normalizado = crismando.copy(cpf = normalizarCpf(crismando.cpf))
+            try {
+                crismandoDao.atualizar(normalizado)
+            } catch (e: SQLiteConstraintException) {
+                val mensagem = mensagemCpfDuplicado(normalizado.cpf)
+                withContext(Dispatchers.Main) { onErro(mensagem) }
+                return@launch
+            }
+            withContext(Dispatchers.Main) { onSucesso() }
         }
     }
 
     fun excluirCrismando(crismandoId: Long) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularRifasDoVendedor(crismandoId)
+            rifaDao.limparDevolucoesInvalidas()
             presencaDao.deletarPresencasPorCrismando(crismandoId)
             vendedorDao.deletarVendedorPorId(crismandoId)
             crismandoDao.deletarCrismando(crismandoId)
@@ -521,6 +642,7 @@ class MainViewModel(
             }
 
             rifaDao.excluirUltimosBlocos(quantidadeBlocos)
+            rifaDao.limparDevolucoesInvalidas()
             withContext(Dispatchers.Main) {
                 onResultado(true, 0)
             }
@@ -534,6 +656,7 @@ class MainViewModel(
         onError: (Exception) -> Unit = {}
     ) {
         viewModelScope.launch(ioDispatcher) {
+            var cpfImportado: String? = null
             try {
                 val linhas = context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     inputStream.bufferedReader().readLines().filter { it.isNotBlank() }
@@ -545,6 +668,7 @@ class MainViewModel(
                 val colunas = parseCsvLine(linhas[1]) // Processa o único registro novo
 
                 val crismando = crismandoDaLinhaCsv(colunas)?.copy(fotoUrl = "") ?: return@launch
+                cpfImportado = crismando.cpf
                 val blocosDoCrismando = blocosDaLinhaCsv(colunas)
 
                 // Cria as rifas que faltarem até o maior bloco do novo crismando
@@ -583,11 +707,27 @@ class MainViewModel(
 
                 withContext(Dispatchers.Main) { onSucesso(novoId) }
 
+            } catch (e: SQLiteConstraintException) {
+                // CPF já cadastrado: o crismando existente fica como está
+                val mensagem = mensagemCpfDuplicado(cpfImportado)
+                withContext(Dispatchers.Main) { onError(IllegalStateException(mensagem, e)) }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) { onError(e) }
             }
         }
+    }
+
+    /**
+     * Resumo do backup escolhido para a confirmação (data e contagens do manifest.json).
+     * Null se não der para ler o arquivo: a tela mostra só o aviso de substituição.
+     */
+    suspend fun resumoDoBackup(context: Context, uri: Uri): String? = withContext(ioDispatcher) {
+        runCatching {
+            val manifest = ZipBackupUtils.lerTextoDoZip(context, uri, BackupNormalizado.MANIFEST)
+            if (manifest == null) ResumoBackup.FORMATO_ANTIGO
+            else ResumoBackup.doManifest(BackupNormalizado.lerManifest(manifest))
+        }.getOrNull()
     }
 
     /**
@@ -634,61 +774,138 @@ class MainViewModel(
         if (linhas.size <= 1) throw BackupNormalizado.BackupInvalidoException("Arquivo de backup sem dados")
 
         val cabecalho = parseCsvLine(linhas[0])
+        // Antes de mexer no banco: só a planilha completa do backup manual pode ser lida por posição
+        BackupLegado.validarCabecalho(cabecalho)
         val datasLista = datasDoCabecalhoCsv(cabecalho)
         val linhasDados = linhas.drop(1).map { parseCsvLine(it) }
 
         val vendedoresBackup = conteudo.textos[ARQUIVO_VENDEDORES_CSV]?.let { vendedoresDoCsv(it.lines()) }
 
-        val maiorBlocoCrismandos = linhasDados.maxOfOrNull { blocosDaLinhaCsv(it).maxOrNull() ?: 0 } ?: 0
-        val maiorBlocoVendedores = vendedoresBackup.orEmpty().maxOfOrNull { it.blocos.maxOrNull() ?: 0 } ?: 0
-        val maiorBloco = maxOf(maiorBlocoCrismandos, maiorBlocoVendedores)
-
-        limparDatabase()
-
-        // Backup com pagamentos: o estado das rifas passa a ser exatamente o do backup
-        if (cabecalho.any { it.trim() == COLUNA_RIFAS_PAGAS_CSV }) {
-            rifaDao.zerarPagamentos()
-        }
-
-        // Backup com colaboradores e externos: substitui os atuais
-        if (vendedoresBackup != null) {
-            colaboradorDao.deletarTodos()
-            vendedorDao.deletarVendedoresExternos()
-        }
-
-        if (maiorBloco > 0) {
-            rifaDao.inserirRifas(gerarRifas(1, maiorBloco * RIFAS_POR_BLOCO))
-        }
-
-        vendedoresBackup?.forEach { importarVendedorDoBackup(it) }
-
-        var importados = 0
-        linhasDados.forEach { colunas ->
-            val lido = crismandoDaLinhaCsv(colunas) ?: return@forEach
+        // Crismandos do backup com ids novos (1, 2, 3...); o vendedor do crismando usa o mesmo id
+        val lidos = linhasDados.mapNotNull { colunas ->
+            val lido = crismandoDaLinhaCsv(colunas) ?: return@mapNotNull null
             val chaveFoto = FileUtils.gerarChaveCrismando(lido.nome, lido.dataNascimento)
-            val crismando = lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl)
+            lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl) to colunas
+        }
+            // CPF é único no banco: como no import antigo (REPLACE), fica a última linha de cada CPF
+            .withIndex().reversed().distinctBy { (i, par) -> par.first.cpf ?: "linha_$i" }.reversed()
+            .mapIndexed { i, (_, par) -> par.first.copy(crismandoId = i + 1L) to par.second }
 
-            val novoId = inserirCrismandoImportado(
-                crismando,
-                blocosDaLinhaCsv(colunas),
-                rifasPagasDaLinhaCsv(cabecalho, colunas)
-            )
-            importados++
+        val dados = montarDadosDoBackupLegado(
+            atual = backupDao.lerTudo(),
+            crismandos = lidos,
+            datasLista = datasLista,
+            temRifasPagas = cabecalho.any { it.trim().removePrefix("\uFEFF") == COLUNA_RIFAS_PAGAS_CSV },
+            vendedoresBackup = vendedoresBackup,
+            rifasPagasDaLinha = { colunas -> rifasPagasDaLinhaCsv(cabecalho, colunas) }
+        )
 
-            val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
-            val listaPresencas = datasLista.mapIndexed { i, dataIso ->
-                Presenca(
-                    crismandoId = novoId,
-                    data = dataIso,
-                    status = statusDaSiglaCsv(presencasColunas.getOrNull(i))
-                )
+        // Mesmo caminho do formato novo: apaga e regrava tudo numa transação única
+        backupDao.substituirTudo(dados.consistente())
+        return "Backup antigo restaurado: ${lidos.size} crismandos"
+    }
+
+    /**
+     * Monta o retrato completo do banco a partir do backup antigo, partindo do estado [atual]:
+     * crismandos e presenças vêm do backup; colaboradores e externos só são substituídos se o
+     * backup tiver vendedores.csv; as rifas mantêm os números e passam a ter os donos do backup.
+     */
+    private fun montarDadosDoBackupLegado(
+        atual: DadosBackup,
+        crismandos: List<Pair<Crismando, List<String>>>,
+        datasLista: List<String>,
+        temRifasPagas: Boolean,
+        vendedoresBackup: List<VendedorBackup>?,
+        rifasPagasDaLinha: (List<String>) -> List<Int>
+    ): DadosBackup {
+        val colaboradores: List<Colaborador>
+        val presencasColaboradores: List<PresencaColaborador>
+        val vendedoresMantidos: List<Vendedor>
+        // (vendedorId, blocos, rifas pagas), na ordem em que o import antigo vinculava
+        val vinculos = mutableListOf<Triple<Long, List<Int>, List<Int>>>()
+
+        if (vendedoresBackup != null) {
+            // Backup com colaboradores e externos: substitui os atuais
+            val novosColaboradores = mutableListOf<Colaborador>()
+            val novasPresencas = mutableListOf<PresencaColaborador>()
+            val novosVendedores = mutableListOf<Vendedor>()
+            vendedoresBackup.forEach { backup ->
+                val vendedorId = if (backup.tipo == TipoVendedor.COLABORADOR) {
+                    val colaborador = Colaborador(
+                        colaboradorId = novosColaboradores.size + 1L,
+                        nome = backup.nome,
+                        celular = backup.celular,
+                        email = backup.email
+                    )
+                    novosColaboradores += colaborador
+                    novasPresencas += backup.presencas.map { (data, status) ->
+                        PresencaColaborador(colaborador.colaboradorId, data, status)
+                    }
+                    novosVendedores += Vendedor(colaborador.vendedorId, TipoVendedor.COLABORADOR, colaboradorId = colaborador.colaboradorId)
+                    colaborador.vendedorId
+                } else {
+                    Random.nextLong(1, Long.MAX_VALUE).also { id ->
+                        novosVendedores += Vendedor(
+                            vendedorId = id,
+                            tipo = backup.tipo,
+                            nomeExterno = backup.nome,
+                            celularExterno = NormalizacaoUtils.normalizarTelefone(backup.celular)
+                        )
+                    }
+                }
+                vinculos += Triple(vendedorId, backup.blocos, backup.rifasPagas)
             }
+            colaboradores = novosColaboradores
+            presencasColaboradores = novasPresencas
+            vendedoresMantidos = novosVendedores
+        } else {
+            colaboradores = atual.colaboradores
+            presencasColaboradores = atual.presencasColaboradores
+            vendedoresMantidos = atual.vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }
+        }
 
-            if (listaPresencas.isNotEmpty()) {
-                presencaDao.gerarListaPresenca(listaPresencas)
+        val presencas = mutableListOf<Presenca>()
+        crismandos.forEach { (crismando, colunas) ->
+            vinculos += Triple(crismando.crismandoId, blocosDaLinhaCsv(colunas), rifasPagasDaLinha(colunas))
+            val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
+            presencas += datasLista.mapIndexed { i, dataIso ->
+                Presenca(crismando.crismandoId, dataIso, statusDaSiglaCsv(presencasColunas.getOrNull(i)))
             }
         }
-        return "Backup antigo restaurado: $importados crismandos"
+
+        // Rifas atuais sem os donos que saem (os ids novos podem coincidir com os antigos)
+        val idsMantidos = if (vendedoresBackup == null) vendedoresMantidos.map { it.vendedorId }.toSet() else emptySet()
+        val rifas = atual.rifas.associateBy { it.numero }.mapValues { (_, rifa) ->
+            val dono = rifa.vendedorId?.takeIf { it in idsMantidos }
+            // Backup com pagamentos: o estado das rifas passa a ser exatamente o do backup
+            rifa.copy(vendedorId = dono, estaPaga = rifa.estaPaga && !temRifasPagas)
+        }.toMutableMap()
+
+        val maiorBloco = vinculos.maxOfOrNull { it.second.maxOrNull() ?: 0 } ?: 0
+        gerarRifas(1, maiorBloco * RIFAS_POR_BLOCO).forEach { if (it.numero !in rifas) rifas[it.numero] = it }
+
+        val blocosVinculados = mutableSetOf<Int>()
+        vinculos.forEach { (vendedorId, blocos, pagas) ->
+            blocosVinculados += blocos
+            val pagasDosBlocos = pagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.toSet()
+            rifas.entries.forEach { entrada ->
+                val rifa = entrada.value
+                if (rifa.bloco in blocos) {
+                    entrada.setValue(rifa.copy(vendedorId = vendedorId, estaPaga = rifa.estaPaga || rifa.numero in pagasDosBlocos))
+                }
+            }
+        }
+
+        return DadosBackup(
+            crismandos = crismandos.map { it.first },
+            presencas = presencas,
+            colaboradores = colaboradores,
+            presencasColaboradores = presencasColaboradores,
+            vendedores = crismandos.map { Vendedor(it.first.crismandoId, TipoVendedor.CRISMANDO) } + vendedoresMantidos,
+            rifas = rifas.values.sortedBy { it.numero },
+            // Bloco que mudou de dono no import perde a devolução antiga
+            devolucoesBloco = atual.devolucoesBloco.filter { it.bloco !in blocosVinculados }
+        )
     }
 
     /** Backup completo no formato normalizado (um CSV por tabela + manifest.json + fotos). */
@@ -903,32 +1120,6 @@ class MainViewModel(
             else data to status
         }
 
-    private fun importarVendedorDoBackup(backup: VendedorBackup) {
-        val vendedorId = if (backup.tipo == TipoVendedor.COLABORADOR) {
-            val id = inserirColaboradorComVendedor(
-                Colaborador(nome = backup.nome, celular = backup.celular, email = backup.email)
-            )
-            if (backup.presencas.isNotEmpty()) {
-                presencaColaboradorDao.definirTodas(
-                    backup.presencas.map { (data, status) -> PresencaColaborador(id, data, status) }
-                )
-            }
-            Colaborador.vendedorIdDoColaborador(id)
-        } else {
-            Random.nextLong(1, Long.MAX_VALUE).also { id ->
-                vendedorDao.inserirVendedor(
-                    Vendedor(
-                        vendedorId = id,
-                        tipo = backup.tipo,
-                        nomeExterno = backup.nome,
-                        celularExterno = NormalizacaoUtils.normalizarTelefone(backup.celular)
-                    )
-                )
-            }
-        }
-        vincularBlocosEPagamentos(vendedorId, backup.blocos, backup.rifasPagas)
-    }
-
     // region Leitura de CSV (importação de backup e de crismando novo)
 
     private fun flagCsv(valor: String?, padrao: String): Boolean {
@@ -1026,7 +1217,10 @@ class MainViewModel(
 
     /** Vincula os blocos ao vendedor e marca como pagas as rifas informadas que pertencem a eles. */
     private fun vincularBlocosEPagamentos(vendedorId: Long, blocos: List<Int>, rifasPagas: List<Int>) {
-        blocos.forEach { numBloco -> rifaDao.vincularVendedorAoBloco(vendedorId, numBloco) }
+        blocos.forEach { numBloco ->
+            rifaDao.desfazerDevolucao(numBloco)
+            rifaDao.vincularVendedorAoBloco(vendedorId, numBloco)
+        }
 
         val pagasDosBlocos = rifasPagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.distinct()
         if (pagasDosBlocos.isNotEmpty()) {
@@ -1075,6 +1269,28 @@ class MainViewModel(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(intent, "Compartilhar Fichas em PDF"))
+            }
+        }
+    }
+
+    /** Planilha de acerto das rifas (PDF com caixas de marcação) para imprimir e compartilhar. */
+    fun exportarAcertoRifasPdf(context: Context) {
+        viewModelScope.launch(ioDispatcher) {
+            // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
+            val vendedores = vendedoresDoBanco.first().associateBy { it.id }
+            val rifas = rifaDao.getRifas().first()
+            val devolvidos = devolucoesValidas(rifaDao.getDevolucoes().first(), rifas)
+            val acerto = montarAcertoRifas(rifas, vendedores, devolvidos)
+            val pdfFile = PdfAcertoRifasGenerator.gerarPdf(context, acerto, dataDeHoje)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
+
+            withContext(Dispatchers.Main) {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, "Compartilhar devolução de blocos"))
             }
         }
     }

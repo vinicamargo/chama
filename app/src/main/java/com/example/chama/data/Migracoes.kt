@@ -75,3 +75,14 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
         db.execSQL("ALTER TABLE `vendedores` ADD COLUMN `celularExterno` TEXT")
     }
 }
+
+/** v15: devolução física dos blocos de rifa (tabela nova, nenhum dado existente muda). */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `devolucoes_bloco` (" +
+                "`bloco` INTEGER NOT NULL, `vendedorId` INTEGER NOT NULL, `data` TEXT NOT NULL, " +
+                "PRIMARY KEY(`bloco`))"
+        )
+    }
+}

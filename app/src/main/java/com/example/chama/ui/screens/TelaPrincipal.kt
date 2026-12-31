@@ -1,6 +1,7 @@
 package com.example.chama.ui.screens
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,10 +28,13 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
@@ -68,14 +72,44 @@ fun TelaPrincipal(
     val context = LocalContext.current
     val solidRedBackground = Color(0xFF5B0000)
 
+    val scope = rememberCoroutineScope()
+    // Arquivo escolhido aguardando confirmação (e o resumo lido do manifest, se houver)
+    var backupPendente by remember { mutableStateOf<Pair<Uri, String?>?>(null) }
+
     val zipPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let {
-            viewModel.importarBackupZip(context, it) { _, mensagem ->
-                Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
-            }
+            scope.launch { backupPendente = it to viewModel.resumoDoBackup(context, it) }
         }
+    }
+
+    backupPendente?.let { (uri, resumo) ->
+        AlertDialog(
+            onDismissRequest = { backupPendente = null },
+            title = { Text("Importar backup?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (resumo != null) Text(resumo)
+                    Text(
+                        "Todos os dados atuais do aparelho (crismandos, presenças, colaboradores e rifas) " +
+                            "serão substituídos pelos do backup. Isso não pode ser desfeito.",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    backupPendente = null
+                    viewModel.importarBackupZip(context, uri) { _, mensagem ->
+                        Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Substituir dados") }
+            },
+            dismissButton = {
+                TextButton(onClick = { backupPendente = null }) { Text("Cancelar") }
+            }
+        )
     }
 
     Box(

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Rifa
 import kotlinx.coroutines.flow.Flow
 
@@ -86,4 +87,27 @@ interface RifaDao {
         )
     """)
     fun contarRifasEmUsoNosUltimosBlocos(quantidadeBlocos: Int): Int
+
+    // region Devolução dos blocos
+
+    @Query("SELECT * FROM devolucoes_bloco")
+    fun getDevolucoes(): Flow<List<DevolucaoBloco>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun registrarDevolucao(devolucao: DevolucaoBloco)
+
+    @Query("DELETE FROM devolucoes_bloco WHERE bloco = :bloco")
+    fun desfazerDevolucao(bloco: Int)
+
+    /** Apaga devoluções de blocos que mudaram de dono, ficaram sem vendedor ou foram excluídos. */
+    @Query("""
+        DELETE FROM devolucoes_bloco
+        WHERE NOT EXISTS (
+            SELECT 1 FROM rifas r
+            WHERE r.bloco = devolucoes_bloco.bloco AND r.vendedorId = devolucoes_bloco.vendedorId
+        )
+    """)
+    fun limparDevolucoesInvalidas()
+
+    // endregion
 }

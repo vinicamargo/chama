@@ -55,6 +55,21 @@ data class Crismando(
             dataNascimento?.let { Period.between(LocalDate.parse(it), LocalDate.now()).years }
         }.getOrNull()
 
+    /**
+     * Quem foi batizado na Diocese de Santo André não precisa entregar a certidão (#19).
+     * A marcação é manual, conferida um a um pela coordenação a partir da paróquia de batismo.
+     */
+    val certidaoBatismoDispensada: Boolean
+        get() = isBatizado && batizadoNaDiocese
+
+    /** Certidão em dia: entregue ou dispensada. Quem não é batizado nunca está em dia. */
+    val certidaoBatismoRegular: Boolean
+        get() = isBatizado && (certidaoBatismoEntregue || batizadoNaDiocese)
+
+    /** Batizado fora da diocese que ainda não entregou a certidão. */
+    val certidaoBatismoPendente: Boolean
+        get() = isBatizado && !certidaoBatismoRegular
+
     val batismoPendenteDocumentacao: Boolean
         get() {
             if (!isBatizado) return false
