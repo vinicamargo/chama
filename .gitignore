@@ -24,3 +24,6 @@ local.properties
 google-services.json
 
 app/src/main/assets/crismandos_to_populate.json
+
+# Cache do compilador Kotlin
+.kotlin/
