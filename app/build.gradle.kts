@@ -30,6 +30,11 @@ plugins {
     id("org.sonarqube")
 }
 
+// Esquemas do Room versionados no git, para escrever e conferir migrações
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.example.chama"
     compileSdk = 36

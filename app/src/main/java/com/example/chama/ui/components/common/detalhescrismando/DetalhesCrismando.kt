@@ -79,6 +79,7 @@ import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.StatusBlocoRifa
@@ -102,8 +103,15 @@ import java.time.format.DateTimeFormatter
 
 data class BlocoItemUI(
     val numero: Int,
-    val estaPago: Boolean
-)
+    val estaPago: Boolean,
+    val rifasPagas: Int = if (estaPago) 10 else 0,
+    val totalRifas: Int = 10,
+    /** Rifas do bloco, usadas no diálogo de pagamento por número. */
+    val rifas: List<Rifa> = emptyList()
+) {
+    /** Parte das rifas paga, mas não todas. */
+    val parcial: Boolean get() = !estaPago && rifasPagas > 0
+}
 
 /** Posição no carrossel de detalhes e ações para ir ao anterior/próximo crismando. */
 data class NavegacaoCrismandos(
@@ -202,7 +210,15 @@ private fun DetalhesCrismandoItemCarrossel(
         listaRifas
             .filter { it.vendedorId == crismando.crismandoId }
             .groupBy { it.bloco }
-            .map { (bloco, rifas) -> BlocoItemUI(numero = bloco, estaPago = rifas.all { it.estaPaga }) }
+            .map { (bloco, rifas) ->
+                BlocoItemUI(
+                    numero = bloco,
+                    estaPago = rifas.all { it.estaPaga },
+                    rifasPagas = rifas.count { it.estaPaga },
+                    totalRifas = rifas.size,
+                    rifas = rifas.sortedBy { it.numero }
+                )
+            }
             .sortedBy { it.numero }
     }
 
@@ -262,11 +278,8 @@ private fun DetalhesCrismandoItemCarrossel(
         onDesvincularBloco = { bloco ->
             viewModel.desvincularVendedorDoBloco(bloco)
         },
-        onAlternarPagamentoBloco = { bloco, _ ->
-            val rifaExemplo = listaRifas.firstOrNull { it.bloco == bloco }
-            if (rifaExemplo != null) {
-                viewModel.alternarPagamentoRifa(rifaExemplo)
-            }
+        onSalvarPagamentosBloco = { bloco, numerosPagos ->
+            viewModel.salvarPagamentosBloco(bloco, numerosPagos)
         },
         onImagemExpandidaMudou = onImagemExpandidaMudou,
         navegacao = navegacao
@@ -290,7 +303,7 @@ fun DetalhesCrismando(
     onVerificarBloco: suspend (numeroBloco: Int) -> StatusBlocoRifa = { StatusBlocoRifa.Disponivel },
     onVincularBloco: (crismandoId: Long, numeroBloco: Int, onError: (String) -> Unit, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     onDesvincularBloco: (numeroBloco: Int) -> Unit = { _ -> },
-    onAlternarPagamentoBloco: (numeroBloco: Int, estaPagoAtual: Boolean) -> Unit = { _, _ -> },
+    onSalvarPagamentosBloco: (numeroBloco: Int, numerosPagos: Set<Int>) -> Unit = { _, _ -> },
     onImagemExpandidaMudou: (Boolean) -> Unit,
     navegacao: NavegacaoCrismandos? = null
 ) {
@@ -1196,6 +1209,7 @@ fun DetalhesCrismando(
             crismandoId = crismando.crismandoId,
             corDestaque = corDestaque,
             onVerificarBloco = onVerificarBloco,
+            onVincularBloco = onVincularBloco,
             onDismiss = { showVincularBlocoDialog = false }
         )
     }
@@ -1206,7 +1220,7 @@ fun DetalhesCrismando(
             nomeCrismando = crismando.nome,
             corDestaque = corDestaque,
             onDismiss = { blocoSelecionadoParaAcoes = null },
-            onAlternarPagamento = onAlternarPagamentoBloco,
+            onSalvarPagamentos = onSalvarPagamentosBloco,
             onDesvincular = onDesvincularBloco
         )
     }

@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
             db.crismandoDao(),
             db.presencaDao(),
             db.vendedorDao(),
-            db.rifaDao()
+            db.rifaDao(),
+            db.colaboradorDao(),
+            db.presencaColaboradorDao(),
+            db.backupDao()
         )
 
         NotificacaoAgendador.agendarProximaExecucao(this)

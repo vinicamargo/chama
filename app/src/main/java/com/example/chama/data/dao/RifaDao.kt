@@ -37,6 +37,12 @@ interface RifaDao {
     @Query("UPDATE rifas SET estaPaga = :estaPaga WHERE bloco = :bloco")
     fun atualizarPagamentoBloco (bloco: Int, estaPaga: Boolean)
 
+    @Query("UPDATE rifas SET estaPaga = :estaPaga WHERE numero IN (:numeros)")
+    fun atualizarPagamentoRifas(numeros: List<Int>, estaPaga: Boolean)
+
+    @Query("UPDATE rifas SET estaPaga = 0")
+    fun zerarPagamentos()
+
     @Query("UPDATE rifas SET vendedorId = NULL WHERE vendedorId = :vendedorId")
     fun desvincularRifasDoVendedor(vendedorId: Long)
 
@@ -47,11 +53,14 @@ interface RifaDao {
     @Query("SELECT COALESCE(MAX(bloco), 0) FROM rifas")
     fun getMaiorNumeroBloco(): Int
 
-    // Busca se o bloco já possui dono e o nome correspondente (via crismando)
+    // Busca se o bloco já possui dono (crismando, colaborador ou externo) e o nome dele
     @Query("""
-        SELECT r.vendedorId AS vendedorId, c.nome AS nomeVendedor
+        SELECT r.vendedorId AS vendedorId,
+               COALESCE(c.nome, col.nome, v.nomeExterno, 'outro vendedor') AS nomeVendedor
         FROM rifas r
-        INNER JOIN crismandos c ON r.vendedorId = c.crismandoId
+        INNER JOIN vendedores v ON v.vendedorId = r.vendedorId
+        LEFT JOIN crismandos c ON v.tipo = 'CRISMANDO' AND c.crismandoId = r.vendedorId
+        LEFT JOIN colaboradores col ON col.colaboradorId = v.colaboradorId
         WHERE r.bloco = :bloco AND r.vendedorId IS NOT NULL
         LIMIT 1
     """)

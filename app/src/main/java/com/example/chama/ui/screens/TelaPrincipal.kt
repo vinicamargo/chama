@@ -1,6 +1,7 @@
 package com.example.chama.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -30,6 +31,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +71,11 @@ fun TelaPrincipal(
     val zipPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importarBackupZip(context, it) }
+        uri?.let {
+            viewModel.importarBackupZip(context, it) { _, mensagem ->
+                Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     Box(
@@ -228,10 +239,11 @@ fun TelaPrincipal(
 @Composable
 private fun CardMenuInicial(
     titulo: String,
-    subtitulo: String,
     icone: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    compacto: Boolean = false
 ) {
     val cardShape = RoundedCornerShape(20.dp)
     val cardBackground = Color(0x33000000)
@@ -239,12 +251,12 @@ private fun CardMenuInicial(
 
     Box(
         modifier = modifier
-            .aspectRatio(1.2f)
+            .aspectRatio(if (compacto) 0.95f else 1.2f)
             .clip(cardShape)
             .background(cardBackground)
             .border(1.5.dp, cardBorderColor, cardShape)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(if (compacto) 8.dp else 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -255,26 +267,51 @@ private fun CardMenuInicial(
                 imageVector = icone,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(if (compacto) 28.dp else 32.dp)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (compacto) 6.dp else 8.dp))
 
-            Text(
-                text = titulo,
-                fontFamily = GermaniaOne,
-                fontSize = 20.sp,
-                color = Color.White,
-                textAlign = TextAlign.Center
+            TituloAjustavel(
+                texto = titulo,
+                tamanhoMaximo = if (compacto) 18.sp else 20.sp
             )
 
-            Text(
-                text = subtitulo,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.75f),
-                textAlign = TextAlign.Center
-            )
+            if (subtitulo != null) {
+                Text(
+                    text = subtitulo,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
+}
+
+/** Título em uma linha que diminui a fonte até caber na largura do card (ex: "Colaboradores"). */
+@Composable
+private fun TituloAjustavel(texto: String, tamanhoMaximo: TextUnit) {
+    var tamanho by remember(texto, tamanhoMaximo) { mutableStateOf(tamanhoMaximo) }
+    var pronto by remember(texto, tamanhoMaximo) { mutableStateOf(false) }
+
+    Text(
+        text = texto,
+        fontFamily = GermaniaOne,
+        fontSize = tamanho,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { resultado ->
+            if (resultado.didOverflowWidth && tamanho.value > 11f) {
+                tamanho = (tamanho.value * 0.9f).sp
+            } else {
+                pronto = true
+            }
+        },
+        // Só desenha depois de achar o tamanho certo, para não piscar
+        modifier = Modifier.drawWithContent { if (pronto) drawContent() }
+    )
 }

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +32,10 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.chama.FiltroPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.utils.ModoPresenca
+import com.example.chama.ui.components.common.AlturaFiltroCompacto
+import com.example.chama.ui.components.common.CampoBuscaCompacto
+import com.example.chama.ui.components.common.DropdownFiltroCompacto
 import com.example.chama.utils.PdfPresencaGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,11 +46,19 @@ fun FilterPresencaAndExport(
     modifier: Modifier = Modifier
 ) {
     val filtroSelecionado by viewModel.filtroPresencaSelecionado
-    val totalPresentes by viewModel.totalPresentes.collectAsState()
-    val totalAusentes by viewModel.totalAusentes.collectAsState()
+    val textoBusca by viewModel.filtroNomeSelecionado
+    val modoColaboradores = viewModel.modoPresenca.value == ModoPresenca.COLABORADORES
+    val presentesCrismandos by viewModel.totalPresentes.collectAsState()
+    val ausentesCrismandos by viewModel.totalAusentes.collectAsState()
+    val presentesColaboradores by viewModel.totalPresentesColaboradores.collectAsState()
+    val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
     // Total da turma no chip "Todos": permite conferir presentes + ausentes = total
     // sem adicionar nenhuma linha nova na tela.
-    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsState().value.size
+    val totalTurma = viewModel.listaCrismandosOriginal.collectAsState().value.size
+    // Contagens da lista exibida (crismandos ou colaboradores)
+    val totalCrismandos = if (modoColaboradores) totalColaboradores else totalTurma
+    val totalPresentes = if (modoColaboradores) presentesColaboradores else presentesCrismandos
+    val totalAusentes = if (modoColaboradores) totalColaboradores - presentesColaboradores else ausentesCrismandos
 
     var mostrarOpcoesExport by remember { mutableStateOf(false) }
 
@@ -59,41 +69,38 @@ fun FilterPresencaAndExport(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ButtonFiltroPresenca(
-            label = "Todos ($totalCrismandos)",
-            icone = null,
-            selecionado = filtroSelecionado == FiltroPresenca.TODOS,
+        // O filtro de nome é aplicado junto com Presentes/Ausentes no ViewModel
+        CampoBuscaCompacto(
+            busca = textoBusca,
+            onBusca = { viewModel.alterarFiltroNome(it) },
+            placeholder = "Filtrar por nome",
             modifier = Modifier.weight(1f)
-        ) {
-            viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
-        }
+        )
 
-        ButtonFiltroPresenca(
-            label = " ($totalPresentes)",
-            icone = Icons.Default.CheckCircle,
-            selecionado = filtroSelecionado == FiltroPresenca.PRESENTES,
-            modifier = Modifier.weight(1f)
-        ) {
-            viewModel.alterarFiltroPresenca(FiltroPresenca.PRESENTES)
-        }
-
-        ButtonFiltroPresenca(
-            label = " ($totalAusentes)",
-            icone = Icons.Default.Close,
-            selecionado = filtroSelecionado == FiltroPresenca.AUSENTES,
-            modifier = Modifier.weight(1f)
-        ) {
-            viewModel.alterarFiltroPresenca(FiltroPresenca.AUSENTES)
-        }
+        // "Todos" mostra o total da turma: dá para conferir presentes + ausentes = total
+        DropdownFiltroCompacto(
+            opcoes = FiltroPresenca.entries,
+            selecionado = filtroSelecionado,
+            rotulo = ::rotuloFiltroPresenca,
+            contagem = { filtro ->
+                when (filtro) {
+                    FiltroPresenca.TODOS -> totalCrismandos
+                    FiltroPresenca.PRESENTES -> totalPresentes
+                    FiltroPresenca.AUSENTES -> totalAusentes
+                }
+            },
+            onSelecionar = { viewModel.alterarFiltroPresenca(it) }
+        )
 
         // Botão que abre as opções de exportação
         FilledTonalIconButton(
             onClick = { mostrarOpcoesExport = true },
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = Color(0x9C1C6914),
                 contentColor = Color.White
-            )
+            ),
+            modifier = Modifier.size(AlturaFiltroCompacto)
         ) {
             Icon(
                 imageVector = Icons.Default.Share,
@@ -177,4 +184,10 @@ fun FilterPresencaAndExport(
             }
         )
     }
+}
+
+private fun rotuloFiltroPresenca(filtro: FiltroPresenca): String = when (filtro) {
+    FiltroPresenca.TODOS -> "Todos"
+    FiltroPresenca.PRESENTES -> "Presentes"
+    FiltroPresenca.AUSENTES -> "Ausentes"
 }

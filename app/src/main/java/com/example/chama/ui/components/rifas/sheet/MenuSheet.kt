@@ -24,13 +24,11 @@ fun MenuSheet(
     onAlterarVendedor: () -> Unit,
     onRemoverVendedor: () -> Unit,
     onAlternarIsPago: () -> Unit,
-    rifaSelecionada: Rifa
+    rifaSelecionada: Rifa,
+    rifasPagas: Int = 0,
+    totalRifas: Int = 10
 ) {
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
-    val isPago = rifaSelecionada.estaPaga
-
-    var titleAlternarPagamento = ""
-    var subtitleAlternarPagamento = ""
 
     Column(
         modifier = Modifier
@@ -67,14 +65,6 @@ fun MenuSheet(
             onClick = onAlterarVendedor
         )
 
-        if (isPago){
-            titleAlternarPagamento = "Cancelar pagamento"
-            subtitleAlternarPagamento = "Informar pagamento não efetuado para o bloco"
-        } else {
-            titleAlternarPagamento = "Confirmar pagamento"
-            subtitleAlternarPagamento = "Informar pagamento efetuado para o bloco"
-        }
-
         if (rifaSelecionada.vendedorId != null) {
             MenuSheetItem(
                 titulo = "Remover vendedor",
@@ -83,8 +73,12 @@ fun MenuSheet(
             )
 
             MenuSheetItem(
-                titulo = titleAlternarPagamento,
-                subtitulo = subtitleAlternarPagamento,
+                titulo = "Registrar pagamento",
+                subtitulo = when (rifasPagas) {
+                    0 -> "Nenhuma rifa paga ainda"
+                    totalRifas -> "Bloco totalmente pago"
+                    else -> "$rifasPagas de $totalRifas rifas pagas"
+                },
                 onClick = onAlternarIsPago
             )
         }

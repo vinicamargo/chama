@@ -1,0 +1,339 @@
+package com.example.chama.data.backup
+
+import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.Genero
+import com.example.chama.data.entity.Presenca
+import com.example.chama.data.entity.PresencaColaborador
+import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.data.entity.Vendedor
+import com.example.chama.utils.TipoVendedor
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Backup normalizado: um CSV por tabela, com os ids originais, mais um `manifest.json`.
+ *
+ * Os CSVs são lidos pelo nome das colunas, então colunas novas (de versões futuras)
+ * são ignoradas e colunas ausentes ficam vazias. Toda esta classe é Kotlin puro:
+ * o zip e as fotos ficam em [com.example.chama.utils.ZipBackupUtils].
+ */
+object BackupNormalizado {
+
+    const val FORMATO = "chama-backup"
+    const val VERSAO_FORMATO = 1
+
+    const val MANIFEST = "manifest.json"
+    const val CRISMANDOS = "crismandos.csv"
+    const val PRESENCAS = "presencas.csv"
+    const val COLABORADORES = "colaboradores.csv"
+    const val PRESENCAS_COLABORADORES = "presencas_colaboradores.csv"
+    const val VENDEDORES = "vendedores.csv"
+    const val RIFAS = "rifas.csv"
+
+    const val PASTA_FOTOS = "fotos/"
+
+    /** Nome da foto do crismando dentro do zip. */
+    fun entradaFoto(crismandoId: Long) = "${PASTA_FOTOS}crismando_$crismandoId.jpg"
+
+    class BackupInvalidoException(mensagem: String) : Exception(mensagem)
+
+    data class Manifest(
+        val versaoFormato: Int,
+        val versaoBanco: Int,
+        val versaoApp: String,
+        val geradoEm: String,
+        val contagens: Map<String, Int>
+    )
+
+    // region Escrita
+
+    /**
+     * Gera os arquivos de texto do backup.
+     * [temFoto] diz se a foto do crismando vai para o zip (coluna `foto` aponta para ela).
+     */
+    fun gerarArquivos(
+        dados: DadosBackup,
+        versaoBanco: Int,
+        versaoApp: String,
+        geradoEm: String,
+        temFoto: (Crismando) -> Boolean = { !it.fotoUrl.isNullOrBlank() }
+    ): Map<String, String> {
+        val tabelas = linkedMapOf(
+            CRISMANDOS to csv(
+                listOf(
+                    "crismandoId", "nome", "dataNascimento", "cpf", "celular", "genero",
+                    "cidadeNascimento", "estadoNascimento", "paisNascimento",
+                    "endereco", "cep", "cidadeAtual",
+                    "nomePai", "nomeMae", "relacionamentoResponsavel", "celularResponsavel",
+                    "isBatizado", "batizadoNaDiocese", "paroquiaBatismo", "cidadeBatismo",
+                    "certidaoBatismoEntregue", "certidaoBatismoUrl", "temPrimeiraComunhao", "foto"
+                ),
+                dados.crismandos.sortedBy { it.crismandoId }.map { c ->
+                    listOf(
+                        c.crismandoId.toString(), c.nome, c.dataNascimento, c.cpf, c.celular, c.genero?.name,
+                        c.cidadeNascimento, c.estadoNascimento, c.paisNascimento,
+                        c.endereco, c.cep, c.cidadeAtual,
+                        c.nomePai, c.nomeMae, c.relacionamentoResponsavel, c.celularResponsavel,
+                        c.isBatizado.toString(), c.batizadoNaDiocese.toString(), c.paroquiaBatismo, c.cidadeBatismo,
+                        c.certidaoBatismoEntregue.toString(), c.certidaoBatismoUrl, c.temPrimeiraComunhao.toString(),
+                        if (temFoto(c)) entradaFoto(c.crismandoId) else null
+                    )
+                }
+            ),
+            PRESENCAS to csv(
+                listOf("crismandoId", "data", "status"),
+                dados.presencas.sortedWith(compareBy({ it.data }, { it.crismandoId })).map {
+                    listOf(it.crismandoId.toString(), it.data, it.status.name)
+                }
+            ),
+            COLABORADORES to csv(
+                listOf("colaboradorId", "nome", "celular", "email"),
+                dados.colaboradores.sortedBy { it.colaboradorId }.map {
+                    listOf(it.colaboradorId.toString(), it.nome, it.celular, it.email)
+                }
+            ),
+            PRESENCAS_COLABORADORES to csv(
+                listOf("colaboradorId", "data", "status"),
+                dados.presencasColaboradores.sortedWith(compareBy({ it.data }, { it.colaboradorId })).map {
+                    listOf(it.colaboradorId.toString(), it.data, it.status.name)
+                }
+            ),
+            VENDEDORES to csv(
+                listOf("vendedorId", "tipo", "nomeExterno", "colaboradorId", "celularExterno"),
+                dados.vendedores.sortedBy { it.vendedorId }.map {
+                    listOf(it.vendedorId.toString(), it.tipo.name, it.nomeExterno, it.colaboradorId?.toString(), it.celularExterno)
+                }
+            ),
+            RIFAS to csv(
+                listOf("numero", "bloco", "vendedorId", "estaPaga", "nomeComprador"),
+                dados.rifas.sortedBy { it.numero }.map {
+                    listOf(it.numero.toString(), it.bloco.toString(), it.vendedorId?.toString(), it.estaPaga.toString(), it.nomeComprador)
+                }
+            )
+        )
+
+        val manifest = buildJsonObject {
+            put("formato", FORMATO)
+            put("versaoFormato", VERSAO_FORMATO)
+            put("versaoBanco", versaoBanco)
+            put("versaoApp", versaoApp)
+            put("geradoEm", geradoEm)
+            putJsonObject("contagens") {
+                put(CRISMANDOS, dados.crismandos.size)
+                put(PRESENCAS, dados.presencas.size)
+                put(COLABORADORES, dados.colaboradores.size)
+                put(PRESENCAS_COLABORADORES, dados.presencasColaboradores.size)
+                put(VENDEDORES, dados.vendedores.size)
+                put(RIFAS, dados.rifas.size)
+            }
+        }
+
+        return linkedMapOf(MANIFEST to Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), manifest)) + tabelas
+    }
+
+    private fun csv(cabecalho: List<String>, linhas: List<List<String?>>): String = buildString {
+        append('\uFEFF') // BOM: acentos corretos ao abrir no Excel
+        append(cabecalho.joinToString(",") { escapar(it) }).append("\r\n")
+        linhas.forEach { linha -> append(linha.joinToString(",") { escapar(it) }).append("\r\n") }
+    }
+
+    internal fun escapar(valor: String?): String {
+        val texto = valor ?: return ""
+        val precisaAspas = texto.any { it == ',' || it == '"' || it == '\n' || it == '\r' } ||
+            texto != texto.trim()
+        return if (precisaAspas) "\"" + texto.replace("\"", "\"\"") + "\"" else texto
+    }
+
+    // endregion
+
+    // region Leitura
+
+    fun lerManifest(texto: String): Manifest {
+        val json = runCatching { Json.parseToJsonElement(texto).jsonObject }
+            .getOrElse { throw BackupInvalidoException("manifest.json ilegível") }
+        if (json["formato"]?.jsonPrimitive?.content != FORMATO) {
+            throw BackupInvalidoException("Arquivo não é um backup do CHAMA")
+        }
+        return Manifest(
+            versaoFormato = json["versaoFormato"]?.jsonPrimitive?.intOrNull
+                ?: throw BackupInvalidoException("manifest.json sem versão"),
+            versaoBanco = json["versaoBanco"]?.jsonPrimitive?.intOrNull ?: 0,
+            versaoApp = json["versaoApp"]?.jsonPrimitive?.content.orEmpty(),
+            geradoEm = json["geradoEm"]?.jsonPrimitive?.content.orEmpty(),
+            contagens = json["contagens"]?.jsonObject?.mapValues { it.value.jsonPrimitive.int }.orEmpty()
+        )
+    }
+
+    /**
+     * Lê os arquivos do backup e valida contra o manifest antes de qualquer alteração no banco.
+     * [fotosExtraidas] mapeia a entrada do zip (ex: fotos/crismando_3.jpg) para o arquivo salvo no aparelho.
+     */
+    fun lerArquivos(arquivos: Map<String, String>, fotosExtraidas: Map<String, String> = emptyMap()): DadosBackup {
+        val manifest = lerManifest(
+            arquivos[MANIFEST] ?: throw BackupInvalidoException("manifest.json não encontrado")
+        )
+        if (manifest.versaoFormato > VERSAO_FORMATO) {
+            throw BackupInvalidoException("Backup feito numa versão mais nova do app. Atualize o CHAMA para restaurá-lo.")
+        }
+
+        fun tabela(nome: String): List<Map<String, String>> {
+            val texto = arquivos[nome]
+            if (texto == null) {
+                if ((manifest.contagens[nome] ?: 0) > 0) throw BackupInvalidoException("$nome não encontrado no backup")
+                return emptyList()
+            }
+            return lerCsv(texto)
+        }
+
+        val dados = DadosBackup(
+            crismandos = tabela(CRISMANDOS).map { m ->
+                Crismando(
+                    crismandoId = m.long("crismandoId"),
+                    nome = m.obrigatorio("nome"),
+                    dataNascimento = m.texto("dataNascimento"),
+                    cpf = m.texto("cpf"),
+                    celular = m.texto("celular"),
+                    fotoUrl = m.texto("foto")?.let { fotosExtraidas[it] },
+                    genero = m.texto("genero")?.let { g -> Genero.entries.firstOrNull { it.name == g } },
+                    cidadeNascimento = m.texto("cidadeNascimento"),
+                    estadoNascimento = m.texto("estadoNascimento"),
+                    paisNascimento = m.texto("paisNascimento"),
+                    endereco = m.texto("endereco"),
+                    cep = m.texto("cep"),
+                    cidadeAtual = m.texto("cidadeAtual"),
+                    nomePai = m.texto("nomePai"),
+                    nomeMae = m.texto("nomeMae"),
+                    relacionamentoResponsavel = m.texto("relacionamentoResponsavel"),
+                    celularResponsavel = m.texto("celularResponsavel"),
+                    isBatizado = m.booleano("isBatizado", false),
+                    batizadoNaDiocese = m.booleano("batizadoNaDiocese", true),
+                    paroquiaBatismo = m.texto("paroquiaBatismo"),
+                    cidadeBatismo = m.texto("cidadeBatismo"),
+                    certidaoBatismoEntregue = m.booleano("certidaoBatismoEntregue", false),
+                    certidaoBatismoUrl = m.texto("certidaoBatismoUrl"),
+                    temPrimeiraComunhao = m.booleano("temPrimeiraComunhao", false)
+                )
+            },
+            presencas = tabela(PRESENCAS).map { m ->
+                Presenca(m.long("crismandoId"), m.obrigatorio("data"), m.status())
+            },
+            colaboradores = tabela(COLABORADORES).map { m ->
+                Colaborador(
+                    colaboradorId = m.long("colaboradorId"),
+                    nome = m.obrigatorio("nome"),
+                    celular = m.texto("celular"),
+                    email = m.texto("email")
+                )
+            },
+            presencasColaboradores = tabela(PRESENCAS_COLABORADORES).map { m ->
+                PresencaColaborador(m.long("colaboradorId"), m.obrigatorio("data"), m.status())
+            },
+            vendedores = tabela(VENDEDORES).map { m ->
+                Vendedor(
+                    vendedorId = m.long("vendedorId"),
+                    tipo = m.obrigatorio("tipo").let { t ->
+                        TipoVendedor.entries.firstOrNull { it.name == t }
+                            ?: throw BackupInvalidoException("Tipo de vendedor inválido: $t")
+                    },
+                    nomeExterno = m.texto("nomeExterno"),
+                    colaboradorId = m.texto("colaboradorId")?.toLongOrNull(),
+                    celularExterno = m.texto("celularExterno")
+                )
+            },
+            rifas = tabela(RIFAS).map { m ->
+                Rifa(
+                    numero = m.long("numero").toInt(),
+                    bloco = m.long("bloco").toInt(),
+                    vendedorId = m.texto("vendedorId")?.toLongOrNull(),
+                    estaPaga = m.booleano("estaPaga", false),
+                    nomeComprador = m.texto("nomeComprador")
+                )
+            }
+        )
+
+        val lidas = mapOf(
+            CRISMANDOS to dados.crismandos.size,
+            PRESENCAS to dados.presencas.size,
+            COLABORADORES to dados.colaboradores.size,
+            PRESENCAS_COLABORADORES to dados.presencasColaboradores.size,
+            VENDEDORES to dados.vendedores.size,
+            RIFAS to dados.rifas.size
+        )
+        manifest.contagens.forEach { (arquivo, esperado) ->
+            val lido = lidas[arquivo] ?: return@forEach
+            if (lido != esperado) {
+                throw BackupInvalidoException("Backup incompleto: $arquivo tem $lido de $esperado registros")
+            }
+        }
+        return dados.consistente()
+    }
+
+    private fun Map<String, String>.texto(coluna: String): String? = this[coluna]?.takeIf { it.isNotEmpty() }
+
+    private fun Map<String, String>.obrigatorio(coluna: String): String =
+        texto(coluna)?.takeIf { it.isNotBlank() } ?: throw BackupInvalidoException("Coluna obrigatória vazia: $coluna")
+
+    private fun Map<String, String>.long(coluna: String): Long =
+        obrigatorio(coluna).trim().toLongOrNull() ?: throw BackupInvalidoException("Número inválido em $coluna: ${this[coluna]}")
+
+    private fun Map<String, String>.booleano(coluna: String, padrao: Boolean): Boolean =
+        when (texto(coluna)?.trim()?.lowercase()) {
+            null -> padrao
+            "true", "1", "s", "sim" -> true
+            else -> false
+        }
+
+    private fun Map<String, String>.status(): StatusPresenca =
+        obrigatorio("status").let { s ->
+            StatusPresenca.entries.firstOrNull { it.name == s } ?: throw BackupInvalidoException("Status inválido: $s")
+        }
+
+    /** CSV (RFC 4180) com cabeçalho → uma lista de mapas coluna → valor. Aceita quebras de linha entre aspas. */
+    internal fun lerCsv(texto: String): List<Map<String, String>> {
+        val registros = parseCsv(texto.removePrefix("\uFEFF"))
+        if (registros.isEmpty()) return emptyList()
+        val cabecalho = registros.first().map { it.trim() }
+        return registros.drop(1)
+            .filter { linha -> linha.any { it.isNotEmpty() } }
+            .map { linha -> cabecalho.indices.associate { i -> cabecalho[i] to (linha.getOrNull(i) ?: "") } }
+    }
+
+    private fun parseCsv(texto: String): List<List<String>> {
+        val registros = mutableListOf<List<String>>()
+        var campos = mutableListOf<String>()
+        val atual = StringBuilder()
+        var entreAspas = false
+        var i = 0
+        while (i < texto.length) {
+            val ch = texto[i]
+            when {
+                entreAspas && ch == '"' && texto.getOrNull(i + 1) == '"' -> { atual.append('"'); i++ }
+                ch == '"' -> entreAspas = !entreAspas
+                !entreAspas && ch == ',' -> { campos.add(atual.toString()); atual.clear() }
+                !entreAspas && (ch == '\n' || ch == '\r') -> {
+                    if (ch == '\r' && texto.getOrNull(i + 1) == '\n') i++
+                    campos.add(atual.toString()); atual.clear()
+                    registros.add(campos); campos = mutableListOf()
+                }
+                else -> atual.append(ch)
+            }
+            i++
+        }
+        if (atual.isNotEmpty() || campos.isNotEmpty()) {
+            campos.add(atual.toString())
+            registros.add(campos)
+        }
+        return registros
+    }
+
+    // endregion
+}

@@ -1,0 +1,104 @@
+package com.example.chama.data.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.example.chama.data.backup.DadosBackup
+import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.Presenca
+import com.example.chama.data.entity.PresencaColaborador
+import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.Vendedor
+
+/** Leitura e restauração do banco inteiro, usadas pelo backup normalizado. */
+@Dao
+abstract class BackupDao {
+
+    @Query("SELECT * FROM crismandos")
+    abstract fun crismandos(): List<Crismando>
+
+    @Query("SELECT * FROM presencas")
+    abstract fun presencas(): List<Presenca>
+
+    @Query("SELECT * FROM colaboradores")
+    abstract fun colaboradores(): List<Colaborador>
+
+    @Query("SELECT * FROM presencas_colaboradores")
+    abstract fun presencasColaboradores(): List<PresencaColaborador>
+
+    @Query("SELECT * FROM vendedores")
+    abstract fun vendedores(): List<Vendedor>
+
+    @Query("SELECT * FROM rifas")
+    abstract fun rifas(): List<Rifa>
+
+    @Transaction
+    open fun lerTudo(): DadosBackup = DadosBackup(
+        crismandos = crismandos(),
+        presencas = presencas(),
+        colaboradores = colaboradores(),
+        presencasColaboradores = presencasColaboradores(),
+        vendedores = vendedores(),
+        rifas = rifas()
+    )
+
+    @Query("DELETE FROM presencas_colaboradores")
+    protected abstract fun apagarPresencasColaboradores()
+
+    @Query("DELETE FROM presencas")
+    protected abstract fun apagarPresencas()
+
+    @Query("DELETE FROM rifas")
+    protected abstract fun apagarRifas()
+
+    @Query("DELETE FROM vendedores")
+    protected abstract fun apagarVendedores()
+
+    @Query("DELETE FROM colaboradores")
+    protected abstract fun apagarColaboradores()
+
+    @Query("DELETE FROM crismandos")
+    protected abstract fun apagarCrismandos()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirCrismandos(lista: List<Crismando>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirPresencas(lista: List<Presenca>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirColaboradores(lista: List<Colaborador>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirPresencasColaboradores(lista: List<PresencaColaborador>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirVendedores(lista: List<Vendedor>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirRifas(lista: List<Rifa>)
+
+    /**
+     * Apaga tudo e grava o backup numa única transação: se qualquer passo falhar,
+     * o banco volta exatamente ao estado anterior.
+     */
+    @Transaction
+    open fun substituirTudo(dados: DadosBackup) {
+        apagarPresencasColaboradores()
+        apagarPresencas()
+        apagarRifas()
+        apagarVendedores()
+        apagarColaboradores()
+        apagarCrismandos()
+
+        inserirCrismandos(dados.crismandos)
+        inserirColaboradores(dados.colaboradores)
+        inserirVendedores(dados.vendedores)
+        inserirPresencas(dados.presencas)
+        inserirPresencasColaboradores(dados.presencasColaboradores)
+        inserirRifas(dados.rifas)
+    }
+}

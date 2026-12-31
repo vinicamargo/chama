@@ -8,16 +8,13 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.chama.data.AppDatabase
 import com.example.chama.utils.BackupAgendador
-import com.example.chama.utils.ZipBackupUtils
+import com.example.chama.data.backup.ServicoBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.util.Date
-import java.util.Locale
 
 class BackupWorker(
     context: Context,
@@ -43,30 +40,15 @@ class BackupWorker(
         Result.success()
     }
 
+    /** Mesmo backup completo do botão de exportar, salvo em Downloads/CHAMA_Backups. */
     private suspend fun realizarBackupPublico(context: Context) {
-        val database = AppDatabase.getDatabase(context)
-        val crismandoDao = database.crismandoDao()
+        val nomeArquivo = ServicoBackup.nomeArquivo(automatico = true)
 
-        val crismandos = crismandoDao.getAllCrismandosStatic()
-
-        val csvBuilder = StringBuilder()
-        csvBuilder.append("ID,Nome,DataNascimento,FotoUrl\n")
-        crismandos.forEach { c ->
-            csvBuilder.append("${c.crismandoId},\"${c.nome}\",${c.dataNascimento ?: ""},\"${c.fotoUrl ?: ""}\"\n")
-        }
-
-        val crismandosFotos = crismandos.map {
-            Triple(it.crismandoId.toString(), it.nome, it.fotoUrl)
-        }
-
-        val zipTemp = ZipBackupUtils.criarZipBackup(
+        val zipTemp = ServicoBackup.gerarZip(
             context = context,
-            conteudoCsv = csvBuilder.toString(),
-            crismandosComFoto = crismandosFotos
+            backupDao = AppDatabase.getDatabase(context).backupDao(),
+            nomeArquivo = nomeArquivo
         )
-
-        val dataStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val nomeArquivo = "backup_chama_$dataStr.zip"
 
         salvarEmDownloadsPublicos(context, zipTemp, nomeArquivo)
 
