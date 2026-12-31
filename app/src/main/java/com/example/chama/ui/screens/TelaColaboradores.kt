@@ -1,9 +1,7 @@
 package com.example.chama.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -58,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Rifa
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.components.common.AvatarInicial
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
 import com.example.chama.ui.components.rifas.PRECO_RIFA
 import com.example.chama.ui.components.rifas.RIFAS_POR_BLOCO
@@ -195,18 +193,7 @@ private fun CardColaborador(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = colaborador.nome.firstOrNull()?.uppercase() ?: "?",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                AvatarInicial(nome = colaborador.nome)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -216,14 +203,18 @@ private fun CardColaborador(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val contato = listOfNotNull(colaborador.celular?.let(::formatarCelular), colaborador.email)
-                    Text(
-                        text = contato.joinToString(" · ").ifBlank { "Sem contato cadastrado" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // E-mail e celular em linhas separadas
+                    val contato = listOfNotNull(colaborador.email, colaborador.celular?.let(::formatarCelular))
+                        .ifEmpty { listOf("Sem contato cadastrado") }
+                    contato.forEach { linha ->
+                        Text(
+                            text = linha,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 

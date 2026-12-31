@@ -3,20 +3,17 @@ package com.example.chama.ui.components.presencas
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,10 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import com.example.chama.ui.components.common.AvatarInicial
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
@@ -84,44 +80,14 @@ fun CardPresencaCrismando(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar / Foto do Crismando
-            if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .then(
-                            if (onInfoClick != null) {
-                                Modifier.clickable { onInfoClick() }
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!crismando.fotoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = crismando.fotoUrl,
-                            contentDescription = "Foto de ${crismando.nome}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+            // Avatar: inicial colorida, ou a foto quando o recurso de fotos está ligado
+            AvatarInicial(
+                nome = crismando.nome,
+                fotoUrl = crismando.fotoUrl.takeIf { BuildConfig.FEATURE_FOTO_CRISMANDO },
+                modifier = if (onInfoClick != null) Modifier.clickable { onInfoClick() } else Modifier
+            )
 
-                Spacer(modifier = Modifier.width(12.dp))
-            } else {
-                // Sem avatar, o nome fica alinhado com a margem interna do card
-                Spacer(modifier = Modifier.width(8.dp))
-            }
+            Spacer(modifier = Modifier.width(12.dp))
 
             Text(
                 text = crismando.nome,
