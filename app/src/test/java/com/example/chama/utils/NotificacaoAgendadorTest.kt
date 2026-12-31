@@ -1,7 +1,19 @@
 package com.example.chama.utils
 
+import android.content.Context
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
 import com.example.chama.utils.agendadores.NotificacaoAgendador
+import com.example.chama.workers.AniversarioWorker
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -42,5 +54,43 @@ class NotificacaoAgendadorTest {
         // Como já é o horário exato, deve programar para as 08:00 de amanhã (24h)
         val vinteEQuatroHorasEmMs = TimeUnit.HOURS.toMillis(24)
         assertEquals(vinteEQuatroHorasEmMs, delay)
+    }
+
+    @Test
+    fun `request deve ser periodico de 24h com delay ate o horario alvo`() {
+        val agora = LocalDateTime.of(2026, 9, 8, 6, 0, 0)
+        val request = NotificacaoAgendador.criarWorkRequest(agora, horarioAlvo)
+
+        assertEquals(TimeUnit.HOURS.toMillis(24), request.workSpec.intervalDuration)
+        assertEquals(TimeUnit.HOURS.toMillis(2), request.workSpec.initialDelay)
+        assertEquals(AniversarioWorker::class.java.name, request.workSpec.workerClassName)
+    }
+
+    @Test
+    fun `agendar deve usar trabalho periodico unico com KEEP e cancelar o agendamento antigo`() {
+        val context: Context = mockk(relaxed = true)
+        val workManager: WorkManager = mockk(relaxed = true)
+        mockkStatic(WorkManager::class)
+        try {
+            every { WorkManager.getInstance(any()) } returns workManager
+
+            NotificacaoAgendador.agendarProximaExecucao(context)
+            NotificacaoAgendador.agendarProximaExecucao(context)
+
+            val requests = mutableListOf<PeriodicWorkRequest>()
+            verify(exactly = 2) { workManager.cancelUniqueWork(NotificacaoAgendador.WORK_NAME_ANTIGO) }
+            verify(exactly = 2) {
+                workManager.enqueueUniquePeriodicWork(
+                    NotificacaoAgendador.WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    capture(requests)
+                )
+            }
+            verify(exactly = 0) { workManager.enqueueUniqueWork(any<String>(), any(), any<OneTimeWorkRequest>()) }
+            assertNotEquals(NotificacaoAgendador.WORK_NAME_ANTIGO, NotificacaoAgendador.WORK_NAME)
+            assertEquals(TimeUnit.HOURS.toMillis(24), requests.first().workSpec.intervalDuration)
+        } finally {
+            unmockkStatic(WorkManager::class)
+        }
     }
 }
