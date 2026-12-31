@@ -6,6 +6,7 @@ import io.mockk.slot
 import com.example.chama.data.backup.BackupLegado
 import com.example.chama.data.backup.BackupNormalizado
 import com.example.chama.data.backup.DadosBackup
+import com.example.chama.data.backup.ResumoBackup
 import com.example.chama.data.dao.BackupDao
 import android.content.Context
 import android.net.Uri
@@ -715,13 +716,26 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 50L
+        every { backupDao.lerTudo() } returns DadosBackup(
+            rifas = listOf(Rifa(numero = 5, bloco = 1, estaPaga = true), Rifa(numero = 35, bloco = 4, estaPaga = true))
+        )
 
         viewModel.importarBackupZip(mockContext, mockUri)
         advanceUntilIdle()
 
-        verify(timeout = 2000) { rifaDao.atualizarPagamentoRifas(listOf(1, 12), true) }
-        coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.size == 1 && it.first().status == StatusPresenca.PRESENTE }) }
+        val restaurado = restauracaoCapturada()
+        // Com a coluna RifasPagas, o pagamento passa a ser exatamente o do backup
+        assertEquals(listOf(1, 12), restaurado.rifas.filter { it.estaPaga }.map { it.numero })
+        assertEquals(StatusPresenca.PRESENTE, restaurado.presencas.single().status)
+    }
+
+    private fun restauracaoCapturada(): DadosBackup {
+        val restaurado = slot<DadosBackup>()
+        verify(exactly = 1) { backupDao.substituirTudo(capture(restaurado)) }
+        // O caminho antigo (apagar e inserir linha a linha, fora de transação) não é mais usado
+        verify(exactly = 0) { crismandoDao.deleteAllCrismandos() }
+        verify(exactly = 0) { crismandoDao.inserir(any()) }
+        return restaurado.captured
     }
 
     @Test
@@ -894,18 +908,69 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 50L
+        // Estado atual: crismando 1 (outra pessoa) com o bloco 3 devolvido e um colaborador
+        every { backupDao.lerTudo() } returns DadosBackup(
+            crismandos = listOf(crismandoMock1, crismandoMock2),
+            presencas = listOf(Presenca(2L, "2026-09-20", StatusPresenca.FALTA)),
+            colaboradores = listOf(Colaborador(colaboradorId = 4L, nome = "Carla")),
+            vendedores = listOf(
+                Vendedor(1L, TipoVendedor.CRISMANDO),
+                Vendedor(-4L, TipoVendedor.COLABORADOR, colaboradorId = 4L)
+            ),
+            rifas = (1..40).map { Rifa(numero = it, bloco = (it - 1) / 10 + 1, vendedorId = if (it in 21..30) 1L else if (it > 30) -4L else null, estaPaga = it == 5) },
+            devolucoesBloco = listOf(DevolucaoBloco(3, 1L, "2026-09-01"), DevolucaoBloco(4, -4L, "2026-09-01"))
+        )
 
-        viewModel.importarBackupZip(mockContext, mockUri)
+        var resultado: Pair<Boolean, String>? = null
+        viewModel.importarBackupZip(mockContext, mockUri) { ok, msg -> resultado = ok to msg }
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) { presencaDao.deleteAllPresencas() }
-        coVerify(timeout = 2000) { crismandoDao.inserir(match { it.nome == "Lucas Cavalcanti" }) }
-        coVerify(timeout = 2000) { vendedorDao.inserirVendedor(Vendedor(vendedorId = 50L, tipo = TipoVendedor.CRISMANDO)) }
-        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 1) }
-        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(50L, 2) }
-        coVerify(timeout = 2000) { presencaDao.gerarListaPresenca(match { it.first().status == StatusPresenca.PRESENTE }) }
-        verify(exactly = 0) { rifaDao.atualizarPagamentoRifas(any(), any()) }
+        val restaurado = restauracaoCapturada()
+        assertEquals(true, resultado?.first)
+        val lucas = restaurado.crismandos.single()
+        assertEquals("Lucas Cavalcanti", lucas.nome)
+        assertEquals(listOf(Presenca(lucas.crismandoId, "2026-09-20", StatusPresenca.PRESENTE)), restaurado.presencas)
+        assertTrue(Vendedor(lucas.crismandoId, TipoVendedor.CRISMANDO) in restaurado.vendedores)
+        // Blocos 1 e 2 do backup; o bloco 3 do crismando antigo fica livre e perde a devolução
+        assertEquals((1..20).toList(), restaurado.rifas.filter { it.vendedorId == lucas.crismandoId }.map { it.numero })
+        assertTrue(restaurado.rifas.filter { it.bloco == 3 }.all { it.vendedorId == null })
+        // Sem RifasPagas no backup, os pagamentos atuais ficam
+        assertEquals(listOf(5), restaurado.rifas.filter { it.estaPaga }.map { it.numero })
+        // Sem vendedores.csv, colaborador, seus blocos e a devolução dele continuam
+        assertEquals(listOf(Colaborador(colaboradorId = 4L, nome = "Carla")), restaurado.colaboradores)
+        assertTrue(restaurado.rifas.filter { it.bloco == 4 }.all { it.vendedorId == -4L })
+        assertEquals(listOf(DevolucaoBloco(4, -4L, "2026-09-01")), restaurado.devolucoesBloco)
+    }
+
+    @Test
+    fun testImportarBackupZip_legadoComFalhaNaGravacao_reportaErro() = runTest {
+        val cabecalho = BackupLegado.COLUNAS_BASE.joinToString(",")
+        val zipFile = zipComArquivos(mapOf("dados.csv" to "$cabecalho\nLucas Cavalcanti,,2000-01-01\n"))
+        val mockUri = mockk<Uri>()
+        val mockContext = contextoParaZip(zipFile, mockUri)
+        // A transação falha: o Room desfaz tudo e nada é gravado aos pedaços
+        every { backupDao.substituirTudo(any()) } throws RuntimeException("disco cheio")
+
+        var resultado: Pair<Boolean, String>? = null
+        viewModel.importarBackupZip(mockContext, mockUri) { ok, msg -> resultado = ok to msg }
+        advanceUntilIdle()
+
+        assertEquals(false, resultado?.first)
+        verify(exactly = 0) { presencaDao.deleteAllPresencas() }
+        verify(exactly = 0) { crismandoDao.inserir(any()) }
+    }
+
+    @Test
+    fun testResumoDoBackup_formatoNovoMostraDataEContagens_antigoAvisaFormato() = runTest {
+        val dados = DadosBackup(crismandos = listOf(crismandoMock1, crismandoMock2), colaboradores = listOf(Colaborador(1L, "Carla")))
+        val arquivos = BackupNormalizado.gerarArquivos(dados, 15, "1.0", "2026-12-31T10:05:00")
+        val uriNovo = mockk<Uri>()
+        val resumoNovo = viewModel.resumoDoBackup(contextoParaZip(zipComArquivos(arquivos), uriNovo), uriNovo)
+        assertEquals("Backup gerado em 31/12/2026 às 10:05, com 2 crismandos, 1 colaborador e 0 presenças.", resumoNovo)
+
+        val uriAntigo = mockk<Uri>()
+        val resumoAntigo = viewModel.resumoDoBackup(contextoParaZip(zipComArquivos(mapOf("dados.csv" to "Nome\n")), uriAntigo), uriAntigo)
+        assertEquals(ResumoBackup.FORMATO_ANTIGO, resumoAntigo)
     }
 
     @Test
@@ -1042,23 +1107,17 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 70L
-
         viewModel.importarBackupZip(mockContext, mockUri)
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) {
-            crismandoDao.inserir(match {
-                it.nome == "Carlos Teste" &&
-                        !it.isBatizado &&
-                        !it.certidaoBatismoEntregue &&
-                        it.paroquiaBatismo == "Nenhuma" &&
-                        !it.temPrimeiraComunhao
-            })
-        }
-        coVerify(timeout = 2000) {
-            presencaDao.gerarListaPresenca(match { it.first().status == StatusPresenca.PRESENTE })
-        }
+        val restaurado = restauracaoCapturada()
+        val carlos = restaurado.crismandos.single()
+        assertEquals("Carlos Teste", carlos.nome)
+        assertFalse(carlos.isBatizado)
+        assertFalse(carlos.certidaoBatismoEntregue)
+        assertEquals("Nenhuma", carlos.paroquiaBatismo)
+        assertFalse(carlos.temPrimeiraComunhao)
+        assertEquals(StatusPresenca.PRESENTE, restaurado.presencas.single().status)
     }
 
     @Test
@@ -1196,19 +1255,14 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 80L
-
         viewModel.importarBackupZip(mockContext, mockUri)
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) {
-            crismandoDao.inserir(match {
-                it.nome == "Ana Silva" &&
-                        it.isBatizado &&
-                        it.certidaoBatismoEntregue &&
-                        !it.temPrimeiraComunhao
-            })
-        }
+        val ana = restauracaoCapturada().crismandos.single()
+        assertEquals("Ana Silva", ana.nome)
+        assertTrue(ana.isBatizado)
+        assertTrue(ana.certidaoBatismoEntregue)
+        assertFalse(ana.temPrimeiraComunhao)
     }
 
     @Test
@@ -1557,35 +1611,38 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 50L
-        coEvery { colaboradorDao.inserir(any()) } returns 8L
+        // Estado atual: colaborador e externo que devem sair, com pagamento que deve ser zerado
+        every { backupDao.lerTudo() } returns DadosBackup(
+            colaboradores = listOf(Colaborador(colaboradorId = 1L, nome = "Antigo")),
+            presencasColaboradores = listOf(PresencaColaborador(1L, "2026-03-08", StatusPresenca.FALTA)),
+            vendedores = listOf(
+                Vendedor(-1L, TipoVendedor.COLABORADOR, colaboradorId = 1L),
+                Vendedor(77L, TipoVendedor.EXTERNO, nomeExterno = "Externo Antigo")
+            ),
+            rifas = (1..60).map { Rifa(numero = it, bloco = (it - 1) / 10 + 1, vendedorId = if (it > 50) 77L else null, estaPaga = it == 55) }
+        )
 
         viewModel.importarBackupZip(mockContext, mockUri)
         advanceUntilIdle()
 
-        verify(timeout = 2000) { rifaDao.zerarPagamentos() }
-        verify(timeout = 2000) { colaboradorDao.deletarTodos() }
-        verify(timeout = 2000) { vendedorDao.deletarVendedoresExternos() }
-        // Rifas criadas até o maior bloco entre crismandos e vendedores (bloco 4)
-        verify(timeout = 2000) { rifaDao.inserirRifas(match { it.size == 40 }) }
-
-        verify(timeout = 2000) {
-            colaboradorDao.inserir(Colaborador(nome = "Ana Souza", celular = "11912345678", email = "ana@email.com"))
-        }
-        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(-8L, 3) }
-        verify(timeout = 2000) { rifaDao.vincularVendedorAoBloco(-8L, 4) }
-        verify(timeout = 2000) { rifaDao.atualizarPagamentoRifas(listOf(21), true) }
+        val restaurado = restauracaoCapturada()
+        // Colaboradores e externos substituídos pelos do backup
+        val ana = restaurado.colaboradores.single()
+        assertEquals(Colaborador(colaboradorId = ana.colaboradorId, nome = "Ana Souza", celular = "11912345678", email = "ana@email.com"), ana)
         // Só a presença válida é restaurada, já com o novo id do colaborador
-        verify(timeout = 2000) {
-            presencaColaboradorDao.definirTodas(listOf(PresencaColaborador(8L, "2026-03-15", StatusPresenca.PRESENTE)))
-        }
+        assertEquals(listOf(PresencaColaborador(ana.colaboradorId, "2026-03-15", StatusPresenca.PRESENTE)), restaurado.presencasColaboradores)
+        val pedro = restaurado.vendedores.single { it.tipo == TipoVendedor.EXTERNO }
+        assertEquals("Pedro Rocha", pedro.nomeExterno)
+        assertEquals("21987654321", pedro.celularExterno)
+        assertTrue(restaurado.vendedores.none { it.vendedorId == 77L })
 
-        verify(timeout = 2000) {
-            vendedorDao.inserirVendedor(match {
-                it.tipo == TipoVendedor.EXTERNO && it.nomeExterno == "Pedro Rocha" && it.celularExterno == "21987654321"
-            })
-        }
-        verify(exactly = 0) { rifaDao.vincularVendedorAoBloco(any(), 5) }
+        // Rifas até o maior bloco (as que já existiam continuam, sem o dono antigo)
+        assertEquals((1..60).toList(), restaurado.rifas.map { it.numero })
+        assertTrue(restaurado.rifas.filter { it.bloco in 3..4 }.all { it.vendedorId == ana.vendedorId })
+        assertTrue(restaurado.rifas.filter { it.bloco == 2 }.all { it.vendedorId == pedro.vendedorId })
+        assertTrue(restaurado.rifas.filter { it.bloco == 5 || it.bloco == 6 }.all { it.vendedorId == null })
+        // Pagamentos zerados e refeitos a partir do backup (45 é do bloco 5, que não é dela)
+        assertEquals(listOf(21), restaurado.rifas.filter { it.estaPaga }.map { it.numero })
     }
 
     @Test
@@ -1608,15 +1665,24 @@ class MainViewModelTest {
         every { mockContext.getFilesDir() } returns tempDir
         every { mockContext.contentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
 
-        coEvery { crismandoDao.inserir(any()) } returns 50L
+        val colaborador = Colaborador(colaboradorId = 4L, nome = "Carla")
+        val externo = Vendedor(77L, TipoVendedor.EXTERNO, nomeExterno = "Pedro")
+        every { backupDao.lerTudo() } returns DadosBackup(
+            colaboradores = listOf(colaborador),
+            presencasColaboradores = listOf(PresencaColaborador(4L, "2026-03-08", StatusPresenca.PRESENTE)),
+            vendedores = listOf(Vendedor(-4L, TipoVendedor.COLABORADOR, colaboradorId = 4L), externo),
+            rifas = listOf(Rifa(numero = 1, bloco = 1, vendedorId = 77L, estaPaga = true))
+        )
 
         viewModel.importarBackupZip(mockContext, mockUri)
         advanceUntilIdle()
 
-        coVerify(timeout = 2000) { crismandoDao.inserir(any()) }
-        verify(exactly = 0) { colaboradorDao.deletarTodos() }
-        verify(exactly = 0) { vendedorDao.deletarVendedoresExternos() }
-        verify(exactly = 0) { rifaDao.zerarPagamentos() }
+        val restaurado = restauracaoCapturada()
+        assertEquals("Lucas Cavalcanti", restaurado.crismandos.single().nome)
+        assertEquals(listOf(colaborador), restaurado.colaboradores)
+        assertEquals(1, restaurado.presencasColaboradores.size)
+        assertTrue(externo in restaurado.vendedores)
+        assertEquals(listOf(Rifa(numero = 1, bloco = 1, vendedorId = 77L, estaPaga = true)), restaurado.rifas)
     }
 
     // endregion

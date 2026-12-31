@@ -106,6 +106,25 @@ object ZipBackupUtils {
         return ConteudoZip(textos, fotos)
     }
 
+    /**
+     * Lê só o texto de um arquivo da raiz do zip (ex: manifest.json), sem extrair fotos.
+     * Usado para mostrar o resumo do backup antes de confirmar a importação. Null se não existir.
+     */
+    fun lerTextoDoZip(context: Context, uriZip: Uri, nomeArquivo: String): String? {
+        val input = context.contentResolver.openInputStream(uriZip) ?: return null
+        input.use { stream ->
+            ZipInputStream(BufferedInputStream(stream)).use { zis ->
+                var entry: ZipEntry? = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && entry.name == nomeArquivo) return lerTextoLimitado(zis, nomeArquivo)
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
+        return null
+    }
+
     private fun lerTextoLimitado(input: InputStream, nome: String): String {
         val saida = ByteArrayOutputStream()
         val buffer = ByteArray(8192)

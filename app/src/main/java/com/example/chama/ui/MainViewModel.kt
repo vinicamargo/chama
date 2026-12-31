@@ -23,6 +23,8 @@ import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.BackupDao
 import com.example.chama.data.backup.BackupLegado
 import com.example.chama.data.backup.BackupNormalizado
+import com.example.chama.data.backup.DadosBackup
+import com.example.chama.data.backup.ResumoBackup
 import com.example.chama.data.backup.ServicoBackup
 import com.example.chama.data.dao.PresencaColaboradorDao
 import com.example.chama.data.entity.PresencaColaborador
@@ -641,6 +643,18 @@ class MainViewModel(
     }
 
     /**
+     * Resumo do backup escolhido para a confirmação (data e contagens do manifest.json).
+     * Null se não der para ler o arquivo: a tela mostra só o aviso de substituição.
+     */
+    suspend fun resumoDoBackup(context: Context, uri: Uri): String? = withContext(ioDispatcher) {
+        runCatching {
+            val manifest = ZipBackupUtils.lerTextoDoZip(context, uri, BackupNormalizado.MANIFEST)
+            if (manifest == null) ResumoBackup.FORMATO_ANTIGO
+            else ResumoBackup.doManifest(BackupNormalizado.lerManifest(manifest))
+        }.getOrNull()
+    }
+
+    /**
      * Restaura um backup .zip, substituindo os dados atuais.
      * Formato novo (com manifest.json): um CSV por tabela, restaurado numa transação única.
      * Sem manifest: backups antigos (dados.csv + vendedores.csv).
@@ -691,56 +705,131 @@ class MainViewModel(
 
         val vendedoresBackup = conteudo.textos[ARQUIVO_VENDEDORES_CSV]?.let { vendedoresDoCsv(it.lines()) }
 
-        val maiorBlocoCrismandos = linhasDados.maxOfOrNull { blocosDaLinhaCsv(it).maxOrNull() ?: 0 } ?: 0
-        val maiorBlocoVendedores = vendedoresBackup.orEmpty().maxOfOrNull { it.blocos.maxOrNull() ?: 0 } ?: 0
-        val maiorBloco = maxOf(maiorBlocoCrismandos, maiorBlocoVendedores)
-
-        limparDatabase()
-
-        // Backup com pagamentos: o estado das rifas passa a ser exatamente o do backup
-        if (cabecalho.any { it.trim() == COLUNA_RIFAS_PAGAS_CSV }) {
-            rifaDao.zerarPagamentos()
-        }
-
-        // Backup com colaboradores e externos: substitui os atuais
-        if (vendedoresBackup != null) {
-            colaboradorDao.deletarTodos()
-            vendedorDao.deletarVendedoresExternos()
-        }
-
-        if (maiorBloco > 0) {
-            rifaDao.inserirRifas(gerarRifas(1, maiorBloco * RIFAS_POR_BLOCO))
-        }
-
-        vendedoresBackup?.forEach { importarVendedorDoBackup(it) }
-
-        var importados = 0
-        linhasDados.forEach { colunas ->
-            val lido = crismandoDaLinhaCsv(colunas) ?: return@forEach
+        // Crismandos do backup com ids novos (1, 2, 3...); o vendedor do crismando usa o mesmo id
+        val lidos = linhasDados.mapNotNull { colunas ->
+            val lido = crismandoDaLinhaCsv(colunas) ?: return@mapNotNull null
             val chaveFoto = FileUtils.gerarChaveCrismando(lido.nome, lido.dataNascimento)
-            val crismando = lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl)
+            lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl) to colunas
+        }
+            // CPF é único no banco: como no import antigo (REPLACE), fica a última linha de cada CPF
+            .withIndex().reversed().distinctBy { (i, par) -> par.first.cpf ?: "linha_$i" }.reversed()
+            .mapIndexed { i, (_, par) -> par.first.copy(crismandoId = i + 1L) to par.second }
 
-            val novoId = inserirCrismandoImportado(
-                crismando,
-                blocosDaLinhaCsv(colunas),
-                rifasPagasDaLinhaCsv(cabecalho, colunas)
-            )
-            importados++
+        val dados = montarDadosDoBackupLegado(
+            atual = backupDao.lerTudo(),
+            crismandos = lidos,
+            datasLista = datasLista,
+            temRifasPagas = cabecalho.any { it.trim().removePrefix("\uFEFF") == COLUNA_RIFAS_PAGAS_CSV },
+            vendedoresBackup = vendedoresBackup,
+            rifasPagasDaLinha = { colunas -> rifasPagasDaLinhaCsv(cabecalho, colunas) }
+        )
 
-            val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
-            val listaPresencas = datasLista.mapIndexed { i, dataIso ->
-                Presenca(
-                    crismandoId = novoId,
-                    data = dataIso,
-                    status = statusDaSiglaCsv(presencasColunas.getOrNull(i))
-                )
+        // Mesmo caminho do formato novo: apaga e regrava tudo numa transação única
+        backupDao.substituirTudo(dados.consistente())
+        return "Backup antigo restaurado: ${lidos.size} crismandos"
+    }
+
+    /**
+     * Monta o retrato completo do banco a partir do backup antigo, partindo do estado [atual]:
+     * crismandos e presenças vêm do backup; colaboradores e externos só são substituídos se o
+     * backup tiver vendedores.csv; as rifas mantêm os números e passam a ter os donos do backup.
+     */
+    private fun montarDadosDoBackupLegado(
+        atual: DadosBackup,
+        crismandos: List<Pair<Crismando, List<String>>>,
+        datasLista: List<String>,
+        temRifasPagas: Boolean,
+        vendedoresBackup: List<VendedorBackup>?,
+        rifasPagasDaLinha: (List<String>) -> List<Int>
+    ): DadosBackup {
+        val colaboradores: List<Colaborador>
+        val presencasColaboradores: List<PresencaColaborador>
+        val vendedoresMantidos: List<Vendedor>
+        // (vendedorId, blocos, rifas pagas), na ordem em que o import antigo vinculava
+        val vinculos = mutableListOf<Triple<Long, List<Int>, List<Int>>>()
+
+        if (vendedoresBackup != null) {
+            // Backup com colaboradores e externos: substitui os atuais
+            val novosColaboradores = mutableListOf<Colaborador>()
+            val novasPresencas = mutableListOf<PresencaColaborador>()
+            val novosVendedores = mutableListOf<Vendedor>()
+            vendedoresBackup.forEach { backup ->
+                val vendedorId = if (backup.tipo == TipoVendedor.COLABORADOR) {
+                    val colaborador = Colaborador(
+                        colaboradorId = novosColaboradores.size + 1L,
+                        nome = backup.nome,
+                        celular = backup.celular,
+                        email = backup.email
+                    )
+                    novosColaboradores += colaborador
+                    novasPresencas += backup.presencas.map { (data, status) ->
+                        PresencaColaborador(colaborador.colaboradorId, data, status)
+                    }
+                    novosVendedores += Vendedor(colaborador.vendedorId, TipoVendedor.COLABORADOR, colaboradorId = colaborador.colaboradorId)
+                    colaborador.vendedorId
+                } else {
+                    Random.nextLong(1, Long.MAX_VALUE).also { id ->
+                        novosVendedores += Vendedor(
+                            vendedorId = id,
+                            tipo = backup.tipo,
+                            nomeExterno = backup.nome,
+                            celularExterno = NormalizacaoUtils.normalizarTelefone(backup.celular)
+                        )
+                    }
+                }
+                vinculos += Triple(vendedorId, backup.blocos, backup.rifasPagas)
             }
+            colaboradores = novosColaboradores
+            presencasColaboradores = novasPresencas
+            vendedoresMantidos = novosVendedores
+        } else {
+            colaboradores = atual.colaboradores
+            presencasColaboradores = atual.presencasColaboradores
+            vendedoresMantidos = atual.vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }
+        }
 
-            if (listaPresencas.isNotEmpty()) {
-                presencaDao.gerarListaPresenca(listaPresencas)
+        val presencas = mutableListOf<Presenca>()
+        crismandos.forEach { (crismando, colunas) ->
+            vinculos += Triple(crismando.crismandoId, blocosDaLinhaCsv(colunas), rifasPagasDaLinha(colunas))
+            val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
+            presencas += datasLista.mapIndexed { i, dataIso ->
+                Presenca(crismando.crismandoId, dataIso, statusDaSiglaCsv(presencasColunas.getOrNull(i)))
             }
         }
-        return "Backup antigo restaurado: $importados crismandos"
+
+        // Rifas atuais sem os donos que saem (os ids novos podem coincidir com os antigos)
+        val idsMantidos = if (vendedoresBackup == null) vendedoresMantidos.map { it.vendedorId }.toSet() else emptySet()
+        val rifas = atual.rifas.associateBy { it.numero }.mapValues { (_, rifa) ->
+            val dono = rifa.vendedorId?.takeIf { it in idsMantidos }
+            // Backup com pagamentos: o estado das rifas passa a ser exatamente o do backup
+            rifa.copy(vendedorId = dono, estaPaga = rifa.estaPaga && !temRifasPagas)
+        }.toMutableMap()
+
+        val maiorBloco = vinculos.maxOfOrNull { it.second.maxOrNull() ?: 0 } ?: 0
+        gerarRifas(1, maiorBloco * RIFAS_POR_BLOCO).forEach { if (it.numero !in rifas) rifas[it.numero] = it }
+
+        val blocosVinculados = mutableSetOf<Int>()
+        vinculos.forEach { (vendedorId, blocos, pagas) ->
+            blocosVinculados += blocos
+            val pagasDosBlocos = pagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.toSet()
+            rifas.entries.forEach { entrada ->
+                val rifa = entrada.value
+                if (rifa.bloco in blocos) {
+                    entrada.setValue(rifa.copy(vendedorId = vendedorId, estaPaga = rifa.estaPaga || rifa.numero in pagasDosBlocos))
+                }
+            }
+        }
+
+        return DadosBackup(
+            crismandos = crismandos.map { it.first },
+            presencas = presencas,
+            colaboradores = colaboradores,
+            presencasColaboradores = presencasColaboradores,
+            vendedores = crismandos.map { Vendedor(it.first.crismandoId, TipoVendedor.CRISMANDO) } + vendedoresMantidos,
+            rifas = rifas.values.sortedBy { it.numero },
+            // Bloco que mudou de dono no import perde a devolução antiga
+            devolucoesBloco = atual.devolucoesBloco.filter { it.bloco !in blocosVinculados }
+        )
     }
 
     /** Backup completo no formato normalizado (um CSV por tabela + manifest.json + fotos). */
@@ -954,32 +1043,6 @@ class MainViewModel(
             if (data.isBlank() || status == null || runCatching { LocalDate.parse(data) }.isFailure) null
             else data to status
         }
-
-    private fun importarVendedorDoBackup(backup: VendedorBackup) {
-        val vendedorId = if (backup.tipo == TipoVendedor.COLABORADOR) {
-            val id = inserirColaboradorComVendedor(
-                Colaborador(nome = backup.nome, celular = backup.celular, email = backup.email)
-            )
-            if (backup.presencas.isNotEmpty()) {
-                presencaColaboradorDao.definirTodas(
-                    backup.presencas.map { (data, status) -> PresencaColaborador(id, data, status) }
-                )
-            }
-            Colaborador.vendedorIdDoColaborador(id)
-        } else {
-            Random.nextLong(1, Long.MAX_VALUE).also { id ->
-                vendedorDao.inserirVendedor(
-                    Vendedor(
-                        vendedorId = id,
-                        tipo = backup.tipo,
-                        nomeExterno = backup.nome,
-                        celularExterno = NormalizacaoUtils.normalizarTelefone(backup.celular)
-                    )
-                )
-            }
-        }
-        vincularBlocosEPagamentos(vendedorId, backup.blocos, backup.rifasPagas)
-    }
 
     // region Leitura de CSV (importação de backup e de crismando novo)
 
