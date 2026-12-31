@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.common.detalhescrismando
 
+import android.widget.Toast
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -252,6 +253,9 @@ private fun DetalhesCrismandoItemCarrossel(
         onAtualizar = { crismandoAtualizado ->
             viewModel.atualizarCrismando(crismandoAtualizado)
         },
+        onSalvarEdicao = { crismandoAtualizado, onErro, onSucesso ->
+            viewModel.atualizarCrismando(crismandoAtualizado, onSucesso = onSucesso, onErro = onErro)
+        },
         onAbonarFaltas = {
             viewModel.abonarFaltasRetroativas(crismando.crismandoId)
         },
@@ -299,6 +303,9 @@ fun DetalhesCrismando(
     onFechar: () -> Unit,
     onExcluir: (Crismando) -> Unit,
     onAtualizar: (Crismando) -> Unit,
+    /** Salva o formulário de edição; [onErro] recebe a mensagem (ex.: CPF repetido) e mantém a edição aberta. */
+    onSalvarEdicao: (Crismando, onErro: (String) -> Unit, onSucesso: () -> Unit) -> Unit =
+        { c, _, onSucesso -> onAtualizar(c); onSucesso() },
     onAbonarFaltas: () -> Unit = {},
     onVerificarBloco: suspend (numeroBloco: Int) -> StatusBlocoRifa = { StatusBlocoRifa.Disponivel },
     onVincularBloco: (crismandoId: Long, numeroBloco: Int, onError: (String) -> Unit, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
@@ -315,6 +322,7 @@ fun DetalhesCrismando(
 
     var nome by remember(crismando) { mutableStateOf(crismando.nome) }
     var cpf by remember(crismando) { mutableStateOf(crismando.cpf ?: "") }
+    var erroCpf by remember(crismando) { mutableStateOf<String?>(null) }
     var dataNascimentoDigitos by remember(crismando) {
         val formatada = crismando.dataNascimento?.let {
             runCatching {
@@ -636,9 +644,12 @@ fun DetalhesCrismando(
                         value = cpf,
                         onValueChange = { input ->
                             cpf = input.filter { it.isDigit() }.take(11)
+                            erroCpf = null
                         },
                         label = { Text("CPF") },
                         placeholder = { Text("Apenas números") },
+                        isError = erroCpf != null,
+                        supportingText = erroCpf?.let { mensagem -> { Text(mensagem) } },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -1066,8 +1077,14 @@ fun DetalhesCrismando(
                                         certidaoBatismoUrl = if (isBatizado) certidaoBatismoUrl.trim().ifBlank { null } else null,
                                         temPrimeiraComunhao = if (isBatizado) temPrimeiraComunhao else false
                                     )
-                                    onAtualizar(crismandoAtualizado)
-                                    isEditing = false
+                                    onSalvarEdicao(
+                                        crismandoAtualizado,
+                                        { mensagem ->
+                                            erroCpf = mensagem
+                                            Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+                                        },
+                                        { isEditing = false }
+                                    )
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -1083,7 +1100,10 @@ fun DetalhesCrismando(
                         }
 
                         OutlinedButton(
-                            onClick = { isEditing = false },
+                            onClick = {
+                                isEditing = false
+                                erroCpf = null
+                            },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(

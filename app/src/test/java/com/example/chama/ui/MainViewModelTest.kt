@@ -7,6 +7,7 @@ import com.example.chama.data.backup.BackupNormalizado
 import com.example.chama.data.backup.DadosBackup
 import com.example.chama.data.dao.BackupDao
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import com.example.chama.FiltroPresenca
@@ -387,6 +388,45 @@ class MainViewModelTest {
         }
     }
 
+    /** SQLiteConstraintException real se o android.jar dos testes permitir; senão, um mock dela. */
+    private fun excecaoCpfDuplicado(): SQLiteConstraintException =
+        runCatching { SQLiteConstraintException("UNIQUE constraint failed: crismandos.cpf") }
+            .getOrElse { mockk(relaxed = true) }
+
+    @Test
+    fun testRegistrarCrismando_cpfDuplicado_naoAlteraExistenteEAvisa() = runTest {
+        every { crismandoDao.inserir(any()) } throws excecaoCpfDuplicado()
+        every { crismandoDao.buscarPorCpf("12345678900") } returns crismandoMock2.copy(cpf = "12345678900")
+
+        var sucesso = false
+        var erro: String? = null
+        viewModel.registrarCrismando(
+            Crismando(nome = "Fernanda Silva", cpf = "123.456.789-00"),
+            onSucesso = { sucesso = true },
+            onErro = { erro = it }
+        )
+        advanceUntilIdle()
+
+        assertFalse(sucesso)
+        assertEquals("Já existe um crismando com este CPF: Mariana Costa", erro)
+        coVerify { crismandoDao.inserir(match { it.cpf == "12345678900" }) }
+        // Nada mais é criado para o cadastro recusado
+        coVerify(exactly = 0) { vendedorDao.inserirVendedor(any()) }
+        coVerify(exactly = 0) { presencaDao.gerarListaPresenca(any()) }
+    }
+
+    @Test
+    fun testRegistrarCrismando_cpfEmBrancoViraNull() = runTest {
+        coEvery { crismandoDao.inserir(any()) } returns 102L
+
+        var sucesso = false
+        viewModel.registrarCrismando(Crismando(nome = "Ariel", cpf = ""), onSucesso = { sucesso = true })
+        advanceUntilIdle()
+
+        coVerify { crismandoDao.inserir(match { it.cpf == null }) }
+        assertTrue(sucesso)
+    }
+
     @Test
     fun testAlterarData() {
         viewModel.alterarData("2026-10-04")
@@ -547,6 +587,31 @@ class MainViewModelTest {
         advanceUntilIdle()
 
         coVerify(timeout = 2000) { crismandoDao.atualizar(crismandoMock1) }
+    }
+
+    @Test
+    fun testAtualizarCrismando_cpfDuplicado_naoDerrubaEAvisa() = runTest {
+        val editado = crismandoMock1.copy(cpf = "12345678900")
+        every { crismandoDao.atualizar(editado) } throws excecaoCpfDuplicado()
+        every { crismandoDao.buscarPorCpf("12345678900") } returns crismandoMock2.copy(cpf = "12345678900")
+
+        var sucesso = false
+        var erro: String? = null
+        viewModel.atualizarCrismando(editado, onSucesso = { sucesso = true }, onErro = { erro = it })
+        advanceUntilIdle()
+
+        assertFalse(sucesso)
+        assertEquals("Já existe um crismando com este CPF: Mariana Costa", erro)
+    }
+
+    @Test
+    fun testAtualizarCrismando_cpfVazioViraNull() = runTest {
+        var sucesso = false
+        viewModel.atualizarCrismando(crismandoMock1.copy(cpf = "  "), onSucesso = { sucesso = true })
+        advanceUntilIdle()
+
+        coVerify { crismandoDao.atualizar(match { it.crismandoId == 1L && it.cpf == null }) }
+        assertTrue(sucesso)
     }
 
     @Test
@@ -1397,6 +1462,22 @@ class MainViewModelTest {
                 lista.size == 2 && lista.all { it.status == StatusPresenca.PRESENTE }
             })
         }
+    }
+
+    @Test
+    fun testImportarNovoCrismandoCsv_cpfDuplicado_avisaSemVincular() = runTest {
+        val linha = "Bruno Lima,,,12345678900" + ",".repeat(18) + "1"
+        val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n$linha\n")
+        every { crismandoDao.inserir(any()) } throws excecaoCpfDuplicado()
+        every { crismandoDao.buscarPorCpf("12345678900") } returns crismandoMock2.copy(cpf = "12345678900")
+        var erro: Exception? = null
+
+        viewModel.importarNovoCrismandoCsv(ctx, uri, onError = { erro = it })
+        advanceUntilIdle()
+
+        assertEquals("Já existe um crismando com este CPF: Mariana Costa", erro?.message)
+        coVerify(exactly = 0) { vendedorDao.inserirVendedor(any()) }
+        coVerify(exactly = 0) { rifaDao.vincularVendedorAoBloco(any(), any()) }
     }
 
     @Test
