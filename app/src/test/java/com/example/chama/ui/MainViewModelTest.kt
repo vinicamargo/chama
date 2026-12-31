@@ -3,6 +3,7 @@ package com.example.chama.ui
 import org.junit.Assert.assertFalse
 import java.util.zip.ZipInputStream
 import io.mockk.slot
+import com.example.chama.data.backup.BackupLegado
 import com.example.chama.data.backup.BackupNormalizado
 import com.example.chama.data.backup.DadosBackup
 import com.example.chama.data.dao.BackupDao
@@ -840,6 +841,27 @@ class MainViewModelTest {
     }
 
     @Test
+    fun testImportarBackupZip_backupAutomaticoAntigo_recusaSemAlterarOBanco() = runTest {
+        // Zips automáticos antigos: o ID viraria o nome do crismando ("1", "2"...)
+        val zipFile = zipComArquivos(
+            mapOf("dados.csv" to "ID,Nome,DataNascimento,FotoUrl\n1,Lucas Cavalcanti,2000-01-01,\n2,Mariana Costa,,\n")
+        )
+        val mockUri = mockk<Uri>()
+        val mockContext = contextoParaZip(zipFile, mockUri)
+
+        var resultado: Pair<Boolean, String>? = null
+        viewModel.importarBackupZip(mockContext, mockUri) { ok, msg -> resultado = ok to msg }
+        advanceUntilIdle()
+
+        assertEquals(false, resultado?.first)
+        assertTrue(resultado!!.second.contains("não suportado"))
+        verify(exactly = 0) { backupDao.substituirTudo(any()) }
+        verify(exactly = 0) { crismandoDao.deleteAllCrismandos() }
+        verify(exactly = 0) { presencaDao.deleteAllPresencas() }
+        verify(exactly = 0) { crismandoDao.inserir(any()) }
+    }
+
+    @Test
     fun testImportarBackupZip_comSucesso() = runTest {
         val tempDir = Files.createTempDirectory("test_import").toFile()
         val zipFile = File(tempDir, "backup.zip")
@@ -1573,7 +1595,7 @@ class MainViewModelTest {
 
         ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
             zos.putNextEntry(ZipEntry("dados.csv"))
-            val conteudo = "Nome,FotoUrl,DataNascimento\nLucas Cavalcanti,,2000-01-01\n"
+            val conteudo = BackupLegado.COLUNAS_BASE.joinToString(",") + "\nLucas Cavalcanti,,2000-01-01\n"
             zos.write(conteudo.toByteArray(Charsets.UTF_8))
             zos.closeEntry()
         }

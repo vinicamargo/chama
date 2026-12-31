@@ -21,6 +21,7 @@ import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.BackupDao
+import com.example.chama.data.backup.BackupLegado
 import com.example.chama.data.backup.BackupNormalizado
 import com.example.chama.data.backup.ServicoBackup
 import com.example.chama.data.dao.PresencaColaboradorDao
@@ -683,6 +684,8 @@ class MainViewModel(
         if (linhas.size <= 1) throw BackupNormalizado.BackupInvalidoException("Arquivo de backup sem dados")
 
         val cabecalho = parseCsvLine(linhas[0])
+        // Antes de mexer no banco: só a planilha completa do backup manual pode ser lida por posição
+        BackupLegado.validarCabecalho(cabecalho)
         val datasLista = datasDoCabecalhoCsv(cabecalho)
         val linhasDados = linhas.drop(1).map { parseCsvLine(it) }
 
