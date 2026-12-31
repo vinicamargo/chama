@@ -5,19 +5,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,11 +97,16 @@ fun CardPresencaPessoa(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar: inicial colorida, ou a foto quando o recurso de fotos está ligado
+            // Avatar: inicial colorida, ou a foto quando o recurso de fotos está ligado.
+            // Tocar no avatar abre os detalhes da pessoa.
             AvatarInicial(
                 nome = nome,
                 fotoUrl = fotoUrl,
-                modifier = if (onInfoClick != null) Modifier.clickable { onInfoClick() } else Modifier
+                modifier = if (onInfoClick != null) {
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable(onClickLabel = "Ver detalhes de $nome") { onInfoClick() }
+                } else Modifier
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -119,25 +119,6 @@ fun CardPresencaPessoa(
                 else
                     MaterialTheme.typography.bodyLarge
             )
-
-            // Ícone de info à direita: abre os detalhes do crismando.
-            // Tamanho de 40dp mantém a altura do card e uma área de toque confortável.
-            if (onInfoClick != null) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable(onClickLabel = "Ver detalhes") { onInfoClick() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "Detalhes de $nome",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
         }
     }
 }

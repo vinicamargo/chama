@@ -24,10 +24,6 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.ui.draw.rotate
-import com.example.chama.ui.components.common.AlturaFiltroCompacto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +81,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.components.common.BotaoExpandirFiltros
 import com.example.chama.ui.components.common.CampoBuscaCompacto
+import com.example.chama.ui.components.common.TituloFiltro
 import com.example.chama.ui.components.common.DropdownFiltroCompacto
 import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
@@ -617,9 +615,6 @@ fun FiltrosRifas(
     onBusca: (String) -> Unit
 ) {
     var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
-    val rotacaoSeta by animateFloatAsState(if (filtrosAbertos) 180f else 0f, label = "seta filtros")
-    // Filtro ativo com o painel fechado: a seta fica destacada para não esconder o filtro
-    val filtroEscondido = (filtroStatus != null || filtroDevolucao != null) && !filtrosAbertos
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(
@@ -629,22 +624,11 @@ fun FiltrosRifas(
         ) {
             CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
 
-            IconButton(
-                onClick = { filtrosAbertos = !filtrosAbertos },
-                modifier = Modifier.size(AlturaFiltroCompacto)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = when {
-                        filtrosAbertos -> "Ocultar filtros"
-                        filtroEscondido -> "Mostrar filtros (há filtro ativo)"
-                        else -> "Mostrar filtros"
-                    },
-                    tint = if (filtroEscondido) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(rotacaoSeta)
-                )
-            }
+            BotaoExpandirFiltros(
+                aberto = filtrosAbertos,
+                filtroAtivo = filtroStatus != null || filtroDevolucao != null,
+                onClick = { filtrosAbertos = !filtrosAbertos }
+            )
         }
 
         AnimatedVisibility(visible = filtrosAbertos) {
@@ -681,16 +665,6 @@ fun FiltrosRifas(
             }
         }
     }
-}
-
-@Composable
-private fun TituloFiltro(texto: String) {
-    Text(
-        text = texto,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
