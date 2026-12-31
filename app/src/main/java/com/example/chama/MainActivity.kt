@@ -36,6 +36,10 @@ import com.example.chama.ui.screens.TelaListasPresencas
 import com.example.chama.ui.screens.TelaPainelGerencial
 import com.example.chama.ui.screens.TelaPrincipal
 import com.example.chama.ui.screens.TelaRifas
+import com.example.chama.ui.screens.StatusBloco
+import com.example.chama.ui.screens.FiltroDevolucao
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.example.chama.ui.theme.CHAMATheme
 import com.example.chama.utils.BackupAgendador
 import com.example.chama.utils.agendadores.NotificacaoAgendador
@@ -105,7 +109,7 @@ class MainActivity : ComponentActivity() {
                             TelaPrincipal(
                                 onIrParaLista = { navController.navigate(Tela.ListaPresenca.rota) },
                                 onIrParaPainelGerencial = { navController.navigate(Tela.PainelGerencial.rota) },
-                                onIrParaRifas = { navController.navigate(Tela.Rifas.rota) },
+                                onIrParaRifas = { navController.navigate(Tela.Rifas.comFiltros()) },
                                 onIrParaGestaoEventos = { navController.navigate(Tela.GestaoEventos.rota) },
                                 viewModel = viewModel
                             )
@@ -117,14 +121,30 @@ class MainActivity : ComponentActivity() {
                             TelaPainelGerencial(
                                 viewModel = viewModel,
                                 crismandoIdInicial = crismandoIdDestino,
+                                onIrParaRifas = { status, devolucao ->
+                                    navController.navigate(Tela.Rifas.comFiltros(status, devolucao))
+                                },
                                 onVoltar = {
                                     crismandoIdDestino = null
                                     navController.popBackStack()
                                 }
                             )
                         }
-                        composable(Tela.Rifas.rota) {
-                            TelaRifas(viewModel)
+                        composable(
+                            route = Tela.Rifas.rota,
+                            arguments = listOf(
+                                navArgument(Tela.Rifas.ARG_STATUS) { type = NavType.StringType; nullable = true },
+                                navArgument(Tela.Rifas.ARG_DEVOLUCAO) { type = NavType.StringType; nullable = true }
+                            )
+                        ) { entrada ->
+                            val args = entrada.arguments
+                            TelaRifas(
+                                viewModel = viewModel,
+                                filtroStatusInicial = args?.getString(Tela.Rifas.ARG_STATUS)
+                                    ?.let { nome -> StatusBloco.entries.find { it.name == nome } },
+                                filtroDevolucaoInicial = args?.getString(Tela.Rifas.ARG_DEVOLUCAO)
+                                    ?.let { nome -> FiltroDevolucao.entries.find { it.name == nome } }
+                            )
                         }
                         composable(Tela.GestaoEventos.rota) {
                             TelaGestaoEventos(viewModel = viewModel)
@@ -154,7 +174,19 @@ sealed class Tela(val rota: String) {
     object Home : Tela("home")
     object ListaPresenca : Tela("listaPresenca")
     object PainelGerencial : Tela("painelGerencial")
-    object Rifas : Tela("rifas")
+    /** Filtros opcionais na rota, usados pelos atalhos do Painel. */
+    object Rifas : Tela("rifas?status={status}&devolucao={devolucao}") {
+        const val ARG_STATUS = "status"
+        const val ARG_DEVOLUCAO = "devolucao"
+
+        fun comFiltros(status: StatusBloco? = null, devolucao: FiltroDevolucao? = null): String {
+            val params = listOfNotNull(
+                status?.let { "$ARG_STATUS=${it.name}" },
+                devolucao?.let { "$ARG_DEVOLUCAO=${it.name}" }
+            )
+            return if (params.isEmpty()) "rifas" else "rifas?" + params.joinToString("&")
+        }
+    }
     object GestaoEventos : Tela("gestaoEventos")
 }
 

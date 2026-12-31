@@ -38,71 +38,55 @@ private enum class TipoFiltroLista {
     NENHUM, SIM, NAO
 }
 
-private data class Quad<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)
+/** Texto explicativo da aba Certidão: quem entra na conta e o que é "dispensada". */
+internal fun descricaoCertidao(naoBatizados: Int): String {
+    val foraDaConta = when (naoBatizados) {
+        0 -> ""
+        1 -> " (1 não batizado fica de fora)"
+        else -> " ($naoBatizados não batizados ficam de fora)"
+    }
+    return "Considera apenas os batizados$foraDaConta. " +
+        "Dispensada: batizado na Diocese de Santo André, não precisa entregar a certidão."
+}
 
 @Composable
 fun CardGraficoSacramentos(
     crismandos: List<Crismando>,
     modifier: Modifier = Modifier,
     corDestaque: Color = Color(0xFF9B8800),
-    onCrismandoClick: (Crismando) -> Unit = {}
+    onCrismandoClick: (Crismando) -> Unit = {},
+    // Incrementado pelo alerta do topo: abre a lista de certidões pendentes
+    pedidoCertidoesPendentes: Int = 0
 ) {
     var abaSelecionada by remember { mutableStateOf<TipoSacramentoGrafico>(TipoSacramentoGrafico.Batismo) }
 
     // Controla qual lista está aberta: NENHUM, SIM (positivos) ou NAO (pendentes)
     var filtroListaAtivo by remember { mutableStateOf(TipoFiltroLista.NENHUM) }
 
-    val totalCrismandos = crismandos.size
-    val totalBatizados = remember(crismandos) { crismandos.count { it.isBatizado } }
-    // Entregue ou dispensada (batizado na Diocese de Santo André)
-    val totalCertidaoRegular = remember(crismandos) { crismandos.count { it.certidaoBatismoRegular } }
-    val totalPrimeiraComunhao = remember(crismandos) { crismandos.count { it.temPrimeiraComunhao } }
-
-    val (quantidadeSim, quantidadeNao, rotuloSim, rotuloNao) = when (abaSelecionada) {
-        is TipoSacramentoGrafico.Batismo -> {
-            val s = totalBatizados
-            val n = (totalCrismandos - s).coerceAtLeast(0)
-            Quad(s, n, "Batizados", "Não Batizados")
-        }
-        is TipoSacramentoGrafico.Certidao -> {
-            val s = totalCertidaoRegular
-            val n = (totalCrismandos - s).coerceAtLeast(0)
-            Quad(s, n, "Entregue/Dispensada", "Pendente")
-        }
-        is TipoSacramentoGrafico.Comunhao -> {
-            val s = totalPrimeiraComunhao
-            val n = (totalCrismandos - s).coerceAtLeast(0)
-            Quad(s, n, "Possuem", "Não Possuem")
+    LaunchedEffect(pedidoCertidoesPendentes) {
+        if (pedidoCertidoesPendentes > 0) {
+            abaSelecionada = TipoSacramentoGrafico.Certidao
+            filtroListaAtivo = TipoFiltroLista.NAO
         }
     }
 
-    val porcentagemSim = if (totalCrismandos > 0) (quantidadeSim.toFloat() / totalCrismandos) * 100f else 0f
-    val porcentagemNao = if (totalCrismandos > 0) (quantidadeNao.toFloat() / totalCrismandos) * 100f else 0f
+    val resumo = remember(crismandos, abaSelecionada) { resumoSacramento(abaSelecionada, crismandos) }
+    val quantidadeSim = resumo.sim.size
+    val quantidadeNao = resumo.nao.size
+    val (rotuloSim, rotuloNao) = when (abaSelecionada) {
+        is TipoSacramentoGrafico.Batismo -> "Batizados" to "Não Batizados"
+        is TipoSacramentoGrafico.Certidao -> "Entregue/Dispensada" to "Pendente"
+        is TipoSacramentoGrafico.Comunhao -> "Possuem" to "Não Possuem"
+    }
 
-    // Filtra dinamicamente a lista de acordo com a aba e o botão clicado
-    val crismandosFiltrados = remember(crismandos, abaSelecionada, filtroListaAtivo) {
-        when (filtroListaAtivo) {
-            TipoFiltroLista.SIM -> {
-                when (abaSelecionada) {
-                    is TipoSacramentoGrafico.Batismo -> crismandos.filter { it.isBatizado }
-                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { it.certidaoBatismoRegular }
-                    is TipoSacramentoGrafico.Comunhao -> crismandos.filter { it.temPrimeiraComunhao }
-                }
-            }
-            TipoFiltroLista.NAO -> {
-                when (abaSelecionada) {
-                    is TipoSacramentoGrafico.Batismo -> crismandos.filter { !it.isBatizado }
-                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { !it.certidaoBatismoRegular }
-                    is TipoSacramentoGrafico.Comunhao -> crismandos.filter { !it.temPrimeiraComunhao }
-                }
-            }
-            TipoFiltroLista.NENHUM -> emptyList()
-        }
+    val porcentagemSim = if (resumo.base > 0) quantidadeSim * 100f / resumo.base else 0f
+    val porcentagemNao = if (resumo.base > 0) quantidadeNao * 100f / resumo.base else 0f
+
+    // Lista aberta conforme a legenda clicada
+    val crismandosFiltrados = when (filtroListaAtivo) {
+        TipoFiltroLista.SIM -> resumo.sim
+        TipoFiltroLista.NAO -> resumo.nao
+        TipoFiltroLista.NENHUM -> emptyList()
     }
 
     Card(
@@ -180,6 +164,14 @@ fun CardGraficoSacramentos(
                         }
                     )
                 }
+            }
+
+            if (abaSelecionada is TipoSacramentoGrafico.Certidao) {
+                Text(
+                    text = descricaoCertidao(resumo.foraDaConta),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -282,7 +274,7 @@ fun CardGraficoSacramentos(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "$totalCrismandos total",
+                                text = "${resumo.base} total",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -361,12 +353,24 @@ fun CardGraficoSacramentos(
                                     modifier = Modifier.weight(1f)
                                 )
 
-                                Icon(
-                                    imageVector = Icons.Default.ChevronRight,
-                                    contentDescription = "Ver detalhes",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                // Certidão pendente: atalho para cobrar a entrega pelo WhatsApp
+                                val contato = if (abaSelecionada is TipoSacramentoGrafico.Certidao &&
+                                    filtroListaAtivo == TipoFiltroLista.NAO
+                                ) contatoPreferencial(crismando) else null
+                                if (contato != null) {
+                                    BotaoWhatsAppPainel(
+                                        telefone = contato.telefone,
+                                        mensagem = mensagemCertidao(crismando.nome, contato.doResponsavel),
+                                        descricao = "WhatsApp sobre a certidão de ${crismando.nome}"
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = "Ver detalhes",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -377,7 +381,7 @@ fun CardGraficoSacramentos(
 }
 
 @Composable
-private fun FiltroBotaoTab(
+internal fun FiltroBotaoTab(
     texto: String,
     selecionado: Boolean,
     corDestaque: Color,

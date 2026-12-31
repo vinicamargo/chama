@@ -104,6 +104,7 @@ fun CardFrequenciaGeral(
         if (encontrosDisponiveis.isEmpty()) emptyList()
         else {
             encontrosDisponiveis
+                .sorted()
                 .takeLast(5)
                 .map { dataStr ->
                     val presencasDoDia = todasPresencas.filter { it.data == dataStr }
@@ -210,7 +211,8 @@ fun CardFrequenciaGeral(
                                     }
                                 )
 
-                                encontrosDisponiveis.forEach { dataStr ->
+                                // Do mais recente ao mais antigo (datas ISO ordenam como texto)
+                                encontrosDisponiveis.sortedDescending().forEach { dataStr ->
                                     val textoFormatado = runCatching {
                                         LocalDate.parse(dataStr).format(formatterCompleto)
                                     }.getOrDefault(dataStr)

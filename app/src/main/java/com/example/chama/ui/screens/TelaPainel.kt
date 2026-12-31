@@ -35,20 +35,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
-import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
-import com.example.chama.ui.components.painel.AniversarianteInfo
+import com.example.chama.ui.components.painel.calcularFaltasPorCrismando
+import com.example.chama.ui.components.painel.calcularMetricasGerais
+import com.example.chama.ui.components.painel.encontrosAteHoje
+import com.example.chama.ui.components.painel.proximosAniversariantes
 import com.example.chama.ui.components.painel.CardCrismandosPorFaltas
-import com.example.chama.ui.components.painel.CardDistribuicaoGenero
-import com.example.chama.ui.components.painel.CardFaixaEtaria
+import com.example.chama.ui.components.painel.CardPerfilTurma
 import com.example.chama.ui.components.painel.CardFrequenciaGeral
 import com.example.chama.ui.components.painel.CardGraficoSacramentos
-import com.example.chama.ui.components.painel.CardMetricasCabecalho
+import androidx.compose.material3.MaterialTheme
 import com.example.chama.ui.components.painel.CardProximosAniversarios
-import java.time.LocalDate
-import java.time.Period
-import java.time.temporal.ChronoUnit
+import com.example.chama.ui.components.painel.CardAlertasPainel
+import com.example.chama.ui.components.painel.CardFrequenciaEquipe
+import com.example.chama.ui.components.painel.CardResumoRifasPainel
+import com.example.chama.ui.components.painel.calcularAlertas
+import com.example.chama.ui.components.painel.calcularFrequenciaEquipe
+import com.example.chama.ui.components.painel.resumoRifasPainel
+import com.example.chama.ui.components.colaboradores.DetalhesColaboradorContainer
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 data class CrismandoFaltasInfo(
     val crismando: Crismando,
@@ -57,19 +68,31 @@ data class CrismandoFaltasInfo(
     val porcentagemPresenca: Float
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
     crismandoIdInicial: Long? = null,
+    onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit = { _, _ -> },
     onVoltar: () -> Unit = {}
 ) {
     val crismandos by viewModel.listaCrismandosOriginal.collectAsState()
     val todasPresencas by viewModel.todasPresencas.collectAsState()
     val diasComChamada by viewModel.diasComChamada.collectAsState()
     val listaRifas by viewModel.listaRifas.collectAsState()
+    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
+    val colaboradores by viewModel.listaColaboradores.collectAsState()
+    val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsState()
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
+    var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
+
+    // Atalhos do alerta: rolam até o card e aplicam o filtro correspondente
+    val scope = rememberCoroutineScope()
+    val requesterFaltas = remember { BringIntoViewRequester() }
+    val requesterSacramentos = remember { BringIntoViewRequester() }
+    var pedidoFiltroFaltas by remember { mutableIntStateOf(0) }
+    var pedidoCertidoes by remember { mutableIntStateOf(0) }
 
     // Abre os detalhes automaticamente se um ID inicial vier da notificação
     LaunchedEffect(crismandos, crismandoIdInicial) {
@@ -80,147 +103,51 @@ fun TelaPainelGerencial(
         }
     }
 
-    BackHandler(enabled = crismandoDetalhes != null) {
-        crismandoDetalhes = null
+    BackHandler(enabled = crismandoDetalhes != null || colaboradorDetalhesId != null) {
+        if (crismandoDetalhes != null) crismandoDetalhes = null else colaboradorDetalhesId = null
     }
 
     val totalCrismandos = crismandos.size
     val dataDeHoje = viewModel.dataDeHoje
 
     val datasAteHoje = remember(diasComChamada, dataDeHoje) {
-        diasComChamada.filter { runCatching { LocalDate.parse(it) <= dataDeHoje }.getOrDefault(false) }
+        encontrosAteHoje(diasComChamada, dataDeHoje)
     }
-
     val metricasGerais = remember(todasPresencas, datasAteHoje, totalCrismandos) {
-        val totalEncontros = datasAteHoje.size
-        val totalPossivelPresencas = totalCrismandos * totalEncontros
-        val presencasRealizadas = todasPresencas.filter { it.data in datasAteHoje }
-        val totalPresentes = presencasRealizadas.count { it.status != StatusPresenca.FALTA }
-        val totalFaltas = (totalPossivelPresencas - totalPresentes).coerceAtLeast(0)
-        val porcentagemGeral = if (totalPossivelPresencas > 0) {
-            (totalPresentes.toFloat() / totalPossivelPresencas) * 100f
-        } else {
-            100f
-        }
-        val mediaFaltasPorEncontro = if (totalEncontros > 0) {
-            totalFaltas.toFloat() / totalEncontros.toFloat()
-        } else {
-            0f
-        }
-
-        object {
-            val encontros = totalEncontros
-            val porcentagem = porcentagemGeral
-            val mediaFaltas = mediaFaltasPorEncontro
-        }
+        calcularMetricasGerais(totalCrismandos, todasPresencas, datasAteHoje)
     }
-
     val listaCrismandosComFaltas = remember(crismandos, todasPresencas, datasAteHoje) {
-        val totalEncontros = datasAteHoje.size
-        crismandos.map { crismando ->
-            val presencasDoCrismando = todasPresencas.filter {
-                it.crismandoId == crismando.crismandoId && it.data in datasAteHoje
-            }
-            val presentes = presencasDoCrismando.count { it.status != StatusPresenca.FALTA }
-            val faltas = (totalEncontros - presentes).coerceAtLeast(0)
-            val porcentagem = if (totalEncontros > 0) (presentes.toFloat() / totalEncontros) * 100f else 100f
-
-            CrismandoFaltasInfo(
-                crismando = crismando,
-                totalFaltas = faltas,
-                totalPresentes = presentes,
-                porcentagemPresenca = porcentagem
-            )
-        }
+        calcularFaltasPorCrismando(crismandos, todasPresencas, datasAteHoje)
     }
-
-    val distribuicaoIdades = remember(crismandos) {
-        var faixa13_15 = 0
-        var faixa16_17 = 0
-        var faixa18_20 = 0
-        var faixa20_25 = 0
-        var faixa26Mais = 0
-
-        for (c in crismandos) {
-            val idade = runCatching {
-                c.dataNascimento?.let {
-                    val birthDate = LocalDate.parse(it)
-                    Period.between(birthDate, LocalDate.now()).years
-                }
-            }.getOrNull() ?: c.idade
-
-            if (idade != null) {
-                when {
-                    idade in 13..15 -> faixa13_15++
-                    idade in 16..17 -> faixa16_17++
-                    idade in 18..20 -> faixa18_20++
-                    idade in 21..25 -> faixa20_25++
-                    idade >= 26 -> faixa26Mais++
-                }
-            }
-        }
-
-        buildMap {
-            put("13 - 15 anos", faixa13_15)
-            put("16 - 17 anos", faixa16_17)
-            put("18 - 20 anos", faixa18_20)
-            put("20 - 25 anos", faixa20_25)
-            if (faixa26Mais > 0) {
-                put("26+ anos", faixa26Mais)
-            }
-        }
+    val totalMeninos = remember(crismandos) { crismandos.count { it.genero == Genero.MASCULINO } }
+    val totalMeninas = remember(crismandos) { crismandos.count { it.genero == Genero.FEMININO } }
+    val aniversariantes = remember(crismandos, dataDeHoje) {
+        proximosAniversariantes(crismandos, dataDeHoje)
     }
-
-    val totalMeninos = remember(crismandos) {
-        crismandos.count { it.genero == Genero.MASCULINO }
+    val alertas = remember(listaCrismandosComFaltas, crismandos) {
+        calcularAlertas(listaCrismandosComFaltas, crismandos)
     }
-    val totalMeninas = remember(crismandos) {
-        crismandos.count { it.genero == Genero.FEMININO }
+    val resumoRifas = remember(listaRifas, blocosDevolvidos) {
+        resumoRifasPainel(listaRifas, blocosDevolvidos)
     }
-
-    val proximosAniversariantes = remember(crismandos, dataDeHoje) {
-        crismandos.mapNotNull { crismando ->
-            crismando.dataNascimento?.let { dataStr ->
-                runCatching {
-                    val nascimento = LocalDate.parse(dataStr)
-
-                    var proximoNiver = runCatching {
-                        nascimento.withYear(dataDeHoje.year)
-                    }.getOrElse {
-                        LocalDate.of(dataDeHoje.year, 2, 28)
-                    }
-
-                    if (proximoNiver.isBefore(dataDeHoje)) {
-                        proximoNiver = runCatching {
-                            nascimento.withYear(dataDeHoje.year + 1)
-                        }.getOrElse {
-                            LocalDate.of(dataDeHoje.year + 1, 2, 28)
-                        }
-                    }
-
-                    val dias = ChronoUnit.DAYS.between(dataDeHoje, proximoNiver)
-                    if (dias in 0..30) {
-                        val novaIdade = Period.between(nascimento, proximoNiver).years
-                        AniversarianteInfo(
-                            crismando = crismando,
-                            dataAniversario = proximoNiver,
-                            diasRestantes = dias,
-                            idadeQueVaiFazer = novaIdade
-                        )
-                    } else null
-                }.getOrNull()
-            }
-        }.sortedBy { it.diasRestantes }
+    val frequenciaEquipe = remember(colaboradores, presencasColaboradores, datasAteHoje) {
+        calcularFrequenciaEquipe(colaboradores, presencasColaboradores, datasAteHoje)
     }
-
-    val totalBatizados = remember(crismandos) { crismandos.count { it.isBatizado } }
-    val totalCertidaoEntregue = remember(crismandos) { crismandos.count { it.certidaoBatismoEntregue } }
-    val totalPrimeiraComunhao = remember(crismandos) { crismandos.count { it.temPrimeiraComunhao } }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Painel Gerencial", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text(text = "Painel Gerencial", fontWeight = FontWeight.Bold)
+                        // Resumo discreto (substitui o antigo card de cabeçalho)
+                        Text(
+                            text = resumoTituloPainel(totalCrismandos, metricasGerais.encontros),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onVoltar) {
                         Icon(
@@ -244,44 +171,83 @@ fun TelaPainelGerencial(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                CardMetricasCabecalho(
-                    totalCrismandos = totalCrismandos,
-                    totalEncontros = metricasGerais.encontros
+                CardAlertasPainel(
+                    alertas = alertas,
+                    onVerFaltas = {
+                        pedidoFiltroFaltas++
+                        scope.launch { requesterFaltas.bringIntoView() }
+                    },
+                    onVerCertidoes = {
+                        pedidoCertidoes++
+                        scope.launch { requesterSacramentos.bringIntoView() }
+                    }
                 )
 
                 CardFrequenciaGeral(
-                    porcentagemGeral = metricasGerais.porcentagem,
-                    mediaFaltasPorEncontro = metricasGerais.mediaFaltas,
+                    porcentagemGeral = metricasGerais.porcentagemPresenca,
+                    mediaFaltasPorEncontro = metricasGerais.mediaFaltasPorEncontro,
                     encontrosDisponiveis = datasAteHoje,
                     todasPresencas = todasPresencas,
                     totalCrismandos = totalCrismandos
                 )
                 CardCrismandosPorFaltas(
                     lista = listaCrismandosComFaltas,
-                    onCrismandoClick = { crismandoDetalhes = it }
+                    onCrismandoClick = { crismandoDetalhes = it },
+                    modifier = Modifier.bringIntoViewRequester(requesterFaltas),
+                    pedidoFiltroAlerta = pedidoFiltroFaltas
                 )
 
-                CardFaixaEtaria(
+                CardFrequenciaEquipe(
+                    frequencia = frequenciaEquipe,
+                    onColaboradorClick = { colaboradorDetalhesId = it.colaboradorId }
+                )
+
+                CardPerfilTurma(
                     crismandos = crismandos,
-                    onCrismandoClick = { crismandoDetalhes = it }
-                )
-
-                CardDistribuicaoGenero(
+                    hoje = dataDeHoje,
                     totalMeninos = totalMeninos,
                     totalMeninas = totalMeninas,
-                    total = totalCrismandos
+                    onCrismandoClick = { crismandoDetalhes = it }
                 )
 
                 CardGraficoSacramentos(
                     crismandos = crismandos,
+                    modifier = Modifier.bringIntoViewRequester(requesterSacramentos),
                     corDestaque = Color(0xFF9B8800),
-                    onCrismandoClick = { crismandoDetalhes = it }
+                    onCrismandoClick = { crismandoDetalhes = it },
+                    pedidoCertidoesPendentes = pedidoCertidoes
+                )
+
+                CardResumoRifasPainel(
+                    resumo = resumoRifas,
+                    onAbrirRifas = onIrParaRifas
                 )
 
                 CardProximosAniversarios(
-                    lista = proximosAniversariantes,
+                    lista = aniversariantes,
                     onCrismandoClick = { crismandoDetalhes = it }
                 )
+            }
+
+            AnimatedVisibility(
+                visible = colaboradorDetalhesId != null,
+                enter = scaleIn(initialScale = 0.85f) + fadeIn(),
+                exit = scaleOut(targetScale = 0.85f) + fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                colaboradorDetalhesId?.let { id ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.6f))
+                    ) {
+                        DetalhesColaboradorContainer(
+                            colaboradorId = id,
+                            viewModel = viewModel,
+                            onFechar = { colaboradorDetalhesId = null }
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(
@@ -291,13 +257,6 @@ fun TelaPainelGerencial(
                 modifier = Modifier.fillMaxSize()
             ) {
                 crismandoDetalhes?.let { crismando ->
-                    val blocos = remember(listaRifas, crismando) {
-                        listaRifas.filter { it.vendedorId == crismando.crismandoId }.map { it.bloco }.distinct()
-                    }
-                    val presencasDoCrismando = remember(todasPresencas, crismando, datasAteHoje) {
-                        todasPresencas.filter { it.crismandoId == crismando.crismandoId && it.data in datasAteHoje }
-                    }
-
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -313,4 +272,11 @@ fun TelaPainelGerencial(
             }
         }
     }
+}
+
+/** "32 crismandos · 8 encontros" (singular quando for 1). */
+internal fun resumoTituloPainel(crismandos: Int, encontros: Int): String {
+    val c = if (crismandos == 1) "1 crismando" else "$crismandos crismandos"
+    val e = if (encontros == 1) "1 encontro" else "$encontros encontros"
+    return "$c · $e"
 }

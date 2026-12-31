@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,12 +22,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/** Gráfico por gênero (aba do card Perfil da Turma). */
 @Composable
-fun CardDistribuicaoGenero(
+fun ColumnScope.ConteudoGenero(
     totalMeninos: Int,
-    totalMeninas: Int,
-    total: Int,
-    modifier: Modifier = Modifier
+    totalMeninas: Int
 ) {
     val corMasculino = Color(0xFF1E88E5) // Azul
     val corFeminino = Color(0xFFE91E63)  // Rosa
@@ -43,69 +43,60 @@ fun CardDistribuicaoGenero(
         totalMeninos + totalMeninas
     }
 
-    CardPainelGrafico(modifier = modifier) {
-        Text(
-            text = "Distribuição por Gênero",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    if (totalComGenero == 0) {
+        TextoSemDadosPainel("Sem dados de gênero cadastrados.")
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            GraficoDonut(
+                fatias = fatias,
+                total = totalComGenero,
+                valorCentral = "$totalComGenero",
+                rotuloCentral = "total"
+            )
 
-        if (totalComGenero == 0) {
-            TextoSemDadosPainel("Sem dados de gênero cadastrados.")
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Legenda Lateral
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                GraficoDonut(
-                    fatias = fatias,
-                    total = totalComGenero,
-                    valorCentral = "$totalComGenero",
-                    rotuloCentral = "total"
-                )
+                fatias.forEach { (genero, qtd, cor) ->
+                    val perc = (qtd.toFloat() / totalComGenero.toFloat()) * 100f
 
-                Spacer(modifier = Modifier.width(16.dp))
-
-                // Legenda Lateral
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    fatias.forEach { (genero, qtd, cor) ->
-                        val perc = (qtd.toFloat() / totalComGenero.toFloat()) * 100f
-
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(cor)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = genero,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(cor)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "$qtd (%.0f%%)".format(perc),
+                                text = genero,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = cor
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+
+                        Text(
+                            text = "$qtd (%.0f%%)".format(perc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cor
+                        )
                     }
                 }
             }
