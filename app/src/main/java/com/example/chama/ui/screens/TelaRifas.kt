@@ -23,6 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
+import com.example.chama.ui.components.common.AlturaFiltroCompacto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,17 +130,33 @@ fun TelaRifas(
         listaRifas.groupBy { it.bloco }.toList().sortedBy { it.first }
     }
 
-    var filtroStatus by rememberSaveable { mutableStateOf<FiltroBloco?>(null) }
+    var filtroStatus by rememberSaveable { mutableStateOf<StatusBloco?>(null) }
+    var filtroDevolucao by rememberSaveable { mutableStateOf<FiltroDevolucao?>(null) }
     var buscaBloco by rememberSaveable { mutableStateOf("") }
 
-    val contagemPorFiltro = remember(blocos, blocosDevolvidos) {
-        FiltroBloco.entries.associateWith { filtro ->
-            blocos.count { (numBloco, rifas) -> blocoAtendeFiltro(filtro, rifas, numBloco in blocosDevolvidos) }
+    // Cada contagem já considera o outro filtro, para bater com o que a grade mostra
+    val contagemPorStatus = remember(blocos, blocosDevolvidos, filtroDevolucao) {
+        blocos.filter { (numBloco, rifas) -> blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) }
+            .groupingBy { statusDoBloco(it.second) }.eachCount()
+    }
+    val totalNaDevolucao = remember(blocos, blocosDevolvidos, filtroDevolucao) {
+        blocos.count { (numBloco, rifas) -> blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) }
+    }
+    val totalNoStatus = remember(blocos, filtroStatus) {
+        blocos.count { (_, rifas) -> filtroStatus == null || statusDoBloco(rifas) == filtroStatus }
+    }
+    val contagemPorDevolucao = remember(blocos, blocosDevolvidos, filtroStatus) {
+        FiltroDevolucao.entries.associateWith { filtro ->
+            blocos.count { (numBloco, rifas) ->
+                (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+                    blocoAtendeDevolucao(filtro, rifas, numBloco in blocosDevolvidos)
+            }
         }
     }
-    val blocosFiltrados = remember(blocos, filtroStatus, buscaBloco, mapaNomeVendedores, blocosDevolvidos) {
+    val blocosFiltrados = remember(blocos, filtroStatus, filtroDevolucao, buscaBloco, mapaNomeVendedores, blocosDevolvidos) {
         blocos.filter { (numBloco, rifas) ->
-            blocoAtendeFiltro(filtroStatus, rifas, numBloco in blocosDevolvidos) &&
+            (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+                blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) &&
                 blocoCorrespondeBusca(
                     bloco = numBloco,
                     nomeVendedor = rifas.firstOrNull()?.vendedorId?.let { mapaNomeVendedores[it] },
@@ -236,10 +257,14 @@ fun TelaRifas(
 
                     item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
                         FiltrosRifas(
-                            total = blocos.size,
-                            contagem = contagemPorFiltro,
+                            total = totalNaDevolucao,
+                            contagem = contagemPorStatus,
                             filtroStatus = filtroStatus,
                             onFiltroStatus = { filtroStatus = it },
+                            totalDevolucao = totalNoStatus,
+                            contagemDevolucao = contagemPorDevolucao,
+                            filtroDevolucao = filtroDevolucao,
+                            onFiltroDevolucao = { filtroDevolucao = it },
                             busca = buscaBloco,
                             onBusca = { buscaBloco = it }
                         )
@@ -428,29 +453,30 @@ fun TelaRifas(
 enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
 
 /**
- * Filtros da grade: os quatro de pagamento e os dois de devolução física.
- * Devolução é independente do pagamento, então um bloco pode aparecer em "Pagos" e em "A devolver".
+ * Filtro de devolução física, separado do filtro de pagamento ([StatusBloco]) e combinado com ele:
+ * um bloco pode ser "Pago" e estar "A devolver" ao mesmo tempo.
  */
-enum class FiltroBloco(val rotulo: String) {
-    LIVRES("Livres"),
-    PENDENTES("Pendentes"),
-    PARCIAIS("Parciais"),
-    PAGOS("Pagos"),
+enum class FiltroDevolucao(val rotulo: String) {
     A_DEVOLVER("A devolver"),
     DEVOLVIDOS("Devolvidos")
 }
 
-fun blocoAtendeFiltro(filtro: FiltroBloco?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
+/** Bloco livre (sem vendedor) não entra em nenhum filtro de devolução. */
+fun blocoAtendeDevolucao(filtro: FiltroDevolucao?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
     val comVendedor = rifas.any { it.vendedorId != null }
     return when (filtro) {
         null -> true
-        FiltroBloco.LIVRES -> statusDoBloco(rifas) == StatusBloco.LIVRE
-        FiltroBloco.PENDENTES -> statusDoBloco(rifas) == StatusBloco.PENDENTE
-        FiltroBloco.PARCIAIS -> statusDoBloco(rifas) == StatusBloco.PARCIAL
-        FiltroBloco.PAGOS -> statusDoBloco(rifas) == StatusBloco.PAGO
-        FiltroBloco.A_DEVOLVER -> comVendedor && !devolvido
-        FiltroBloco.DEVOLVIDOS -> comVendedor && devolvido
+        FiltroDevolucao.A_DEVOLVER -> comVendedor && !devolvido
+        FiltroDevolucao.DEVOLVIDOS -> comVendedor && devolvido
     }
+}
+
+private fun rotuloPlural(status: StatusBloco?): String = when (status) {
+    null -> "Todos"
+    StatusBloco.LIVRE -> "Livres"
+    StatusBloco.PENDENTE -> "Pendentes"
+    StatusBloco.PARCIAL -> "Parciais"
+    StatusBloco.PAGO -> "Pagos"
 }
 
 /** Texto do aviso quando a troca de vendedor do bloco falha; null quando deu certo. */
@@ -573,33 +599,98 @@ fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boo
     return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
 }
 
-/** Busca + dropdown de status na mesma linha (mesmo padrão da tela de presenças). */
+/**
+ * Só a busca fica sempre visível; a seta abre os filtros de pagamento e de devolução,
+ * lado a lado. Os dois são independentes e se combinam.
+ */
 @Composable
 fun FiltrosRifas(
     total: Int,
-    contagem: Map<FiltroBloco, Int>,
-    filtroStatus: FiltroBloco?,
-    onFiltroStatus: (FiltroBloco?) -> Unit,
+    contagem: Map<StatusBloco, Int>,
+    filtroStatus: StatusBloco?,
+    onFiltroStatus: (StatusBloco?) -> Unit,
+    totalDevolucao: Int,
+    contagemDevolucao: Map<FiltroDevolucao, Int>,
+    filtroDevolucao: FiltroDevolucao?,
+    onFiltroDevolucao: (FiltroDevolucao?) -> Unit,
     busca: String,
     onBusca: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
+    var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+    val rotacaoSeta by animateFloatAsState(if (filtrosAbertos) 180f else 0f, label = "seta filtros")
+    // Filtro ativo com o painel fechado: a seta fica destacada para não esconder o filtro
+    val filtroEscondido = (filtroStatus != null || filtroDevolucao != null) && !filtrosAbertos
 
-        DropdownFiltroCompacto(
-            opcoes = listOf(null) + FiltroBloco.entries,
-            selecionado = filtroStatus,
-            rotulo = { it?.rotulo ?: "Todos" },
-            contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
-            onSelecionar = onFiltroStatus
-        )
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
+
+            IconButton(
+                onClick = { filtrosAbertos = !filtrosAbertos },
+                modifier = Modifier.size(AlturaFiltroCompacto)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = when {
+                        filtrosAbertos -> "Ocultar filtros"
+                        filtroEscondido -> "Mostrar filtros (há filtro ativo)"
+                        else -> "Mostrar filtros"
+                    },
+                    tint = if (filtroEscondido) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(rotacaoSeta)
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = filtrosAbertos) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    TituloFiltro("Pagamento")
+                    DropdownFiltroCompacto(
+                        opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
+                        selecionado = filtroStatus,
+                        rotulo = ::rotuloPlural,
+                        contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
+                        onSelecionar = onFiltroStatus,
+                        modifier = Modifier.fillMaxWidth(),
+                        preencherLargura = true
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    TituloFiltro("Devolução")
+                    DropdownFiltroCompacto(
+                        opcoes = listOf(null) + FiltroDevolucao.entries,
+                        selecionado = filtroDevolucao,
+                        rotulo = { it?.rotulo ?: "Todos" },
+                        contagem = { filtro -> filtro?.let { contagemDevolucao[it] ?: 0 } ?: totalDevolucao },
+                        onSelecionar = onFiltroDevolucao,
+                        modifier = Modifier.fillMaxWidth(),
+                        preencherLargura = true
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun TituloFiltro(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
