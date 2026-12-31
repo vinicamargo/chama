@@ -59,7 +59,8 @@ fun CardGraficoSacramentos(
 
     val totalCrismandos = crismandos.size
     val totalBatizados = remember(crismandos) { crismandos.count { it.isBatizado } }
-    val totalCertidaoEntregue = remember(crismandos) { crismandos.count { it.certidaoBatismoEntregue } }
+    // Entregue ou dispensada (batizado na Diocese de Santo André)
+    val totalCertidaoRegular = remember(crismandos) { crismandos.count { it.certidaoBatismoRegular } }
     val totalPrimeiraComunhao = remember(crismandos) { crismandos.count { it.temPrimeiraComunhao } }
 
     val (quantidadeSim, quantidadeNao, rotuloSim, rotuloNao) = when (abaSelecionada) {
@@ -69,9 +70,9 @@ fun CardGraficoSacramentos(
             Quad(s, n, "Batizados", "Não Batizados")
         }
         is TipoSacramentoGrafico.Certidao -> {
-            val s = totalCertidaoEntregue
+            val s = totalCertidaoRegular
             val n = (totalCrismandos - s).coerceAtLeast(0)
-            Quad(s, n, "Entregue", "Pendente")
+            Quad(s, n, "Entregue/Dispensada", "Pendente")
         }
         is TipoSacramentoGrafico.Comunhao -> {
             val s = totalPrimeiraComunhao
@@ -89,14 +90,14 @@ fun CardGraficoSacramentos(
             TipoFiltroLista.SIM -> {
                 when (abaSelecionada) {
                     is TipoSacramentoGrafico.Batismo -> crismandos.filter { it.isBatizado }
-                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { it.certidaoBatismoEntregue }
+                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { it.certidaoBatismoRegular }
                     is TipoSacramentoGrafico.Comunhao -> crismandos.filter { it.temPrimeiraComunhao }
                 }
             }
             TipoFiltroLista.NAO -> {
                 when (abaSelecionada) {
                     is TipoSacramentoGrafico.Batismo -> crismandos.filter { !it.isBatizado }
-                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { !it.certidaoBatismoEntregue }
+                    is TipoSacramentoGrafico.Certidao -> crismandos.filter { !it.certidaoBatismoRegular }
                     is TipoSacramentoGrafico.Comunhao -> crismandos.filter { !it.temPrimeiraComunhao }
                 }
             }

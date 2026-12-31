@@ -212,7 +212,8 @@ object PdfFichasGenerator {
         curY += 40f
 
         val batBox = if (c.isBatizado) "[X]" else "[   ]"
-        val dioBox = if (c.batizadoNaDiocese) "[X]" else "[   ]"
+        // Só marca a Diocese para quem é batizado (o default do banco é true)
+        val dioBox = if (c.isBatizado && c.batizadoNaDiocese) "[X]" else "[   ]"
         val eucBox = if (c.temPrimeiraComunhao) "[X]" else "[   ]"
 
         desenharCampo(canvas, textPaint, x + paddingHorizontal + 4f, curY, "Batizado?:", batBox)
@@ -224,7 +225,11 @@ object PdfFichasGenerator {
         desenharCampo(canvas, textPaint, x + paddingHorizontal + 4f, curY, "Paróquia Batismo:", paroquiaTxt)
         curY += 22f
 
-        val certBox = if (c.certidaoBatismoEntregue) "[X]" else "[   ]"
+        val certBox = when {
+            c.isBatizado && c.certidaoBatismoEntregue -> "[X]"
+            c.certidaoBatismoDispensada -> "Dispensada (batizado na Diocese)"
+            else -> "[   ]"
+        }
         desenharCampo(canvas, textPaint, x + paddingHorizontal + 4f, curY, "Certidão Batismo:", certBox)
     }
 
