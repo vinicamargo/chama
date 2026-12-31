@@ -1209,6 +1209,7 @@ fun DetalhesCrismando(
             crismandoId = crismando.crismandoId,
             corDestaque = corDestaque,
             onVerificarBloco = onVerificarBloco,
+            onVincularBloco = onVincularBloco,
             onDismiss = { showVincularBlocoDialog = false }
         )
     }

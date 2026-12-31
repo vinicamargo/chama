@@ -11,7 +11,7 @@ import com.example.chama.utils.TipoVendedor
  *
  * - CRISMANDO: [vendedorId] é o próprio crismandoId.
  * - COLABORADOR: aponta para [colaboradorId]; o nome vem da tabela de colaboradores.
- * - EXTERNO: só tem [nomeExterno].
+ * - EXTERNO: só tem [nomeExterno] e, opcionalmente, [celularExterno].
  */
 @Entity(
     tableName = "vendedores",
@@ -30,5 +30,6 @@ data class Vendedor(
     val vendedorId: Long,
     val tipo: TipoVendedor,
     val nomeExterno: String? = null,
-    val colaboradorId: Long? = null
+    val colaboradorId: Long? = null,
+    val celularExterno: String? = null
 )

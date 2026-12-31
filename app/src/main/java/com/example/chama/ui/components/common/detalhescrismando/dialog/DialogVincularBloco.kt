@@ -63,7 +63,7 @@ fun DialogVincularBloco(
                 if (resultado.ultimoBloco > 0) "Último bloco existente: ${resultado.ultimoBloco}" else "Não há rifas cadastradas"
             }
             is StatusBlocoRifa.Ocupado -> {
-                if (resultado.isMesmoCrismando) "Já está com este crismando" else "Em posse de ${resultado.nomeResponsavel}"
+                if (resultado.isMesmoCrismando) "Já está com $nomeCrismando" else "Em posse de ${resultado.nomeResponsavel}"
             }
             else -> null
         }

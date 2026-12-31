@@ -34,10 +34,32 @@ import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CardPresencaCrismando(
     crismando: Crismando,
+    status: StatusPresenca,
+    selecionado: Boolean,
+    onClick: () -> Unit,
+    onInfoClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null
+) = CardPresencaPessoa(
+    nome = crismando.nome,
+    fotoUrl = crismando.fotoUrl.takeIf { BuildConfig.FEATURE_FOTO_CRISMANDO },
+    status = status,
+    selecionado = selecionado,
+    onClick = onClick,
+    onInfoClick = onInfoClick,
+    onLongClick = onLongClick,
+    onDoubleClick = onDoubleClick
+)
+
+/** Card de presença de qualquer pessoa da lista (crismando ou colaborador). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CardPresencaPessoa(
+    nome: String,
+    fotoUrl: String?,
     status: StatusPresenca,
     selecionado: Boolean,
     onClick: () -> Unit,
@@ -82,15 +104,15 @@ fun CardPresencaCrismando(
         ) {
             // Avatar: inicial colorida, ou a foto quando o recurso de fotos está ligado
             AvatarInicial(
-                nome = crismando.nome,
-                fotoUrl = crismando.fotoUrl.takeIf { BuildConfig.FEATURE_FOTO_CRISMANDO },
+                nome = nome,
+                fotoUrl = fotoUrl,
                 modifier = if (onInfoClick != null) Modifier.clickable { onInfoClick() } else Modifier
             )
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Text(
-                text = crismando.nome,
+                text = nome,
                 modifier = Modifier.weight(1f),
                 style = if (selecionado)
                     MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -110,7 +132,7 @@ fun CardPresencaCrismando(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "Detalhes de ${crismando.nome}",
+                        contentDescription = "Detalhes de $nome",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )

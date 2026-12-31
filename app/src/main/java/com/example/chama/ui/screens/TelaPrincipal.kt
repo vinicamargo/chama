@@ -1,6 +1,7 @@
 package com.example.chama.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -63,8 +63,7 @@ fun TelaPrincipal(
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
     onIrParaRifas: () -> Unit,
-    onIrParaGestaoEventos: () -> Unit,
-    onIrParaColaboradores: () -> Unit = {}
+    onIrParaGestaoEventos: () -> Unit
 ) {
     val context = LocalContext.current
     val solidRedBackground = Color(0xFF5B0000)
@@ -72,7 +71,11 @@ fun TelaPrincipal(
     val zipPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importarBackupZip(context, it) }
+        uri?.let {
+            viewModel.importarBackupZip(context, it) { _, mensagem ->
+                Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     Box(
@@ -207,32 +210,24 @@ fun TelaPrincipal(
                     )
                 }
 
-                // Linha 2: Rifas, Eventos e Colaboradores (cards compactos)
+                // Linha 2: Rifas e Eventos
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CardMenuInicial(
                         titulo = "Rifas",
+                        subtitulo = "Blocos e acertos",
                         icone = Icons.Default.ConfirmationNumber,
                         onClick = onIrParaRifas,
-                        compacto = true,
                         modifier = Modifier.weight(1f)
                     )
 
                     CardMenuInicial(
                         titulo = "Eventos",
+                        subtitulo = "Retiros e passeios",
                         icone = Icons.Default.Event,
                         onClick = onIrParaGestaoEventos,
-                        compacto = true,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    CardMenuInicial(
-                        titulo = "Colaboradores",
-                        icone = Icons.Default.Groups,
-                        onClick = onIrParaColaboradores,
-                        compacto = true,
                         modifier = Modifier.weight(1f)
                     )
                 }

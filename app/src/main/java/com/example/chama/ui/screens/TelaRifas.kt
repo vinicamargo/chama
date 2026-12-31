@@ -1,20 +1,15 @@
 package com.example.chama.ui.screens
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.chama.utils.removerAcentos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
@@ -54,11 +49,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
@@ -83,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.components.common.CampoBuscaCompacto
+import com.example.chama.ui.components.common.DropdownFiltroCompacto
 import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
 import com.example.chama.ui.components.rifas.DialogInserirBlocosEmLote
@@ -108,9 +102,6 @@ fun TelaRifas(
     var menuExpandido by remember { mutableStateOf(false) }
 
     var showNovoVendedorDialog by remember { mutableStateOf(false) }
-    var nomeNovoVendedor by remember { mutableStateOf("") }
-    var expandedTipoVendedor by remember { mutableStateOf(false) }
-    var tipoSelecionado by remember { mutableStateOf(TipoVendedor.COLABORADOR) }
 
     var showAcoesSheet by remember { mutableStateOf(false) }
     var conteudoSheet by remember { mutableStateOf(TipoConteudoSheet.ACOES) }
@@ -162,7 +153,7 @@ fun TelaRifas(
                             onDismissRequest = { menuExpandido = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Novo vendedor") },
+                                text = { Text("Novo vendedor externo") },
                                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                                 onClick = {
                                     menuExpandido = false
@@ -312,82 +303,11 @@ fun TelaRifas(
         }
 
         if (showNovoVendedorDialog) {
-            AlertDialog(
-                onDismissRequest = {
+            DialogNovoVendedorExterno(
+                onDismiss = { showNovoVendedorDialog = false },
+                onSalvar = { nome, celular ->
+                    viewModel.registrarVendedor(nome, TipoVendedor.EXTERNO, celular)
                     showNovoVendedorDialog = false
-                    nomeNovoVendedor = ""
-                },
-                title = { Text(text = "Novo Vendedor") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Digite o nome do novo vendedor que deseja cadastrar:")
-                        OutlinedTextField(
-                            value = nomeNovoVendedor,
-                            onValueChange = { nomeNovoVendedor = it },
-                            label = { Text("Nome completo") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-
-                        ExposedDropdownMenuBox(
-                            expanded = expandedTipoVendedor,
-                            onExpandedChange = { expandedTipoVendedor = !expandedTipoVendedor },
-                        ) {
-                            OutlinedTextField(
-                                value = tipoSelecionado.name,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Tipo") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedTipoVendedor) },
-                                modifier = Modifier
-                                    .menuAnchor(
-                                        type = MenuAnchorType.PrimaryNotEditable,
-                                        enabled = true
-                                    )
-                                    .fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-
-                            ExposedDropdownMenu(
-                                expanded = expandedTipoVendedor,
-                                onDismissRequest = { expandedTipoVendedor = false }
-                            ) {
-                                TipoVendedor.entries.forEach { opcao ->
-                                    if (opcao != TipoVendedor.CRISMANDO) {
-                                        DropdownMenuItem(
-                                            text = { Text(opcao.name) },
-                                            onClick = {
-                                                tipoSelecionado = opcao
-                                                expandedTipoVendedor = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            if (nomeNovoVendedor.isNotBlank()) {
-                                viewModel.registrarVendedor(nomeNovoVendedor, tipoSelecionado)
-                                showNovoVendedorDialog = false
-                                nomeNovoVendedor = ""
-                            }
-                        }
-                    ) {
-                        Text("Salvar", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        showNovoVendedorDialog = false
-                        nomeNovoVendedor = ""
-                    }) {
-                        Text("Cancelar")
-                    }
                 }
             )
         }
@@ -599,68 +519,7 @@ private fun rotuloPlural(status: StatusBloco?): String = when (status) {
     StatusBloco.PAGO -> "Pagos"
 }
 
-/** Campo com a moldura do OutlinedTextField, mas com 44dp de altura (o padrão tem 56dp). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CampoCompacto(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String? = null,
-    readOnly: Boolean = false,
-    leadingIcon: (@Composable () -> Unit)? = null,
-    trailingIcon: (@Composable () -> Unit)? = null
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val colors = OutlinedTextFieldDefaults.colors()
-    val shape = RoundedCornerShape(12.dp)
-
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        readOnly = readOnly,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        interactionSource = interactionSource,
-        modifier = modifier.height(44.dp)
-    ) { innerTextField ->
-        OutlinedTextFieldDefaults.DecorationBox(
-            value = value,
-            innerTextField = innerTextField,
-            enabled = true,
-            singleLine = true,
-            visualTransformation = VisualTransformation.None,
-            interactionSource = interactionSource,
-            placeholder = placeholder?.let {
-                {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            },
-            leadingIcon = leadingIcon,
-            trailingIcon = trailingIcon,
-            colors = colors,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            container = {
-                OutlinedTextFieldDefaults.Container(
-                    enabled = true,
-                    isError = false,
-                    interactionSource = interactionSource,
-                    colors = colors,
-                    shape = shape
-                )
-            }
-        )
-    }
-}
-
-/** Busca + dropdown de status na mesma linha. O menu mostra cor e contagem (legenda). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Busca + dropdown de status na mesma linha (mesmo padrão da tela de presenças). */
 @Composable
 fun FiltrosRifas(
     total: Int,
@@ -670,8 +529,6 @@ fun FiltrosRifas(
     busca: String,
     onBusca: (String) -> Unit
 ) {
-    var menuAberto by remember { mutableStateOf(false) }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -679,68 +536,15 @@ fun FiltrosRifas(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CampoCompacto(
-            value = busca,
-            onValueChange = onBusca,
-            placeholder = "Filtrar",
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-            trailingIcon = if (busca.isNotEmpty()) {
-                {
-                    IconButton(onClick = { onBusca("") }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Clear, contentDescription = "Limpar busca", modifier = Modifier.size(18.dp))
-                    }
-                }
-            } else null,
-            modifier = Modifier.weight(1f)
+        CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
+
+        DropdownFiltroCompacto(
+            opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
+            selecionado = filtroStatus,
+            rotulo = ::rotuloPlural,
+            contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
+            onSelecionar = onFiltroStatus
         )
-
-        ExposedDropdownMenuBox(
-            expanded = menuAberto,
-            onExpandedChange = { menuAberto = it }
-        ) {
-            val formato = RoundedCornerShape(12.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
-                    .height(44.dp)
-                    .clip(formato)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, formato)
-                    .padding(start = 12.dp, end = 4.dp)
-            ) {
-                Text(
-                    text = rotuloPlural(filtroStatus),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAberto)
-            }
-
-            ExposedDropdownMenu(
-                expanded = menuAberto,
-                onDismissRequest = { menuAberto = false },
-                matchTextFieldWidth = false
-            ) {
-                listOf<StatusBloco?>(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO)
-                    .forEach { status ->
-                        val qtd = status?.let { contagem[it] ?: 0 } ?: total
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "${rotuloPlural(status)} ($qtd)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (status == filtroStatus) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            onClick = {
-                                onFiltroStatus(status)
-                                menuAberto = false
-                            }
-                        )
-                    }
-            }
-        }
     }
 }
 
@@ -888,4 +692,67 @@ fun EstadoVazioRifas(onGerarPrimeirasRifas: () -> Unit) {
             Text("Gerar Rifas Iniciais")
         }
     }
+}
+
+/**
+ * Cadastro de vendedor externo (quem não é crismando nem colaborador): nome e celular opcional.
+ * Crismandos e colaboradores já viram vendedores automaticamente.
+ */
+@Composable
+private fun DialogNovoVendedorExterno(
+    onDismiss: () -> Unit,
+    onSalvar: (nome: String, celular: String?) -> Unit
+) {
+    var nome by remember { mutableStateOf("") }
+    var celular by remember { mutableStateOf("") }
+    val celularInvalido = celular.isNotEmpty() && celular.length !in 10..11
+    val podeSalvar = nome.isNotBlank() && !celularInvalido
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Novo vendedor externo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Para quem não é crismando nem colaborador (esses já aparecem como vendedores).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = nome,
+                    onValueChange = { nome = it },
+                    label = { Text("Nome completo") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                OutlinedTextField(
+                    value = celular,
+                    onValueChange = { celular = it.filter(Char::isDigit).take(11) },
+                    label = { Text("Celular (opcional)") },
+                    placeholder = { Text("DDD + número") },
+                    singleLine = true,
+                    isError = celularInvalido,
+                    supportingText = if (celularInvalido) {
+                        { Text("Informe DDD + número (10 ou 11 dígitos)") }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSalvar(nome.trim(), celular.ifBlank { null }) },
+                enabled = podeSalvar
+            ) {
+                Text("Salvar", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }

@@ -55,3 +55,23 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
         }
     }
 }
+
+/** 12 → 13: presenças dos colaboradores (tabela nova, nenhum dado existente muda). */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `presencas_colaboradores` (" +
+                "`colaboradorId` INTEGER NOT NULL, `data` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                "PRIMARY KEY(`colaboradorId`, `data`), " +
+                "FOREIGN KEY(`colaboradorId`) REFERENCES `colaboradores`(`colaboradorId`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+    }
+}
+
+/** v14: vendedor externo passa a ter celular (opcional). */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `vendedores` ADD COLUMN `celularExterno` TEXT")
+    }
+}

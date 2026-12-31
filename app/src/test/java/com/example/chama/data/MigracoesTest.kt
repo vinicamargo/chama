@@ -59,4 +59,31 @@ class MigracoesTest {
             db.execSQL(match { it.startsWith("UPDATE `vendedores`") }, match<Array<Any?>> { it.contentEquals(arrayOf(987L)) })
         }
     }
+
+    @Test
+    fun migracao12Para13_criaTabelaDePresencasDosColaboradores() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_12_13.migrate(db)
+
+        assertEquals(12, MIGRATION_12_13.startVersion)
+        assertEquals(13, MIGRATION_12_13.endVersion)
+        verify(exactly = 1) {
+            db.execSQL(match {
+                it.startsWith("CREATE TABLE IF NOT EXISTS `presencas_colaboradores`") &&
+                    "PRIMARY KEY(`colaboradorId`, `data`)" in it && "ON DELETE CASCADE" in it
+            })
+        }
+    }
+
+    @Test
+    fun migracao13Para14_adicionaCelularAoVendedorExterno() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_13_14.migrate(db)
+
+        assertEquals(13, MIGRATION_13_14.startVersion)
+        assertEquals(14, MIGRATION_13_14.endVersion)
+        verify(exactly = 1) { db.execSQL("ALTER TABLE `vendedores` ADD COLUMN `celularExterno` TEXT") }
+    }
 }

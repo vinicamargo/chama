@@ -28,15 +28,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -58,6 +55,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.example.chama.FiltroPresenca
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.filled.CoPresent
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import com.example.chama.data.entity.Colaborador
+import com.example.chama.ui.components.colaboradores.DetalhesColaboradorContainer
+import com.example.chama.ui.components.colaboradores.DialogColaborador
+import com.example.chama.ui.components.presencas.CardPresencaPessoa
+import com.example.chama.utils.ModoPresenca
 import kotlinx.coroutines.launch
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
@@ -69,6 +78,7 @@ import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
 import com.example.chama.ui.components.presencas.FilterSelecaoData
 import com.example.chama.ui.components.presencas.FilterPresencaAndExport
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaListasPresencas(viewModel: MainViewModel) {
     val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsState()
@@ -76,6 +86,12 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     val textoBusca by viewModel.filtroNomeSelecionado
     val crismandoSelecionado by viewModel.crismandoSelecionado
     val dataFiltrada by viewModel.diaSelecionado.collectAsState()
+    val modoPresenca by viewModel.modoPresenca
+    val listaColaboradoresFiltrada by viewModel.listaColaboradoresFiltrada.collectAsState()
+    val presencasColaboradores by viewModel.presencasColaboradoresDoDia.collectAsState()
+    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsState().value.size
+    val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
+    val modoColaboradores = modoPresenca == ModoPresenca.COLABORADORES
 
     var fabExpandido by remember { mutableStateOf(false) }
 
@@ -99,10 +115,23 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
 
-    BackHandler(enabled = crismandoDetalhes != null || crismandoSelecionado != null) {
+    // Colaboradores: seleção (sheet de status), detalhes e cadastro
+    var colaboradorSelecionado by remember { mutableStateOf<Colaborador?>(null) }
+    var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
+    var showNovoColaboradorDialog by remember { mutableStateOf(false) }
+    val statusPorColaborador = remember(presencasColaboradores) {
+        presencasColaboradores.associate { it.colaboradorId to it.status }
+    }
+
+    val algumDetalheAberto = crismandoDetalhes != null || colaboradorDetalhesId != null
+    val algumaSelecao = crismandoSelecionado != null || colaboradorSelecionado != null
+
+    BackHandler(enabled = algumDetalheAberto || algumaSelecao) {
         when {
             crismandoDetalhes != null -> crismandoDetalhes = null
+            colaboradorDetalhesId != null -> colaboradorDetalhesId = null
             crismandoSelecionado != null -> viewModel.selecionarCrismando(null)
+            colaboradorSelecionado != null -> colaboradorSelecionado = null
         }
     }
 
@@ -114,18 +143,23 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     // Toque único: alterna entre Presente e Falta, com opção de desfazer.
     // Status especiais (Justificado / Não Inscrito) não são sobrescritos por um toque:
     // nesses casos abre o sheet com as opções completas.
-    fun alternarPresencaRapida(crismando: Crismando, statusAtual: StatusPresenca) {
+    fun alternarPresencaRapida(
+        nome: String,
+        statusAtual: StatusPresenca,
+        definir: (data: String, status: StatusPresenca) -> Unit,
+        abrirOpcoes: () -> Unit
+    ) {
         val novoStatus = when (statusAtual) {
             StatusPresenca.PRESENTE -> StatusPresenca.FALTA
             StatusPresenca.FALTA -> StatusPresenca.PRESENTE
             StatusPresenca.JUSTIFICADO,
             StatusPresenca.NAO_INSCRITO -> {
-                viewModel.selecionarCrismando(crismando)
+                abrirOpcoes()
                 return
             }
         }
         val data = dataFiltrada
-        viewModel.definirStatusPresenca(crismando.crismandoId, data, novoStatus)
+        definir(data, novoStatus)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         // Limpa a busca para já digitar o próximo nome (o teclado continua aberto)
         if (textoBusca.isNotEmpty()) viewModel.alterarFiltroNome("")
@@ -134,15 +168,22 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             // Descarta a snackbar anterior para não enfileirar durante a chamada
             snackbarHostState.currentSnackbarData?.dismiss()
             val resultado = snackbarHostState.showSnackbar(
-                message = "${crismando.nome}: ${novoStatus.descricao}",
+                message = "$nome: ${novoStatus.descricao}",
                 actionLabel = "Desfazer",
                 duration = SnackbarDuration.Short
             )
             if (resultado == SnackbarResult.ActionPerformed) {
-                viewModel.definirStatusPresenca(crismando.crismandoId, data, statusAtual)
+                definir(data, statusAtual)
             }
         }
     }
+
+    fun alternarPresencaRapida(crismando: Crismando, statusAtual: StatusPresenca) = alternarPresencaRapida(
+        nome = crismando.nome,
+        statusAtual = statusAtual,
+        definir = { data, status -> viewModel.definirStatusPresenca(crismando.crismandoId, data, status) },
+        abrirOpcoes = { viewModel.selecionarCrismando(crismando) }
+    )
 
     val importCrismandoLauncher = rememberLauncherForActivityResult (
         contract = ActivityResultContracts.OpenDocument()
@@ -158,10 +199,35 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Presenças")
+                        Text(
+                            text = if (modoColaboradores) "Colaboradores ($totalColaboradores)"
+                            else "Crismandos ($totalCrismandos)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    BotaoAlternarModoPresenca(
+                        modo = modoPresenca,
+                        onAlterar = {
+                            fabExpandido = false
+                            colaboradorSelecionado = null
+                            viewModel.alterarModoPresenca(it)
+                        }
+                    )
+                }
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = crismandoSelecionado == null && crismandoDetalhes == null,
+                visible = !algumaSelecao && !algumDetalheAberto,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut()
             ) {
@@ -169,7 +235,28 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (fabExpandido) {
+                    if (fabExpandido && modoColaboradores) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                showNovoColaboradorDialog = true
+                                fabExpandido = false
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.offset(x = (-4).dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Default.PersonAdd, contentDescription = null)
+                                Spacer(modifier = Modifier.padding(4.dp))
+                                Text("Novo colaborador")
+                            }
+                        }
+                    }
+
+                    if (fabExpandido && !modoColaboradores) {
                         // 1. Importar Crismando via CSV
                         SmallFloatingActionButton(
                             onClick = {
@@ -239,7 +326,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -255,33 +342,74 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Visível em todos os filtros: o filtro de nome já é aplicado junto com
-                // Presentes/Ausentes no ViewModel, então o campo precisa estar sempre à vista.
-                OutlinedTextField(
-                    value = textoBusca,
-                    onValueChange = { viewModel.alterarFiltroNome(it) },
-                    label = { Text("Filtrar por nome") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        if (textoBusca.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.alterarFiltroNome("") }) {
-                                Icon(
-                                    imageVector = Icons.Default.Clear,
-                                    contentDescription = "Limpar campo"
-                                )
-                            }
-                        }
-                    }
-                )
-
                 Spacer(modifier = Modifier.height(8.dp))
 
                 val presencaMap = remember(presencas) {
                     presencas.associate { it.crismandoId to it.status }
                 }
 
-                if (listaCrismandosFiltrada.isEmpty()) {
+                if (modoColaboradores) {
+                    if (listaColaboradoresFiltrada.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (totalColaboradores == 0) "Nenhum colaborador cadastrado. Use o botão + para cadastrar."
+                                else "Nenhum colaborador encontrado",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(bottom = 96.dp)
+                        ) {
+                            items(items = listaColaboradoresFiltrada, key = { it.colaboradorId }) { colaborador ->
+                                val status = statusPorColaborador[colaborador.colaboradorId] ?: StatusPresenca.FALTA
+                                CardPresencaPessoa(
+                                    nome = colaborador.nome,
+                                    fotoUrl = null,
+                                    status = status,
+                                    selecionado = colaborador.colaboradorId == colaboradorSelecionado?.colaboradorId,
+                                    onClick = {
+                                        fabExpandido = false
+                                        colaboradorSelecionado = null
+                                    },
+                                    onDoubleClick = {
+                                        fabExpandido = false
+                                        if (colaboradorSelecionado != null) {
+                                            colaboradorSelecionado = null
+                                        } else {
+                                            alternarPresencaRapida(
+                                                nome = colaborador.nome,
+                                                statusAtual = status,
+                                                definir = { data, novo ->
+                                                    viewModel.definirStatusPresencaColaborador(colaborador.colaboradorId, data, novo)
+                                                },
+                                                abrirOpcoes = { colaboradorSelecionado = colaborador }
+                                            )
+                                        }
+                                    },
+                                    onLongClick = {
+                                        fabExpandido = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        colaboradorSelecionado = colaborador
+                                    },
+                                    onInfoClick = {
+                                        colaboradorDetalhesId = colaborador.colaboradorId
+                                        fabExpandido = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else if (listaCrismandosFiltrada.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -372,6 +500,47 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
+                visible = colaboradorSelecionado != null,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(initialOffsetY = { it }),
+                exit = slideOutVertically(targetOffsetY = { it })
+            ) {
+                // Guarda o último selecionado para a animação de saída não ficar vazia
+                var ultimoColaborador by remember { mutableStateOf<Colaborador?>(null) }
+                colaboradorSelecionado?.let { ultimoColaborador = it }
+                BottomSheetAlternaPresenca(
+                    statusAtual = ultimoColaborador?.let { statusPorColaborador[it.colaboradorId] } ?: StatusPresenca.FALTA,
+                    nome = ultimoColaborador?.nome,
+                    onEscolherStatus = { novoStatus ->
+                        colaboradorSelecionado?.let {
+                            viewModel.definirStatusPresencaColaborador(it.colaboradorId, dataFiltrada, novoStatus)
+                            colaboradorSelecionado = null
+                            viewModel.alterarFiltroPresenca(FiltroPresenca.TODOS)
+                            if (textoBusca.isNotEmpty()) viewModel.alterarFiltroNome("")
+                        }
+                    },
+                    onCancelar = { colaboradorSelecionado = null }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = colaboradorDetalhesId != null,
+                enter = scaleIn(initialScale = 0.85f) + fadeIn(),
+                exit = scaleOut(targetScale = 0.85f) + fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                var ultimoId by remember { mutableStateOf<Long?>(null) }
+                colaboradorDetalhesId?.let { ultimoId = it }
+                ultimoId?.let { id ->
+                    DetalhesColaboradorContainer(
+                        colaboradorId = id,
+                        viewModel = viewModel,
+                        onFechar = { colaboradorDetalhesId = null }
+                    )
+                }
+            }
+
+            AnimatedVisibility(
                 visible = crismandoDetalhes != null,
                 enter = scaleIn(initialScale = 0.85f) + fadeIn(),
                 exit = scaleOut(targetScale = 0.85f) + fadeOut(),
@@ -388,6 +557,17 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
             }
         }
 
+        if (showNovoColaboradorDialog) {
+            DialogColaborador(
+                colaborador = Colaborador(nome = ""),
+                onDismiss = { showNovoColaboradorDialog = false },
+                onSalvar = {
+                    viewModel.salvarColaborador(it)
+                    showNovoColaboradorDialog = false
+                }
+            )
+        }
+
         if (showNovoCrismandoDialog) {
             DialogNovoCrismando(
                 crismandoParaEditar = null,
@@ -399,3 +579,26 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
         }
     }
 }
+
+/**
+ * Botão discreto da barra superior que alterna a lista entre crismandos e colaboradores.
+ * Mostra o ícone do modo *disponível* (o outro): capelo para crismandos, apresentador
+ * para colaboradores.
+ */
+@Composable
+private fun BotaoAlternarModoPresenca(
+    modo: ModoPresenca,
+    onAlterar: (ModoPresenca) -> Unit
+) {
+    val proximo = if (modo == ModoPresenca.CRISMANDOS) ModoPresenca.COLABORADORES else ModoPresenca.CRISMANDOS
+    IconButton(onClick = { onAlterar(proximo) }) {
+        AnimatedContent(targetState = proximo, label = "iconeModoPresenca") { alvo ->
+            if (alvo == ModoPresenca.COLABORADORES) {
+                Icon(Icons.Default.CoPresent, contentDescription = "Ver presenças dos colaboradores")
+            } else {
+                Icon(Icons.Default.School, contentDescription = "Ver presenças dos crismandos")
+            }
+        }
+    }
+}
+
