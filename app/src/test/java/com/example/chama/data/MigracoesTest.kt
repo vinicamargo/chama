@@ -7,6 +7,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MigracoesTest {
@@ -85,5 +86,35 @@ class MigracoesTest {
         assertEquals(13, MIGRATION_13_14.startVersion)
         assertEquals(14, MIGRATION_13_14.endVersion)
         verify(exactly = 1) { db.execSQL("ALTER TABLE `vendedores` ADD COLUMN `celularExterno` TEXT") }
+    }
+
+    @Test
+    fun migracao14Para15_criaTabelaDeDevolucoesDosBlocos() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_14_15.migrate(db)
+
+        assertEquals(14, MIGRATION_14_15.startVersion)
+        assertEquals(15, MIGRATION_14_15.endVersion)
+        verify(exactly = 1) {
+            db.execSQL(match {
+                it.startsWith("CREATE TABLE IF NOT EXISTS `devolucoes_bloco`") && "PRIMARY KEY(`bloco`)" in it
+            })
+        }
+    }
+
+    @Test
+    fun migracoes_cobremDa11AteAVersaoAtualSemBuracos() {
+        // Esquecer uma migração não apaga mais o banco (o Room lança erro): este teste pega antes
+        val caminho = MIGRACOES.sortedBy { it.startVersion }.map { it.startVersion to it.endVersion }
+        assertEquals((11 until VERSAO_BANCO).map { it to it + 1 }, caminho)
+    }
+
+    @Test
+    fun recriacaoDestrutiva_soNasVersoesAnterioresAs11() {
+        assertEquals((1..10).toList(), VERSOES_SEM_MIGRACAO.toList())
+        // O Room recusa versão destrutiva que também seja início ou fim de uma migração
+        val versoesComMigracao = MIGRACOES.flatMap { listOf(it.startVersion, it.endVersion) }.toSet()
+        assertTrue(VERSOES_SEM_MIGRACAO.none { it in versoesComMigracao })
     }
 }

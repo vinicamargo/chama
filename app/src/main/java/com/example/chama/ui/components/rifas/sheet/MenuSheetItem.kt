@@ -13,15 +13,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun MenuSheetItem(titulo: String, subtitulo: String, onClick: () -> Unit) {
+fun MenuSheetItem(titulo: String, subtitulo: String, enabled: Boolean = true, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
         color = Color.Transparent
     ) {
         Column(modifier = Modifier.padding(vertical = 12.dp)) {
-            Text(text = titulo, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            )
             Text(text = subtitulo, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }

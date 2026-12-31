@@ -1,5 +1,7 @@
 package com.example.chama.ui.screens
 
+import android.widget.Toast
+import com.example.chama.ui.VinculoBlocoResult
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.AssignmentReturned
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
@@ -20,6 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
+import com.example.chama.ui.components.common.AlturaFiltroCompacto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +51,8 @@ import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -97,8 +107,10 @@ fun TelaRifas(
 ) {
     val listaRifas by viewModel.listaRifas.collectAsState()
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
+    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
     val rifaSelecionada by viewModel.rifaSelecionada
 
+    val context = LocalContext.current
     var menuExpandido by remember { mutableStateOf(false) }
 
     var showNovoVendedorDialog by remember { mutableStateOf(false) }
@@ -119,14 +131,32 @@ fun TelaRifas(
     }
 
     var filtroStatus by rememberSaveable { mutableStateOf<StatusBloco?>(null) }
+    var filtroDevolucao by rememberSaveable { mutableStateOf<FiltroDevolucao?>(null) }
     var buscaBloco by rememberSaveable { mutableStateOf("") }
 
-    val contagemPorStatus = remember(blocos) {
-        blocos.groupingBy { statusDoBloco(it.second) }.eachCount()
+    // Cada contagem já considera o outro filtro, para bater com o que a grade mostra
+    val contagemPorStatus = remember(blocos, blocosDevolvidos, filtroDevolucao) {
+        blocos.filter { (numBloco, rifas) -> blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) }
+            .groupingBy { statusDoBloco(it.second) }.eachCount()
     }
-    val blocosFiltrados = remember(blocos, filtroStatus, buscaBloco, mapaNomeVendedores) {
+    val totalNaDevolucao = remember(blocos, blocosDevolvidos, filtroDevolucao) {
+        blocos.count { (numBloco, rifas) -> blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) }
+    }
+    val totalNoStatus = remember(blocos, filtroStatus) {
+        blocos.count { (_, rifas) -> filtroStatus == null || statusDoBloco(rifas) == filtroStatus }
+    }
+    val contagemPorDevolucao = remember(blocos, blocosDevolvidos, filtroStatus) {
+        FiltroDevolucao.entries.associateWith { filtro ->
+            blocos.count { (numBloco, rifas) ->
+                (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+                    blocoAtendeDevolucao(filtro, rifas, numBloco in blocosDevolvidos)
+            }
+        }
+    }
+    val blocosFiltrados = remember(blocos, filtroStatus, filtroDevolucao, buscaBloco, mapaNomeVendedores, blocosDevolvidos) {
         blocos.filter { (numBloco, rifas) ->
             (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+                blocoAtendeDevolucao(filtroDevolucao, rifas, numBloco in blocosDevolvidos) &&
                 blocoCorrespondeBusca(
                     bloco = numBloco,
                     nomeVendedor = rifas.firstOrNull()?.vendedorId?.let { mapaNomeVendedores[it] },
@@ -169,6 +199,14 @@ fun TelaRifas(
                                 }
                             )
                             if (totalBlocos > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Devolução de blocos (PDF)") },
+                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        viewModel.exportarAcertoRifasPdf(context)
+                                    }
+                                )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text("Remover blocos", color = MaterialTheme.colorScheme.error) },
@@ -219,10 +257,14 @@ fun TelaRifas(
 
                     item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
                         FiltrosRifas(
-                            total = blocos.size,
+                            total = totalNaDevolucao,
                             contagem = contagemPorStatus,
                             filtroStatus = filtroStatus,
                             onFiltroStatus = { filtroStatus = it },
+                            totalDevolucao = totalNoStatus,
+                            contagemDevolucao = contagemPorDevolucao,
+                            filtroDevolucao = filtroDevolucao,
+                            onFiltroDevolucao = { filtroDevolucao = it },
                             busca = buscaBloco,
                             onBusca = { buscaBloco = it }
                         )
@@ -251,6 +293,7 @@ fun TelaRifas(
                             blocoNum = primeiraRifa.bloco,
                             rifas = rifasDoBloco,
                             nomeVendedor = primeiraRifa.vendedorId?.let { mapaNomeVendedores[it] },
+                            devolvido = primeiraRifa.bloco in blocosDevolvidos,
                             isSelecionado = isSelecionado,
                             onClick = {
                                 viewModel.selecionarRifa(primeiraRifa)
@@ -328,6 +371,12 @@ fun TelaRifas(
                                 onRemoverVendedor = { shouldShowRemovalDialog = true },
                                 onAlternarIsPago = { shouldShowAlternarPagamentoDialog = true },
                                 rifaSelecionada = rifa,
+                                devolvidoEm = blocosDevolvidos[rifa.bloco]?.data,
+                                onAlternarDevolucao = {
+                                    viewModel.marcarDevolucaoBloco(rifa.bloco, devolvido = rifa.bloco !in blocosDevolvidos)
+                                    showAcoesSheet = false
+                                    viewModel.selecionarRifa(null)
+                                },
                                 rifasPagas = listaRifas.count { it.bloco == rifa.bloco && it.estaPaga },
                                 totalRifas = listaRifas.count { it.bloco == rifa.bloco }
                             )
@@ -340,7 +389,11 @@ fun TelaRifas(
                                 bloco = rifa.bloco,
                                 onVendedorSelecionado = { v ->
                                     v?.let {
-                                        viewModel.vincularVendedorAoBloco(v, rifa.bloco)
+                                        viewModel.trocarVendedorDoBloco(rifa.bloco, v) { resultado ->
+                                            mensagemFalhaVinculo(resultado)?.let { mensagem ->
+                                                Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+                                            }
+                                        }
                                     } ?: run {
                                         viewModel.desvincularVendedorDoBloco(rifa.bloco)
                                     }
@@ -398,6 +451,41 @@ fun TelaRifas(
 }
 
 enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
+
+/**
+ * Filtro de devolução física, separado do filtro de pagamento ([StatusBloco]) e combinado com ele:
+ * um bloco pode ser "Pago" e estar "A devolver" ao mesmo tempo.
+ */
+enum class FiltroDevolucao(val rotulo: String) {
+    A_DEVOLVER("A devolver"),
+    DEVOLVIDOS("Devolvidos")
+}
+
+/** Bloco livre (sem vendedor) não entra em nenhum filtro de devolução. */
+fun blocoAtendeDevolucao(filtro: FiltroDevolucao?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
+    val comVendedor = rifas.any { it.vendedorId != null }
+    return when (filtro) {
+        null -> true
+        FiltroDevolucao.A_DEVOLVER -> comVendedor && !devolvido
+        FiltroDevolucao.DEVOLVIDOS -> comVendedor && devolvido
+    }
+}
+
+private fun rotuloPlural(status: StatusBloco?): String = when (status) {
+    null -> "Todos"
+    StatusBloco.LIVRE -> "Livres"
+    StatusBloco.PENDENTE -> "Pendentes"
+    StatusBloco.PARCIAL -> "Parciais"
+    StatusBloco.PAGO -> "Pagos"
+}
+
+/** Texto do aviso quando a troca de vendedor do bloco falha; null quando deu certo. */
+internal fun mensagemFalhaVinculo(resultado: VinculoBlocoResult): String? = when (resultado) {
+    VinculoBlocoResult.Sucesso -> null
+    is VinculoBlocoResult.BlocoOcupado -> "Bloco em posse de ${resultado.nomeResponsavel}"
+    is VinculoBlocoResult.BlocoInexistente -> "Bloco inexistente (último bloco: ${resultado.ultimoBloco})"
+    is VinculoBlocoResult.ErroGenerico -> "Não foi possível alterar o vendedor: ${resultado.mensagem}"
+}
 
 fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
     val pagas = rifas.count { it.estaPaga }
@@ -511,41 +599,98 @@ fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boo
     return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
 }
 
-private fun rotuloPlural(status: StatusBloco?): String = when (status) {
-    null -> "Todos"
-    StatusBloco.LIVRE -> "Livres"
-    StatusBloco.PENDENTE -> "Pendentes"
-    StatusBloco.PARCIAL -> "Parciais"
-    StatusBloco.PAGO -> "Pagos"
-}
-
-/** Busca + dropdown de status na mesma linha (mesmo padrão da tela de presenças). */
+/**
+ * Só a busca fica sempre visível; a seta abre os filtros de pagamento e de devolução,
+ * lado a lado. Os dois são independentes e se combinam.
+ */
 @Composable
 fun FiltrosRifas(
     total: Int,
     contagem: Map<StatusBloco, Int>,
     filtroStatus: StatusBloco?,
     onFiltroStatus: (StatusBloco?) -> Unit,
+    totalDevolucao: Int,
+    contagemDevolucao: Map<FiltroDevolucao, Int>,
+    filtroDevolucao: FiltroDevolucao?,
+    onFiltroDevolucao: (FiltroDevolucao?) -> Unit,
     busca: String,
     onBusca: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
+    var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+    val rotacaoSeta by animateFloatAsState(if (filtrosAbertos) 180f else 0f, label = "seta filtros")
+    // Filtro ativo com o painel fechado: a seta fica destacada para não esconder o filtro
+    val filtroEscondido = (filtroStatus != null || filtroDevolucao != null) && !filtrosAbertos
 
-        DropdownFiltroCompacto(
-            opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
-            selecionado = filtroStatus,
-            rotulo = ::rotuloPlural,
-            contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
-            onSelecionar = onFiltroStatus
-        )
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
+
+            IconButton(
+                onClick = { filtrosAbertos = !filtrosAbertos },
+                modifier = Modifier.size(AlturaFiltroCompacto)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = when {
+                        filtrosAbertos -> "Ocultar filtros"
+                        filtroEscondido -> "Mostrar filtros (há filtro ativo)"
+                        else -> "Mostrar filtros"
+                    },
+                    tint = if (filtroEscondido) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(rotacaoSeta)
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = filtrosAbertos) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    TituloFiltro("Pagamento")
+                    DropdownFiltroCompacto(
+                        opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
+                        selecionado = filtroStatus,
+                        rotulo = ::rotuloPlural,
+                        contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
+                        onSelecionar = onFiltroStatus,
+                        modifier = Modifier.fillMaxWidth(),
+                        preencherLargura = true
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    TituloFiltro("Devolução")
+                    DropdownFiltroCompacto(
+                        opcoes = listOf(null) + FiltroDevolucao.entries,
+                        selecionado = filtroDevolucao,
+                        rotulo = { it?.rotulo ?: "Todos" },
+                        contagem = { filtro -> filtro?.let { contagemDevolucao[it] ?: 0 } ?: totalDevolucao },
+                        onSelecionar = onFiltroDevolucao,
+                        modifier = Modifier.fillMaxWidth(),
+                        preencherLargura = true
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun TituloFiltro(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -555,7 +700,8 @@ fun BlocoGridItem(
     rifas: List<Rifa>,
     nomeVendedor: String?,
     isSelecionado: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    devolvido: Boolean = false
 ) {
     val status = statusDoBloco(rifas)
     val (containerColor, contentColor) = coresDoStatus(status)
@@ -568,6 +714,7 @@ fun BlocoGridItem(
         append("Bloco $blocoNum, rifas $inicio a $fim, ${rotuloDoStatus(status)}")
         if (status == StatusBloco.PARCIAL) append(", ${rifas.count { it.estaPaga }} de ${rifas.size} pagas")
         nomeVendedor?.let { append(", vendedor $it") }
+        if (devolvido) append(", devolvido")
     }
 
     Card(
@@ -590,6 +737,17 @@ fun BlocoGridItem(
         )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (devolvido) {
+                Icon(
+                    imageVector = Icons.Default.AssignmentReturned,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .size(12.dp)
+                )
+            }
             if (status == StatusBloco.PARCIAL) {
                 Text(
                     text = "${rifas.count { it.estaPaga }}/${rifas.size}",

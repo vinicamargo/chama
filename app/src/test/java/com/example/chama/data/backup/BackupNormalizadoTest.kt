@@ -2,6 +2,7 @@ package com.example.chama.data.backup
 
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Genero
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
@@ -61,7 +62,8 @@ class BackupNormalizadoTest {
             Rifa(numero = 1, bloco = 1, vendedorId = 12L, estaPaga = true),
             Rifa(numero = 11, bloco = 2, vendedorId = 987654321L, nomeComprador = "Fulano, de Tal"),
             Rifa(numero = 21, bloco = 3)
-        )
+        ),
+        devolucoesBloco = listOf(DevolucaoBloco(bloco = 1, vendedorId = 12L, data = "2026-12-20"))
     )
 
     private fun gerar(d: DadosBackup = dados) =
@@ -79,6 +81,31 @@ class BackupNormalizadoTest {
         assertEquals(dados.presencasColaboradores, lido.presencasColaboradores)
         assertEquals(dados.vendedores.sortedBy { it.vendedorId }, lido.vendedores)
         assertEquals(dados.rifas, lido.rifas)
+        assertEquals(dados.devolucoesBloco, lido.devolucoesBloco)
+    }
+
+    @Test
+    fun backupSemArquivoDeDevolucoes_restauraSemDevolucoes() {
+        // Backups anteriores ao banco v15 não têm devolucoes_bloco.csv nem a contagem no manifest
+        val antigo = gerar(dados.copy(devolucoesBloco = emptyList())) - BackupNormalizado.DEVOLUCOES_BLOCO
+
+        val lido = BackupNormalizado.lerArquivos(antigo)
+
+        assertTrue(lido.devolucoesBloco.isEmpty())
+        assertEquals(dados.rifas, lido.rifas)
+    }
+
+    @Test
+    fun consistente_descartaDevolucaoDeQuemNaoEstaMaisComOBloco() {
+        val d = dados.copy(
+            devolucoesBloco = listOf(
+                DevolucaoBloco(1, 12L, "2026-12-20"),       // dono atual: vale
+                DevolucaoBloco(2, 12L, "2026-12-20"),       // bloco 2 é do Pedro: descarta
+                DevolucaoBloco(3, 12L, "2026-12-20")        // bloco 3 sem vendedor: descarta
+            )
+        )
+
+        assertEquals(listOf(DevolucaoBloco(1, 12L, "2026-12-20")), d.consistente().devolucoesBloco)
     }
 
     @Test
@@ -87,7 +114,7 @@ class BackupNormalizadoTest {
 
         assertEquals(
             setOf("manifest.json", "crismandos.csv", "presencas.csv", "colaboradores.csv",
-                "presencas_colaboradores.csv", "vendedores.csv", "rifas.csv"),
+                "presencas_colaboradores.csv", "vendedores.csv", "rifas.csv", "devolucoes_bloco.csv"),
             arquivos.keys
         )
         val manifest = BackupNormalizado.lerManifest(arquivos.getValue(BackupNormalizado.MANIFEST))

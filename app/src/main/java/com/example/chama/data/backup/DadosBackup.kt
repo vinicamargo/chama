@@ -2,6 +2,7 @@ package com.example.chama.data.backup
 
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
@@ -14,7 +15,8 @@ data class DadosBackup(
     val colaboradores: List<Colaborador> = emptyList(),
     val presencasColaboradores: List<PresencaColaborador> = emptyList(),
     val vendedores: List<Vendedor> = emptyList(),
-    val rifas: List<Rifa> = emptyList()
+    val rifas: List<Rifa> = emptyList(),
+    val devolucoesBloco: List<DevolucaoBloco> = emptyList()
 ) {
     /**
      * Remove referências quebradas (ex: arquivo editado à mão) para a restauração
@@ -25,11 +27,15 @@ data class DadosBackup(
         val idsColaboradores = colaboradores.map { it.colaboradorId }.toSet()
         val vendedoresValidos = vendedores.filter { v -> v.colaboradorId == null || v.colaboradorId in idsColaboradores }
         val idsVendedores = vendedoresValidos.map { it.vendedorId }.toSet()
+        val rifasValidas = rifas.map { r -> if (r.vendedorId != null && r.vendedorId !in idsVendedores) r.copy(vendedorId = null) else r }
+        val donoDoBloco = rifasValidas.filter { it.vendedorId != null }.associate { it.bloco to it.vendedorId }
         return copy(
             presencas = presencas.filter { it.crismandoId in idsCrismandos },
             presencasColaboradores = presencasColaboradores.filter { it.colaboradorId in idsColaboradores },
             vendedores = vendedoresValidos,
-            rifas = rifas.map { r -> if (r.vendedorId != null && r.vendedorId !in idsVendedores) r.copy(vendedorId = null) else r }
+            rifas = rifasValidas,
+            // Devolução só vale para o dono atual do bloco
+            devolucoesBloco = devolucoesBloco.filter { donoDoBloco[it.bloco] == it.vendedorId }
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.common.detalhescrismando
 
+import android.widget.Toast
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -252,6 +253,9 @@ private fun DetalhesCrismandoItemCarrossel(
         onAtualizar = { crismandoAtualizado ->
             viewModel.atualizarCrismando(crismandoAtualizado)
         },
+        onSalvarEdicao = { crismandoAtualizado, onErro, onSucesso ->
+            viewModel.atualizarCrismando(crismandoAtualizado, onSucesso = onSucesso, onErro = onErro)
+        },
         onAbonarFaltas = {
             viewModel.abonarFaltasRetroativas(crismando.crismandoId)
         },
@@ -299,6 +303,9 @@ fun DetalhesCrismando(
     onFechar: () -> Unit,
     onExcluir: (Crismando) -> Unit,
     onAtualizar: (Crismando) -> Unit,
+    /** Salva o formulário de edição; [onErro] recebe a mensagem (ex.: CPF repetido) e mantém a edição aberta. */
+    onSalvarEdicao: (Crismando, onErro: (String) -> Unit, onSucesso: () -> Unit) -> Unit =
+        { c, _, onSucesso -> onAtualizar(c); onSucesso() },
     onAbonarFaltas: () -> Unit = {},
     onVerificarBloco: suspend (numeroBloco: Int) -> StatusBlocoRifa = { StatusBlocoRifa.Disponivel },
     onVincularBloco: (crismandoId: Long, numeroBloco: Int, onError: (String) -> Unit, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
@@ -315,6 +322,7 @@ fun DetalhesCrismando(
 
     var nome by remember(crismando) { mutableStateOf(crismando.nome) }
     var cpf by remember(crismando) { mutableStateOf(crismando.cpf ?: "") }
+    var erroCpf by remember(crismando) { mutableStateOf<String?>(null) }
     var dataNascimentoDigitos by remember(crismando) {
         val formatada = crismando.dataNascimento?.let {
             runCatching {
@@ -341,7 +349,8 @@ fun DetalhesCrismando(
     var celularResponsavel by remember(crismando) { mutableStateOf(crismando.celularResponsavel ?: "") }
 
     var isBatizado by remember(crismando) { mutableStateOf(crismando.isBatizado) }
-    var batizadoNaDiocese by remember(crismando) { mutableStateOf(crismando.batizadoNaDiocese) }
+    // Não batizado não herda o default true do banco: a escolha da Diocese fica explícita
+    var batizadoNaDiocese by remember(crismando) { mutableStateOf(crismando.isBatizado && crismando.batizadoNaDiocese) }
     var paroquiaBatismo by remember(crismando) { mutableStateOf(crismando.paroquiaBatismo ?: "") }
     var cidadeBatismo by remember(crismando) { mutableStateOf(crismando.cidadeBatismo ?: "") }
     var certidaoEntregue by remember(crismando) { mutableStateOf(crismando.certidaoBatismoEntregue) }
@@ -636,9 +645,12 @@ fun DetalhesCrismando(
                         value = cpf,
                         onValueChange = { input ->
                             cpf = input.filter { it.isDigit() }.take(11)
+                            erroCpf = null
                         },
                         label = { Text("CPF") },
                         placeholder = { Text("Apenas números") },
+                        isError = erroCpf != null,
+                        supportingText = erroCpf?.let { mensagem -> { Text(mensagem) } },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -841,6 +853,7 @@ fun DetalhesCrismando(
                                 isBatizado = !isBatizado
                                 if (!isBatizado) {
                                     temPrimeiraComunhao = false
+                                    batizadoNaDiocese = false
                                     certidaoEntregue = false
                                     paroquiaBatismo = ""
                                     cidadeBatismo = ""
@@ -865,6 +878,7 @@ fun DetalhesCrismando(
                                 isBatizado = novoValor
                                 if (!novoValor) {
                                     temPrimeiraComunhao = false
+                                    batizadoNaDiocese = false
                                     certidaoEntregue = false
                                     paroquiaBatismo = ""
                                     cidadeBatismo = ""
@@ -875,6 +889,35 @@ fun DetalhesCrismando(
                     }
 
                     if (isBatizado) {
+                        // #19: batizado na Diocese de Santo André não precisa entregar a certidão.
+                        // Conferência manual, um a um, pela paróquia de batismo.
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { batizadoNaDiocese = !batizadoNaDiocese }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Batizado na Diocese de Santo André?", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (batizadoNaDiocese) {
+                                        "Certidão dispensada — confira a paróquia de batismo"
+                                    } else {
+                                        "Precisa entregar a certidão de batismo"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = batizadoNaDiocese,
+                                onCheckedChange = { batizadoNaDiocese = it }
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
@@ -1059,15 +1102,21 @@ fun DetalhesCrismando(
                                         relacionamentoResponsavel = relacionamentoResponsavel.trim().ifBlank { null },
                                         celularResponsavel = celularResponsavel.trim().ifBlank { null },
                                         isBatizado = isBatizado,
-                                        batizadoNaDiocese = batizadoNaDiocese,
+                                        batizadoNaDiocese = isBatizado && batizadoNaDiocese,
                                         paroquiaBatismo = if (isBatizado) paroquiaBatismo.trim().ifBlank { null } else null,
                                         cidadeBatismo = if (isBatizado) cidadeBatismo.trim().ifBlank { null } else null,
                                         certidaoBatismoEntregue = if (isBatizado) certidaoEntregue else false,
                                         certidaoBatismoUrl = if (isBatizado) certidaoBatismoUrl.trim().ifBlank { null } else null,
                                         temPrimeiraComunhao = if (isBatizado) temPrimeiraComunhao else false
                                     )
-                                    onAtualizar(crismandoAtualizado)
-                                    isEditing = false
+                                    onSalvarEdicao(
+                                        crismandoAtualizado,
+                                        { mensagem ->
+                                            erroCpf = mensagem
+                                            Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
+                                        },
+                                        { isEditing = false }
+                                    )
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -1083,7 +1132,10 @@ fun DetalhesCrismando(
                         }
 
                         OutlinedButton(
-                            onClick = { isEditing = false },
+                            onClick = {
+                                isEditing = false
+                                erroCpf = null
+                            },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(

@@ -3,6 +3,7 @@ package com.example.chama.ui.components.common
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -112,7 +113,9 @@ fun <T> DropdownFiltroCompacto(
     rotulo: (T) -> String,
     contagem: (T) -> Int,
     onSelecionar: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Ocupa toda a largura do [modifier] (ex.: dois dropdowns dividindo a linha com weight). */
+    preencherLargura: Boolean = false
 ) {
     var menuAberto by remember { mutableStateOf(false) }
 
@@ -125,6 +128,7 @@ fun <T> DropdownFiltroCompacto(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
+                .then(if (preencherLargura) Modifier.fillMaxWidth() else Modifier)
                 .height(AlturaFiltroCompacto)
                 .clip(FormatoFiltro)
                 .border(1.dp, MaterialTheme.colorScheme.outline, FormatoFiltro)
@@ -134,7 +138,8 @@ fun <T> DropdownFiltroCompacto(
                 text = rotulo(selecionado),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                modifier = if (preencherLargura) Modifier.weight(1f) else Modifier
             )
             ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAberto)
         }

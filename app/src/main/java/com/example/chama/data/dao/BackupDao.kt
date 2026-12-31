@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.example.chama.data.backup.DadosBackup
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
@@ -35,6 +36,9 @@ abstract class BackupDao {
     @Query("SELECT * FROM rifas")
     abstract fun rifas(): List<Rifa>
 
+    @Query("SELECT * FROM devolucoes_bloco")
+    abstract fun devolucoesBloco(): List<DevolucaoBloco>
+
     @Transaction
     open fun lerTudo(): DadosBackup = DadosBackup(
         crismandos = crismandos(),
@@ -42,8 +46,12 @@ abstract class BackupDao {
         colaboradores = colaboradores(),
         presencasColaboradores = presencasColaboradores(),
         vendedores = vendedores(),
-        rifas = rifas()
+        rifas = rifas(),
+        devolucoesBloco = devolucoesBloco()
     )
+
+    @Query("DELETE FROM devolucoes_bloco")
+    protected abstract fun apagarDevolucoesBloco()
 
     @Query("DELETE FROM presencas_colaboradores")
     protected abstract fun apagarPresencasColaboradores()
@@ -81,12 +89,16 @@ abstract class BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     protected abstract fun inserirRifas(lista: List<Rifa>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract fun inserirDevolucoesBloco(lista: List<DevolucaoBloco>)
+
     /**
      * Apaga tudo e grava o backup numa única transação: se qualquer passo falhar,
      * o banco volta exatamente ao estado anterior.
      */
     @Transaction
     open fun substituirTudo(dados: DadosBackup) {
+        apagarDevolucoesBloco()
         apagarPresencasColaboradores()
         apagarPresencas()
         apagarRifas()
@@ -100,5 +112,6 @@ abstract class BackupDao {
         inserirPresencas(dados.presencas)
         inserirPresencasColaboradores(dados.presencasColaboradores)
         inserirRifas(dados.rifas)
+        inserirDevolucoesBloco(dados.devolucoesBloco)
     }
 }

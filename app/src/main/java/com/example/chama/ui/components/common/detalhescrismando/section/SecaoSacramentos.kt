@@ -37,7 +37,8 @@ fun SecaoSacramentos(
     onToggleExpandir: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val temPendencia = !crismando.isBatizado || !crismando.certidaoBatismoEntregue || !crismando.temPrimeiraComunhao
+    // Certidão dispensada (batizado na Diocese) não conta como pendência
+    val temPendencia = !crismando.isBatizado || !crismando.certidaoBatismoRegular || !crismando.temPrimeiraComunhao
 
     SecaoColapsavelCard(
         titulo = "Vida Sacramental",
@@ -104,6 +105,11 @@ fun SecaoSacramentos(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Certidão
+                    val (textoCertidao, corCertidao) = when {
+                        crismando.certidaoBatismoEntregue -> "Entregue" to Color(0xFF2E7D32)
+                        crismando.certidaoBatismoDispensada -> "Dispensada (batizado na Diocese de Santo André)" to Color(0xFF2E7D32)
+                        else -> "Pendente de Entrega" to Color(0xFFED6C02)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -111,17 +117,17 @@ fun SecaoSacramentos(
                         Icon(
                             imageVector = Icons.Default.Description,
                             contentDescription = null,
-                            tint = if (crismando.certidaoBatismoEntregue) Color(0xFF2E7D32) else Color(0xFFED6C02),
+                            tint = corCertidao,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Certidão de Batismo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = if (crismando.certidaoBatismoEntregue) "Entregue" else "Pendente de Entrega",
+                                text = textoCertidao,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = if (crismando.certidaoBatismoEntregue) Color(0xFF2E7D32) else Color(0xFFED6C02)
+                                color = corCertidao
                             )
                         }
                     }
