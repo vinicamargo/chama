@@ -21,18 +21,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -40,7 +35,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -78,6 +72,13 @@ import com.example.chama.ui.components.presencas.CardPresencaCrismando
 import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
 import com.example.chama.ui.components.presencas.FilterSelecaoData
 import com.example.chama.ui.components.presencas.FilterPresencaAndExport
+import com.example.chama.ui.components.presencas.exportarDiarioPresencas
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +95,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
     val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
     val modoColaboradores = modoPresenca == ModoPresenca.COLABORADORES
 
-    var fabExpandido by remember { mutableStateOf(false) }
+    var menuExpandido by remember { mutableStateOf(false) }
 
     var showNovoCrismandoDialog by remember { mutableStateOf(false) }
 
@@ -219,106 +220,73 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     BotaoAlternarModoPresenca(
                         modo = modoPresenca,
                         onAlterar = {
-                            fabExpandido = false
+                            menuExpandido = false
                             colaboradorSelecionado = null
                             viewModel.alterarModoPresenca(it)
                         }
                     )
+                    // Ações de cadastro e exportação (antes ficavam no botão flutuante e na linha de filtros)
+                    Box {
+                        IconButton(onClick = { menuExpandido = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
+                        }
+                        DropdownMenu(
+                            expanded = menuExpandido,
+                            onDismissRequest = { menuExpandido = false }
+                        ) {
+                            if (modoColaboradores) {
+                                DropdownMenuItem(
+                                    text = { Text("Novo colaborador") },
+                                    leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        showNovoColaboradorDialog = true
+                                    }
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text("Novo crismando") },
+                                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        showNovoCrismandoDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Importar crismando (CSV)") },
+                                    leadingIcon = { Icon(Icons.Default.FileUpload, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        importCrismandoLauncher.launch(
+                                            arrayOf("text/csv", "text/comma-separated-values", "*/*")
+                                        )
+                                    }
+                                )
+                                // Exportação só existe para crismandos (diário de presenças e fichas)
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Exportar presenças") },
+                                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        exportarDiarioPresencas(viewModel, context)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Exportar dados") },
+                                    leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                                    onClick = {
+                                        menuExpandido = false
+                                        viewModel.exportarFichasPdf(context)
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = !algumaSelecao && !algumDetalheAberto,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut()
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (fabExpandido && modoColaboradores) {
-                        SmallFloatingActionButton(
-                            onClick = {
-                                showNovoColaboradorDialog = true
-                                fabExpandido = false
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.offset(x = (-4).dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(Icons.Default.PersonAdd, contentDescription = null)
-                                Spacer(modifier = Modifier.padding(4.dp))
-                                Text("Novo colaborador")
-                            }
-                        }
-                    }
-
-                    if (fabExpandido && !modoColaboradores) {
-                        // 1. Importar Crismando via CSV
-                        SmallFloatingActionButton(
-                            onClick = {
-                                fabExpandido = false
-                                importCrismandoLauncher.launch(
-                                    arrayOf("text/csv", "text/comma-separated-values", "*/*")
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.offset(x = (-4).dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(Icons.Default.FileUpload, contentDescription = null)
-                                Spacer(modifier = Modifier.padding(4.dp))
-                                Text("Importar crismando")
-                            }
-                        }
-
-                        // 2. Criar Manualmente
-                        SmallFloatingActionButton(
-                            onClick = {
-                                showNovoCrismandoDialog = true
-                                fabExpandido = false
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.offset(x = (-4).dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(Icons.Default.Person, contentDescription = null)
-                                Spacer(modifier = Modifier.padding(4.dp))
-                                Text("Novo crismando")
-                            }
-                        }
-                    }
-
-                    FloatingActionButton(
-                        onClick = { fabExpandido = !fabExpandido },
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = if (fabExpandido) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .offset(x = (-4).dp)
-                    ) {
-                        Icon(
-                            imageVector = if (fabExpandido) Icons.Default.Close else Icons.Default.Add,
-                            contentDescription = "Menu"
-                        )
-                    }
-                }
-            }
-        }
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -371,7 +339,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            contentPadding = PaddingValues(bottom = 96.dp)
+                            contentPadding = PaddingValues(bottom = 16.dp)
                         ) {
                             items(items = listaColaboradoresFiltrada, key = { it.colaboradorId }) { colaborador ->
                                 val status = statusPorColaborador[colaborador.colaboradorId] ?: StatusPresenca.FALTA
@@ -381,11 +349,9 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                     status = status,
                                     selecionado = colaborador.colaboradorId == colaboradorSelecionado?.colaboradorId,
                                     onClick = {
-                                        fabExpandido = false
                                         colaboradorSelecionado = null
                                     },
                                     onDoubleClick = {
-                                        fabExpandido = false
                                         if (colaboradorSelecionado != null) {
                                             colaboradorSelecionado = null
                                         } else {
@@ -400,13 +366,11 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                         }
                                     },
                                     onLongClick = {
-                                        fabExpandido = false
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         colaboradorSelecionado = colaborador
                                     },
                                     onInfoClick = {
                                         colaboradorDetalhesId = colaborador.colaboradorId
-                                        fabExpandido = false
                                     }
                                 )
                             }
@@ -439,7 +403,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(bottom = 96.dp)
+                        contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
                         items(
                             items = listaCrismandosFiltrada,
@@ -452,13 +416,11 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                 status = statusCrismando,
                                 selecionado = crismando == crismandoSelecionado,
                                 // Toque simples não altera presença (evita marcações acidentais
-                                // ao rolar a lista); só fecha o sheet/FAB se estiverem abertos.
+                                // ao rolar a lista); só fecha o sheet se estiver aberto.
                                 onClick = {
-                                    fabExpandido = false
                                     if (crismandoSelecionado != null) viewModel.selecionarCrismando(null)
                                 },
                                 onDoubleClick = {
-                                    fabExpandido = false
                                     if (crismandoSelecionado != null) {
                                         // Com o sheet aberto, o gesto só fecha o sheet
                                         viewModel.selecionarCrismando(null)
@@ -467,13 +429,11 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                                     }
                                 },
                                 onLongClick = {
-                                    fabExpandido = false
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.selecionarCrismando(crismando)
                                 },
                                 onInfoClick = {
                                     crismandoDetalhes = crismando
-                                    fabExpandido = false
                                 }
                             )
                         }
