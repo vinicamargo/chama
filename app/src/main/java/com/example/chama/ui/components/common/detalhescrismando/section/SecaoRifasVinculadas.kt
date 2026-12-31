@@ -124,10 +124,11 @@ fun SecaoRifasVinculadas(
                         blocosVinculados.forEach { blocoItem ->
                             val inicio = (blocoItem.numero - 1) * 10 + 1
                             val fim = inicio + 9
-                            val labelTexto = if (blocoItem.estaPago) {
-                                "Bloco ${blocoItem.numero} ($inicio-$fim) • Pago"
-                            } else {
-                                "Bloco ${blocoItem.numero} ($inicio-$fim)"
+                            val labelTexto = when {
+                                blocoItem.estaPago -> "Bloco ${blocoItem.numero} ($inicio-$fim) • Pago"
+                                blocoItem.parcial ->
+                                    "Bloco ${blocoItem.numero} ($inicio-$fim) • ${blocoItem.rifasPagas}/${blocoItem.totalRifas}"
+                                else -> "Bloco ${blocoItem.numero} ($inicio-$fim)"
                             }
 
                             InputChip(

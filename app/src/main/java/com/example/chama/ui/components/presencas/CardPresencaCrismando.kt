@@ -3,20 +3,17 @@ package com.example.chama.ui.components.presencas
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,15 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import com.example.chama.ui.components.common.AvatarInicial
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CardPresencaCrismando(
     crismando: Crismando,
@@ -46,7 +41,31 @@ fun CardPresencaCrismando(
     selecionado: Boolean,
     onClick: () -> Unit,
     onInfoClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null
+) = CardPresencaPessoa(
+    nome = crismando.nome,
+    fotoUrl = crismando.fotoUrl.takeIf { BuildConfig.FEATURE_FOTO_CRISMANDO },
+    status = status,
+    selecionado = selecionado,
+    onClick = onClick,
+    onInfoClick = onInfoClick,
+    onLongClick = onLongClick,
+    onDoubleClick = onDoubleClick
+)
+
+/** Card de presença de qualquer pessoa da lista (crismando ou colaborador). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CardPresencaPessoa(
+    nome: String,
+    fotoUrl: String?,
+    status: StatusPresenca,
+    selecionado: Boolean,
+    onClick: () -> Unit,
+    onInfoClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null
 ) {
     // As cores de status são translúcidas; elas são compostas sobre a surface para gerar
     // um fundo opaco. Com fundo translúcido, a sombra da elevação aparece através do card.
@@ -68,7 +87,8 @@ fun CardPresencaCrismando(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
-                onLongClickLabel = "Mais opções de presença"
+                onLongClickLabel = "Mais opções de presença",
+                onDoubleClick = onDoubleClick
             ),
         colors = CardDefaults.cardColors(containerColor = corFundo),
         elevation = CardDefaults.cardElevation(
@@ -82,47 +102,17 @@ fun CardPresencaCrismando(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar / Foto do Crismando
-            if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .then(
-                            if (onInfoClick != null) {
-                                Modifier.clickable { onInfoClick() }
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!crismando.fotoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = crismando.fotoUrl,
-                            contentDescription = "Foto de ${crismando.nome}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+            // Avatar: inicial colorida, ou a foto quando o recurso de fotos está ligado
+            AvatarInicial(
+                nome = nome,
+                fotoUrl = fotoUrl,
+                modifier = if (onInfoClick != null) Modifier.clickable { onInfoClick() } else Modifier
+            )
 
-                Spacer(modifier = Modifier.width(12.dp))
-            } else {
-                // Sem avatar, o nome fica alinhado com a margem interna do card
-                Spacer(modifier = Modifier.width(8.dp))
-            }
+            Spacer(modifier = Modifier.width(12.dp))
 
             Text(
-                text = crismando.nome,
+                text = nome,
                 modifier = Modifier.weight(1f),
                 style = if (selecionado)
                     MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -142,7 +132,7 @@ fun CardPresencaCrismando(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "Detalhes de ${crismando.nome}",
+                        contentDescription = "Detalhes de $nome",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )

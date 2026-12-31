@@ -16,8 +16,14 @@ interface VendedorDao {
     @Query("SELECT * FROM vendedores")
     fun getAllVendedores(): Flow<List<Vendedor>>
 
+    @Query("SELECT * FROM vendedores")
+    fun buscarTodosStatic(): List<Vendedor>
+
     @Query("DELETE FROM vendedores WHERE tipo = 'CRISMANDO'")
     fun deletarVendedoresCRISMANDO()
+
+    @Query("DELETE FROM vendedores WHERE tipo = 'EXTERNO'")
+    fun deletarVendedoresExternos()
 
     @Query("DELETE FROM vendedores WHERE vendedorId = :vendedorId")
     fun deletarVendedorPorId(vendedorId: Long)

@@ -1,0 +1,379 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 12,
+    "identityHash": "2cd816afbed81a24335e1d35c70091b1",
+    "entities": [
+      {
+        "tableName": "crismandos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`crismandoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `dataNascimento` TEXT, `cpf` TEXT, `celular` TEXT, `fotoUrl` TEXT, `genero` TEXT, `cidadeNascimento` TEXT, `estadoNascimento` TEXT, `paisNascimento` TEXT, `endereco` TEXT, `cep` TEXT, `cidadeAtual` TEXT, `nomePai` TEXT, `nomeMae` TEXT, `relacionamentoResponsavel` TEXT, `celularResponsavel` TEXT, `isBatizado` INTEGER NOT NULL, `batizadoNaDiocese` INTEGER NOT NULL, `paroquiaBatismo` TEXT, `cidadeBatismo` TEXT, `certidaoBatismoEntregue` INTEGER NOT NULL, `certidaoBatismoUrl` TEXT, `temPrimeiraComunhao` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "crismandoId",
+            "columnName": "crismandoId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataNascimento",
+            "columnName": "dataNascimento",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cpf",
+            "columnName": "cpf",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "celular",
+            "columnName": "celular",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "fotoUrl",
+            "columnName": "fotoUrl",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "genero",
+            "columnName": "genero",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cidadeNascimento",
+            "columnName": "cidadeNascimento",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "estadoNascimento",
+            "columnName": "estadoNascimento",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "paisNascimento",
+            "columnName": "paisNascimento",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "endereco",
+            "columnName": "endereco",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cep",
+            "columnName": "cep",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cidadeAtual",
+            "columnName": "cidadeAtual",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "nomePai",
+            "columnName": "nomePai",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "nomeMae",
+            "columnName": "nomeMae",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "relacionamentoResponsavel",
+            "columnName": "relacionamentoResponsavel",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "celularResponsavel",
+            "columnName": "celularResponsavel",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isBatizado",
+            "columnName": "isBatizado",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batizadoNaDiocese",
+            "columnName": "batizadoNaDiocese",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paroquiaBatismo",
+            "columnName": "paroquiaBatismo",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cidadeBatismo",
+            "columnName": "cidadeBatismo",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "certidaoBatismoEntregue",
+            "columnName": "certidaoBatismoEntregue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "certidaoBatismoUrl",
+            "columnName": "certidaoBatismoUrl",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "temPrimeiraComunhao",
+            "columnName": "temPrimeiraComunhao",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "crismandoId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_crismandos_cpf",
+            "unique": true,
+            "columnNames": [
+              "cpf"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_crismandos_cpf` ON `${TABLE_NAME}` (`cpf`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "presencas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`crismandoId` INTEGER NOT NULL, `data` TEXT NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`crismandoId`, `data`))",
+        "fields": [
+          {
+            "fieldPath": "crismandoId",
+            "columnName": "crismandoId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "crismandoId",
+            "data"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "vendedores",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`vendedorId` INTEGER NOT NULL, `tipo` TEXT NOT NULL, `nomeExterno` TEXT, `colaboradorId` INTEGER, PRIMARY KEY(`vendedorId`), FOREIGN KEY(`colaboradorId`) REFERENCES `colaboradores`(`colaboradorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "vendedorId",
+            "columnName": "vendedorId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipo",
+            "columnName": "tipo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nomeExterno",
+            "columnName": "nomeExterno",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "colaboradorId",
+            "columnName": "colaboradorId",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "vendedorId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vendedores_colaboradorId",
+            "unique": true,
+            "columnNames": [
+              "colaboradorId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_vendedores_colaboradorId` ON `${TABLE_NAME}` (`colaboradorId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "colaboradores",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "colaboradorId"
+            ],
+            "referencedColumns": [
+              "colaboradorId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "rifas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`numero` INTEGER NOT NULL, `bloco` INTEGER NOT NULL, `vendedorId` INTEGER, `estaPaga` INTEGER NOT NULL, `nomeComprador` TEXT, PRIMARY KEY(`numero`), FOREIGN KEY(`vendedorId`) REFERENCES `vendedores`(`vendedorId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "numero",
+            "columnName": "numero",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bloco",
+            "columnName": "bloco",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vendedorId",
+            "columnName": "vendedorId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "estaPaga",
+            "columnName": "estaPaga",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nomeComprador",
+            "columnName": "nomeComprador",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "numero"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_rifas_vendedorId",
+            "unique": false,
+            "columnNames": [
+              "vendedorId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rifas_vendedorId` ON `${TABLE_NAME}` (`vendedorId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "vendedores",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "vendedorId"
+            ],
+            "referencedColumns": [
+              "vendedorId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "colaboradores",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`colaboradorId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `celular` TEXT, `email` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "colaboradorId",
+            "columnName": "colaboradorId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "celular",
+            "columnName": "celular",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "colaboradorId"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2cd816afbed81a24335e1d35c70091b1')"
+    ]
+  }
+}

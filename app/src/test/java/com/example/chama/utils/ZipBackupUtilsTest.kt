@@ -9,7 +9,6 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,242 +44,120 @@ class ZipBackupUtilsTest {
         every { mockContext.contentResolver } returns mockContentResolver
     }
 
-    @Test
-    fun `criarZipBackup deve compactar dados csv e fotos locais com chaves corretas`() = runBlocking {
-        // Cria uma foto simulada no disco temporário
-        val fotoSimulada = tempFolder.newFile("foto_origem.jpg").apply {
-            writeBytes("conteudo_binario_foto".toByteArray())
-        }
-
-        val conteudoCsv = "Nome,FotoUrl,BlocosRifa\nLucas,${fotoSimulada.absolutePath},1"
-        val chaveUnica = "fa2d2716"
-        val crismandos = listOf(
-            Triple(chaveUnica, "Lucas", fotoSimulada.absolutePath)
-        )
-
-        val zipGerado = ZipBackupUtils.criarZipBackup(mockContext, conteudoCsv, crismandos)
-
-        assertTrue("O arquivo ZIP deve existir", zipGerado.exists())
-        assertTrue("O arquivo ZIP não deve estar vazio", zipGerado.length() > 0)
-
-        // Inspeciona os arquivos contidos dentro do pacote compactado
-        val entradasEncontradas = mutableListOf<String>()
-        ZipInputStream(FileInputStream(zipGerado)).use { zis ->
+    private fun entradas(zip: File): List<String> {
+        val nomes = mutableListOf<String>()
+        ZipInputStream(FileInputStream(zip)).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
-                entradasEncontradas.add(entry.name)
-                zis.closeEntry()
+                nomes.add(entry.name)
                 entry = zis.nextEntry
             }
         }
+        return nomes
+    }
 
-        assertTrue("Deve conter dados.csv na raiz", entradasEncontradas.contains("dados.csv"))
-        assertTrue(
-            "Deve conter a foto na pasta fotos/ com a chave correta",
-            entradasEncontradas.contains("fotos/perfil_$chaveUnica.jpg")
-        )
+    private fun uriPara(zip: File): Uri {
+        val uri = mockk<Uri>()
+        every { mockContentResolver.openInputStream(uri) } answers { FileInputStream(zip) }
+        return uri
     }
 
     @Test
-    fun `criarZipBackup deve ignorar referencias de foto nulas, vazias, em branco ou inexistentes`() = runBlocking {
-        val conteudoCsv = "Nome,FotoUrl\nJoão,"
-        val crismandos = listOf(
-            Triple("c1", "João", null),
-            Triple("c2", "Maria", ""),
-            Triple("c3", "Pedro", "   "),
-            Triple("c4", "Ana", "/caminho/arquivo/inexistente.jpg")
+    fun `criarZip grava textos na raiz e fotos locais`() = runBlocking {
+        val foto = tempFolder.newFile("foto.jpg").apply { writeText("pixels") }
+
+        val zip = ZipBackupUtils.criarZip(
+            mockContext,
+            textos = mapOf("manifest.json" to "{}", "crismandos.csv" to "crismandoId,nome\n1,Ana"),
+            fotos = mapOf("fotos/crismando_1.jpg" to foto.absolutePath)
         )
 
-        val zipGerado = ZipBackupUtils.criarZipBackup(mockContext, conteudoCsv, crismandos)
-
-        val entradasEncontradas = mutableListOf<String>()
-        ZipInputStream(FileInputStream(zipGerado)).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                entradasEncontradas.add(entry.name)
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-
-        assertEquals(1, entradasEncontradas.size)
-        assertTrue(entradasEncontradas.contains("dados.csv"))
+        assertTrue(zip.exists())
+        assertEquals(listOf("manifest.json", "crismandos.csv", "fotos/crismando_1.jpg"), entradas(zip))
     }
 
     @Test
-    fun `criarZipBackup deve incluir fotos vindas de content Uri`() = runBlocking {
+    fun `criarZip ignora fotos em branco, inexistentes ou inacessiveis`() = runBlocking {
+        val zip = ZipBackupUtils.criarZip(
+            mockContext,
+            textos = mapOf("a.csv" to "x"),
+            fotos = mapOf(
+                "fotos/crismando_1.jpg" to "",
+                "fotos/crismando_2.jpg" to "   ",
+                "fotos/crismando_3.jpg" to "/caminho/inexistente.jpg",
+                "fotos/crismando_4.jpg" to "http://127.0.0.1:65535/foto.jpg"
+            )
+        )
+
+        assertEquals(listOf("a.csv"), entradas(zip))
+    }
+
+    @Test
+    fun `criarZip inclui fotos vindas de content Uri`() = runBlocking {
         mockkStatic(Uri::class)
         try {
-            val contentUriStr = "content://media/external/images/media/99"
+            val contentUri = "content://media/external/images/media/99"
             val mockUri = mockk<Uri>()
-            every { Uri.parse(contentUriStr) } returns mockUri
-            every { mockContentResolver.openInputStream(mockUri) } answers {
-                ByteArrayInputStream("conteudo_content_uri".toByteArray())
-            }
+            every { Uri.parse(contentUri) } returns mockUri
+            every { mockContentResolver.openInputStream(mockUri) } answers { ByteArrayInputStream("img".toByteArray()) }
 
-            val conteudoCsv = "Nome,FotoUrl\nFotoContent,$contentUriStr"
-            val crismandos = listOf(
-                Triple("chave_content", "FotoContent", contentUriStr)
-            )
+            val zip = ZipBackupUtils.criarZip(mockContext, mapOf("a.csv" to "x"), mapOf("fotos/crismando_9.jpg" to contentUri))
 
-            val zipGerado = ZipBackupUtils.criarZipBackup(mockContext, conteudoCsv, crismandos)
-
-            val entradasEncontradas = mutableListOf<String>()
-            ZipInputStream(FileInputStream(zipGerado)).use { zis ->
-                var entry = zis.nextEntry
-                while (entry != null) {
-                    entradasEncontradas.add(entry.name)
-                    zis.closeEntry()
-                    entry = zis.nextEntry
-                }
-            }
-
-            assertTrue(entradasEncontradas.contains("fotos/perfil_chave_content.jpg"))
+            assertTrue(entradas(zip).contains("fotos/crismando_9.jpg"))
         } finally {
             unmockkStatic(Uri::class)
         }
     }
 
     @Test
-    fun `criarZipBackup deve sobrescrever arquivo zip antigo se ja existir no cacheDir`() = runBlocking {
-        val zipAntigo = File(cacheDir, "backup_geral_chama.zip").apply {
-            writeText("conteudo_antigo_invalido")
-        }
-        assertTrue(zipAntigo.exists())
+    fun `criarZip sobrescreve zip antigo com o mesmo nome`() = runBlocking {
+        File(cacheDir, "backup_teste.zip").writeText("lixo")
 
-        val zipNovo = ZipBackupUtils.criarZipBackup(mockContext, "Nome\nTeste", emptyList())
+        val zip = ZipBackupUtils.criarZip(mockContext, mapOf("a.csv" to "x"), nomeArquivo = "backup_teste.zip")
 
-        assertTrue(zipNovo.exists())
-        val entradasEncontradas = mutableListOf<String>()
-        ZipInputStream(FileInputStream(zipNovo)).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                entradasEncontradas.add(entry.name)
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-        assertTrue(entradasEncontradas.contains("dados.csv"))
+        assertEquals(listOf("a.csv"), entradas(zip))
     }
 
     @Test
-    fun `criarZipBackup deve ignorar foto com URL http inacessivel sem lancar excecao`() = runBlocking {
-        val httpUrl = "http://127.0.0.1:65535/foto.jpg"
-        val crismandos = listOf(
-            Triple("chave_http", "HttpUser", httpUrl)
+    fun `lerZip devolve textos da raiz e extrai fotos`() = runBlocking {
+        val foto = tempFolder.newFile("avatar.jpg").apply { writeText("pixels_da_imagem") }
+        val zip = ZipBackupUtils.criarZip(
+            mockContext,
+            textos = mapOf("manifest.json" to "{\"a\":1}", "crismandos.csv" to "crismandoId,nome\n1,Ana Júlia"),
+            fotos = mapOf("fotos/crismando_1.jpg" to foto.absolutePath)
         )
 
-        val zipGerado = ZipBackupUtils.criarZipBackup(mockContext, "Nome\nHttpUser", crismandos)
+        val conteudo = ZipBackupUtils.lerZip(mockContext, uriPara(zip))
 
-        assertTrue(zipGerado.exists())
-        val entradasEncontradas = mutableListOf<String>()
-        ZipInputStream(FileInputStream(zipGerado)).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                entradasEncontradas.add(entry.name)
-                zis.closeEntry()
-                entry = zis.nextEntry
+        assertEquals("crismandoId,nome\n1,Ana Júlia", conteudo.textos["crismandos.csv"])
+        assertEquals("{\"a\":1}", conteudo.textos["manifest.json"])
+        val restaurada = File(conteudo.fotos.getValue("fotos/crismando_1.jpg"))
+        assertEquals(File(filesDir, ZipBackupUtils.PASTA_FOTOS_APP), restaurada.parentFile)
+        assertEquals("pixels_da_imagem", restaurada.readText())
+    }
+
+    @Test
+    fun `lerZip ignora diretorios, subpastas e arquivos que nao sao csv ou json`() {
+        val zip = tempFolder.newFile("misto.zip")
+        ZipOutputStream(zip.outputStream()).use { zos ->
+            listOf("fotos/", "dados.csv", "relatorio.pdf", "outra/coisa.csv", "fotos/perfil_k1.jpg").forEach { nome ->
+                zos.putNextEntry(ZipEntry(nome))
+                if (!nome.endsWith("/")) zos.write("conteudo".toByteArray())
+                zos.closeEntry()
             }
         }
-        assertTrue(entradasEncontradas.contains("dados.csv"))
-        assertFalse(entradasEncontradas.contains("fotos/perfil_chave_http.jpg"))
-    }
 
-    @Test
-    fun `descompactarZipBackup deve extrair csv e fotos mapeando as chaves unicas`() = runBlocking {
-        // 1. Prepara e gera um ZIP prévio com CSV e foto
-        val fotoOrigem = tempFolder.newFile("avatar.jpg").apply {
-            writeText("pixels_da_imagem")
-        }
-        val chaveEsperada = "abc12345"
-        val csvOriginal = "Nome,DataNascimento\nMaria,2011-05-10"
+        val conteudo = ZipBackupUtils.lerZip(mockContext, uriPara(zip))
 
-        val zipFile = ZipBackupUtils.criarZipBackup(
-            context = mockContext,
-            conteudoCsv = csvOriginal,
-            crismandosComFoto = listOf(Triple(chaveEsperada, "Maria", fotoOrigem.absolutePath))
-        )
-
-        val mockUri = mockk<Uri>()
-        every { mockContentResolver.openInputStream(mockUri) } answers { FileInputStream(zipFile) }
-
-        // 2. Executa a descompactação
-        val (csvExtraido, mapaFotos) = ZipBackupUtils.descompactarZipBackup(mockContext, mockUri)
-
-        // 3. Validações
-        assertTrue("Arquivo CSV extraído deve existir", csvExtraido.exists())
-        assertEquals(csvOriginal, csvExtraido.readText(Charsets.UTF_8))
-
-        assertTrue("Mapa deve conter a chave unica da foto", mapaFotos.containsKey(chaveEsperada))
-        val caminhoNovaFoto = mapaFotos[chaveEsperada]
-        val arquivoFotoRestaurada = File(caminhoNovaFoto!!)
-        assertTrue("O arquivo físico restaurado deve existir no filesDir", arquivoFotoRestaurada.exists())
-        assertEquals("pixels_da_imagem", arquivoFotoRestaurada.readText())
-    }
-
-    @Test
-    fun `descompactarZipBackup deve ignorar diretorios, arquivos irrelevantes e chaves em branco`() = runBlocking {
-        val zipCompleto = tempFolder.newFile("zip_test.zip")
-        ZipOutputStream(zipCompleto.outputStream()).use { zos ->
-            // dados.csv
-            zos.putNextEntry(ZipEntry("dados.csv"))
-            zos.write("Nome\nCarlos".toByteArray())
-            zos.closeEntry()
-
-            // entrada que é um diretório fotos/
-            zos.putNextEntry(ZipEntry("fotos/"))
-            zos.closeEntry()
-
-            // foto válida
-            zos.putNextEntry(ZipEntry("fotos/perfil_k123.jpg"))
-            zos.write("foto_bytes".toByteArray())
-            zos.closeEntry()
-
-            // foto com chave em branco (ex: perfil_.jpg)
-            zos.putNextEntry(ZipEntry("fotos/perfil_.jpg"))
-            zos.write("foto_sem_chave".toByteArray())
-            zos.closeEntry()
-
-            // outro arquivo irrelevante na raiz
-            zos.putNextEntry(ZipEntry("relatorio.pdf"))
-            zos.write("pdf_bytes".toByteArray())
-            zos.closeEntry()
-        }
-
-        val mockUri = mockk<Uri>()
-        every { mockContentResolver.openInputStream(mockUri) } answers { FileInputStream(zipCompleto) }
-
-        val (csvFile, mapaFotos) = ZipBackupUtils.descompactarZipBackup(mockContext, mockUri)
-
-        assertTrue(csvFile.exists())
-        assertEquals("Nome\nCarlos", csvFile.readText())
-
-        assertEquals(1, mapaFotos.size)
-        assertTrue(mapaFotos.containsKey("k123"))
-        assertFalse(mapaFotos.containsKey(""))
+        assertEquals(setOf("dados.csv"), conteudo.textos.keys)
+        assertEquals(setOf("fotos/perfil_k1.jpg"), conteudo.fotos.keys)
     }
 
     @Test(expected = IllegalStateException::class)
-    fun `descompactarZipBackup deve lancar excecao se o arquivo dados csv nao existir no zip`() {
-        // Cria um ZIP corrompido/incompleto sem dados.csv
-        val zipInvalido = tempFolder.newFile("corrompido.zip")
-        ZipOutputStream(zipInvalido.outputStream()).use { zos ->
-            zos.putNextEntry(ZipEntry("outra_coisa.txt"))
-            zos.write("sem_csv".toByteArray())
-            zos.closeEntry()
-        }
-
-        val mockUri = mockk<Uri>()
-        every { mockContentResolver.openInputStream(mockUri) } answers { FileInputStream(zipInvalido) }
-
-        ZipBackupUtils.descompactarZipBackup(mockContext, mockUri)
-    }
-
-    @Test(expected = IllegalStateException::class)
-    fun `descompactarZipBackup deve lancar excecao quando openInputStream retornar nulo`() {
+    fun `lerZip lanca excecao quando nao consegue abrir o arquivo`() {
         val mockUri = mockk<Uri>()
         every { mockContentResolver.openInputStream(mockUri) } returns null
 
-        ZipBackupUtils.descompactarZipBackup(mockContext, mockUri)
+        ZipBackupUtils.lerZip(mockContext, mockUri)
     }
 }
