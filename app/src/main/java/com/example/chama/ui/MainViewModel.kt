@@ -235,15 +235,24 @@ class MainViewModel(
         crismandoDao.getAllCrismandos(),
         colaboradorDao.getAllColaboradores()
     ) { vendedores, crismandos, colaboradores ->
-        val nomePorColaborador = colaboradores.associate { it.colaboradorId to it.nome }
+        val colaboradorPorId = colaboradores.associateBy { it.colaboradorId }
         val listaV = vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }.map {
-            val nome = it.colaboradorId?.let(nomePorColaborador::get)
+            val colaborador = it.colaboradorId?.let(colaboradorPorId::get)
+            val nome = colaborador?.nome
                 ?: it.nomeExterno
                 ?: if (it.tipo == TipoVendedor.COLABORADOR) "Colaborador" else "Vendedor Externo"
-            PessoaVendedora(it.vendedorId, nome, it.tipo)
+            PessoaVendedora(it.vendedorId, nome, it.tipo, celular = colaborador?.celular ?: it.celularExterno)
         }
         val listaC = crismandos.map {
-            PessoaVendedora(it.crismandoId, it.nome, TipoVendedor.CRISMANDO)
+            // Crismando sem celular: a cobrança vai para o responsável
+            val proprio = it.celular?.ifBlank { null }
+            PessoaVendedora(
+                id = it.crismandoId,
+                nome = it.nome,
+                tipo = TipoVendedor.CRISMANDO,
+                celular = proprio ?: it.celularResponsavel?.ifBlank { null },
+                celularDoResponsavel = proprio == null && !it.celularResponsavel.isNullOrBlank()
+            )
         }
         (listaV + listaC).sortedBy { it.nome }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -261,6 +270,10 @@ class MainViewModel(
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val mapaVendedores: StateFlow<Map<Long, PessoaVendedora>> = listaVendedores
+        .map { lista -> lista.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val mapaNomeVendedores: StateFlow<Map<Long, String>> = listaVendedores
         .map { lista ->

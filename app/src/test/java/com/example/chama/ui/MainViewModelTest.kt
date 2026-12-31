@@ -301,6 +301,34 @@ class MainViewModelTest {
     }
 
     @Test
+    fun testListaVendedores_resolveCelularDeCadaTipo() = runTest {
+        crismandosFlow.value = listOf(
+            Crismando(crismandoId = 1L, nome = "Com Celular", celular = "11911112222", celularResponsavel = "11933334444"),
+            Crismando(crismandoId = 2L, nome = "Sem Celular", celular = null, celularResponsavel = "11955556666"),
+            Crismando(crismandoId = 3L, nome = "Sem Nada")
+        )
+        vendedoresFlow.value = listOf(
+            Vendedor(vendedorId = 10L, tipo = TipoVendedor.EXTERNO, nomeExterno = "Pedro", celularExterno = "21987654321"),
+            Vendedor(vendedorId = -5L, tipo = TipoVendedor.COLABORADOR, colaboradorId = 5L)
+        )
+        colaboradoresFlow.value = listOf(Colaborador(colaboradorId = 5L, nome = "Ana", celular = "11977778888"))
+
+        subscribeToFlows()
+        advanceUntilIdle()
+
+        val porId = viewModel.listaVendedores.value.associateBy { it.id }
+        assertEquals("11911112222", porId.getValue(1L).celular)
+        assertFalse(porId.getValue(1L).celularDoResponsavel)
+        // Crismando sem celular: usa o do responsável e marca isso
+        assertEquals("11955556666", porId.getValue(2L).celular)
+        assertTrue(porId.getValue(2L).celularDoResponsavel)
+        assertNull(porId.getValue(3L).celular)
+        assertFalse(porId.getValue(3L).celularDoResponsavel)
+        assertEquals("21987654321", porId.getValue(10L).celular)
+        assertEquals("11977778888", porId.getValue(-5L).celular)
+    }
+
+    @Test
     fun testListaRifasESelecaoRifa() = runTest {
         val rifa1 = Rifa(numero = 1, bloco = 1)
         val rifa2 = Rifa(numero = 2, bloco = 1)

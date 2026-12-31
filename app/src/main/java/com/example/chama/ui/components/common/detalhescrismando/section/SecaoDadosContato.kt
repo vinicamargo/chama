@@ -1,8 +1,6 @@
 package com.example.chama.ui.components.common.detalhescrismando.section
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
+import com.example.chama.utils.ContatoUtils
 
 private val VerdeWhatsApp = Color(0xFF25D366)
 
@@ -96,13 +95,9 @@ fun CardsContato(
     }
 }
 
-private fun ligar(context: Context, digitos: String) {
-    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$digitos")))
-}
+private fun ligar(context: Context, digitos: String) = ContatoUtils.ligar(context, digitos)
 
-private fun abrirWhatsApp(context: Context, digitos: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/55$digitos")))
-}
+private fun abrirWhatsApp(context: Context, digitos: String) = ContatoUtils.abrirWhatsApp(context, digitos)
 
 @Composable
 private fun LinhaContato(
