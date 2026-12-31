@@ -476,6 +476,36 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Define ou troca o vendedor do bloco (menu "Alterar vendedor" da tela de Rifas).
+     * Diferente de [vincularVendedorAoBloco], não recusa bloco ocupado: os pagamentos
+     * registrados ficam e só a devolução antiga é apagada. Trocar para o mesmo dono não faz nada.
+     */
+    fun trocarVendedorDoBloco(
+        bloco: Int,
+        novoVendedorId: Long,
+        onResultado: (VinculoBlocoResult) -> Unit = {}
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val ultimoBloco = rifaDao.getMaiorNumeroBloco()
+                if (bloco > ultimoBloco || ultimoBloco == 0) {
+                    withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoInexistente(ultimoBloco)) }
+                    return@launch
+                }
+
+                val dono = rifaDao.buscarDonoDoBloco(bloco)
+                if (dono?.vendedorId != novoVendedorId) {
+                    rifaDao.desfazerDevolucao(bloco) // devolução do dono antigo não vale para o novo
+                    rifaDao.vincularVendedorAoBloco(novoVendedorId, bloco)
+                }
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.ErroGenerico(e.localizedMessage ?: "Erro ao trocar vendedor")) }
+            }
+        }
+    }
+
     fun desvincularVendedorDoBloco(bloco: Int) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularVendedorDoBloco(bloco)

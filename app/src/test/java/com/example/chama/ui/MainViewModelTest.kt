@@ -988,6 +988,53 @@ class MainViewModelTest {
     }
 
     @Test
+    fun testTrocarVendedorDoBloco_blocoOcupado_trocaDonoMantendoPagamentos() = runTest {
+        coEvery { rifaDao.getMaiorNumeroBloco() } returns 5
+        coEvery {
+            rifaDao.buscarDonoDoBloco(3)
+        } returns com.example.chama.data.dao.BlocoDonoInfo(vendedorId = 99L, nomeVendedor = "Dono Antigo")
+
+        var resultado: VinculoBlocoResult? = null
+        viewModel.trocarVendedorDoBloco(3, 10L) { resultado = it }
+        advanceUntilIdle()
+
+        assertTrue(resultado is VinculoBlocoResult.Sucesso)
+        coVerify { rifaDao.desfazerDevolucao(3) }
+        coVerify { rifaDao.vincularVendedorAoBloco(10L, 3) }
+        // Pagamentos do bloco ficam como estavam
+        coVerify(exactly = 0) { rifaDao.atualizarPagamentoBloco(any(), any()) }
+        coVerify(exactly = 0) { rifaDao.atualizarPagamentoRifas(any(), any()) }
+        coVerify(exactly = 0) { rifaDao.desvincularVendedorDoBloco(any()) }
+    }
+
+    @Test
+    fun testTrocarVendedorDoBloco_mesmoDonoOuBlocoInexistente_naoAlteraNada() = runTest {
+        coEvery { rifaDao.getMaiorNumeroBloco() } returns 5
+        coEvery {
+            rifaDao.buscarDonoDoBloco(2)
+        } returns com.example.chama.data.dao.BlocoDonoInfo(vendedorId = 10L, nomeVendedor = "Dono 10")
+
+        var resMesmo: VinculoBlocoResult? = null
+        viewModel.trocarVendedorDoBloco(2, 10L) { resMesmo = it }
+        advanceUntilIdle()
+        assertTrue(resMesmo is VinculoBlocoResult.Sucesso)
+
+        var resInexistente: VinculoBlocoResult? = null
+        viewModel.trocarVendedorDoBloco(99, 10L) { resInexistente = it }
+        advanceUntilIdle()
+        assertTrue(resInexistente is VinculoBlocoResult.BlocoInexistente)
+
+        coVerify(exactly = 0) { rifaDao.vincularVendedorAoBloco(any(), any()) }
+        coVerify(exactly = 0) { rifaDao.desfazerDevolucao(any()) }
+
+        coEvery { rifaDao.buscarDonoDoBloco(4) } throws RuntimeException("Falha de IO simulada")
+        var resErro: VinculoBlocoResult? = null
+        viewModel.trocarVendedorDoBloco(4, 10L) { resErro = it }
+        advanceUntilIdle()
+        assertTrue(resErro is VinculoBlocoResult.ErroGenerico)
+    }
+
+    @Test
     fun testImportarBackupZip_comSacramentosCompletosEPresencaAlternativa() = runTest {
         val tempDir = Files.createTempDirectory("test_import_sacramentos").toFile()
         val zipFile = File(tempDir, "backup_sacramentos.zip")
