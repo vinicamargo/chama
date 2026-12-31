@@ -2,6 +2,7 @@ package com.example.chama.data.backup
 
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Genero
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
@@ -38,6 +39,9 @@ object BackupNormalizado {
     const val PRESENCAS_COLABORADORES = "presencas_colaboradores.csv"
     const val VENDEDORES = "vendedores.csv"
     const val RIFAS = "rifas.csv"
+
+    /** Desde o banco v15; backups antigos não têm o arquivo e restauram sem devoluções. */
+    const val DEVOLUCOES_BLOCO = "devolucoes_bloco.csv"
 
     const val PASTA_FOTOS = "fotos/"
 
@@ -118,6 +122,12 @@ object BackupNormalizado {
                 dados.rifas.sortedBy { it.numero }.map {
                     listOf(it.numero.toString(), it.bloco.toString(), it.vendedorId?.toString(), it.estaPaga.toString(), it.nomeComprador)
                 }
+            ),
+            DEVOLUCOES_BLOCO to csv(
+                listOf("bloco", "vendedorId", "data"),
+                dados.devolucoesBloco.sortedBy { it.bloco }.map {
+                    listOf(it.bloco.toString(), it.vendedorId.toString(), it.data)
+                }
             )
         )
 
@@ -134,6 +144,7 @@ object BackupNormalizado {
                 put(PRESENCAS_COLABORADORES, dados.presencasColaboradores.size)
                 put(VENDEDORES, dados.vendedores.size)
                 put(RIFAS, dados.rifas.size)
+                put(DEVOLUCOES_BLOCO, dados.devolucoesBloco.size)
             }
         }
 
@@ -257,6 +268,13 @@ object BackupNormalizado {
                     estaPaga = m.booleano("estaPaga", false),
                     nomeComprador = m.texto("nomeComprador")
                 )
+            },
+            devolucoesBloco = tabela(DEVOLUCOES_BLOCO).map { m ->
+                DevolucaoBloco(
+                    bloco = m.long("bloco").toInt(),
+                    vendedorId = m.long("vendedorId"),
+                    data = m.obrigatorio("data")
+                )
             }
         )
 
@@ -266,7 +284,8 @@ object BackupNormalizado {
             COLABORADORES to dados.colaboradores.size,
             PRESENCAS_COLABORADORES to dados.presencasColaboradores.size,
             VENDEDORES to dados.vendedores.size,
-            RIFAS to dados.rifas.size
+            RIFAS to dados.rifas.size,
+            DEVOLUCOES_BLOCO to dados.devolucoesBloco.size
         )
         manifest.contagens.forEach { (arquivo, esperado) ->
             val lido = lidas[arquivo] ?: return@forEach

@@ -86,4 +86,19 @@ class MigracoesTest {
         assertEquals(14, MIGRATION_13_14.endVersion)
         verify(exactly = 1) { db.execSQL("ALTER TABLE `vendedores` ADD COLUMN `celularExterno` TEXT") }
     }
+
+    @Test
+    fun migracao14Para15_criaTabelaDeDevolucoesDosBlocos() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_14_15.migrate(db)
+
+        assertEquals(14, MIGRATION_14_15.startVersion)
+        assertEquals(15, MIGRATION_14_15.endVersion)
+        verify(exactly = 1) {
+            db.execSQL(match {
+                it.startsWith("CREATE TABLE IF NOT EXISTS `devolucoes_bloco`") && "PRIMARY KEY(`bloco`)" in it
+            })
+        }
+    }
 }

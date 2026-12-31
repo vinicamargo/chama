@@ -15,6 +15,7 @@ import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.dao.PresencaColaboradorDao
 import com.example.chama.data.dao.PresencaDao
 import com.example.chama.data.dao.RifaDao
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
@@ -106,6 +107,7 @@ class MainViewModelTest {
         coEvery { presencaDao.buscarPresencasPorData(any()) } returns presencasPorDataFlow
         coEvery { vendedorDao.getAllVendedores() } returns vendedoresFlow
         coEvery { rifaDao.getRifas() } returns rifasFlow
+        coEvery { rifaDao.getDevolucoes() } returns kotlinx.coroutines.flow.flowOf(emptyList())
         coEvery { presencaDao.buscarTodasAsPresencas() } returns todasPresencasFlow
         coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns emptyList()
         coEvery { colaboradorDao.getAllColaboradores() } returns colaboradoresFlow
@@ -476,6 +478,29 @@ class MainViewModelTest {
         viewModel.desvincularVendedorDoBloco(3)
         advanceUntilIdle()
         coVerify(timeout = 2000) { rifaDao.desvincularVendedorDoBloco(3) }
+        coVerify(timeout = 2000) { rifaDao.desfazerDevolucao(3) }
+    }
+
+    @Test
+    fun testMarcarDevolucaoBloco_registraComVendedorAtualEDesfaz() = runTest {
+        rifasFlow.value = (11..20).map { Rifa(numero = it, bloco = 2, vendedorId = 7L) } +
+            (21..30).map { Rifa(numero = it, bloco = 3) }
+        advanceUntilIdle()
+
+        viewModel.marcarDevolucaoBloco(2, devolvido = true)
+        advanceUntilIdle()
+        coVerify(timeout = 2000) {
+            rifaDao.registrarDevolucao(DevolucaoBloco(bloco = 2, vendedorId = 7L, data = viewModel.dataDeHoje.toString()))
+        }
+
+        // Bloco sem vendedor: nada a devolver
+        viewModel.marcarDevolucaoBloco(3, devolvido = true)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { rifaDao.registrarDevolucao(match { it.bloco == 3 }) }
+
+        viewModel.marcarDevolucaoBloco(2, devolvido = false)
+        advanceUntilIdle()
+        coVerify(timeout = 2000) { rifaDao.desfazerDevolucao(2) }
     }
 
     @Test

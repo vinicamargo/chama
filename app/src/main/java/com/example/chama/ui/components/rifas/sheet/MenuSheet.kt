@@ -36,8 +36,14 @@ import com.example.chama.ui.components.rifas.PRECO_RIFA
 import com.example.chama.ui.components.rifas.formatarReais
 import com.example.chama.ui.components.rifas.mensagemCobranca
 import com.example.chama.utils.ContatoUtils
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 private val VerdeWhatsApp = Color(0xFF25D366)
+private val VerdeAcertado = Color(0xFF2E7D32)
+
+private fun formatarData(iso: String): String =
+    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrDefault(iso)
 
 @Composable
 fun MenuSheet(
@@ -47,7 +53,9 @@ fun MenuSheet(
     onAlternarIsPago: () -> Unit,
     rifaSelecionada: Rifa,
     rifasPagas: Int = 0,
-    totalRifas: Int = 10
+    totalRifas: Int = 10,
+    devolvidoEm: String? = null,
+    onAlternarDevolucao: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val mapaVendedores by viewModel.mapaVendedores.collectAsState()
@@ -75,6 +83,15 @@ fun MenuSheet(
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Bold
             )
+
+            if (vendedor != null && devolvidoEm != null && rifasPagas == totalRifas) {
+                Text(
+                    text = "Acertado: pago e devolvido",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = VerdeAcertado,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
 
             if (vendedor == null) {
                 Text(
@@ -119,6 +136,13 @@ fun MenuSheet(
                     else -> "$rifasPagas de $totalRifas rifas pagas"
                 },
                 onClick = onAlternarIsPago
+            )
+
+            MenuSheetItem(
+                titulo = if (devolvidoEm == null) "Marcar como devolvido" else "Desfazer devolução",
+                subtitulo = devolvidoEm?.let { "Devolvido em ${formatarData(it)}" }
+                    ?: "O bloco voltou para a coordenação (não muda os pagamentos)",
+                onClick = onAlternarDevolucao
             )
 
             if (pendentesDoVendedor.isNotEmpty()) {

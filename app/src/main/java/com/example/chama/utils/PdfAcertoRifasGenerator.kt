@@ -54,7 +54,7 @@ object PdfAcertoRifasGenerator {
 
         val topoTabela = MARGIN + 52f
         val linhasPorColuna = ((PAGE_HEIGHT - topoTabela - HEADER_HEIGHT - MARGIN) / ROW_HEIGHT).toInt()
-        val paginas = acerto.linhasComVendedor.chunked(linhasPorColuna * 2).ifEmpty { listOf(emptyList()) }
+        val paginas = acerto.linhasADevolver.chunked(linhasPorColuna * 2).ifEmpty { listOf(emptyList()) }
 
         paginas.forEachIndexed { indice, blocosDaPagina ->
             val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, indice + 1).create())
@@ -86,7 +86,11 @@ object PdfAcertoRifasGenerator {
         canvas.drawText("CHAMA • DEVOLUÇÃO DE BLOCOS DE RIFA", MARGIN, topo + 11f, textPaint)
 
         textPaint.apply { color = Color.DKGRAY; textSize = 8.5f; isFakeBoldText = false }
-        canvas.drawText("${acerto.blocosComVendedor} blocos com vendedores", MARGIN, topo + 23f, textPaint)
+        val devolvidos = acerto.blocosComVendedor - acerto.linhasADevolver.size
+        canvas.drawText(
+            "${acerto.linhasADevolver.size} blocos a devolver  •  $devolvidos já devolvidos (registrados no app, fora da lista)",
+            MARGIN, topo + 23f, textPaint,
+        )
 
         textPaint.textAlign = Paint.Align.RIGHT
         canvas.drawText("Gerado em: ${data.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}", PAGE_WIDTH - MARGIN, topo + 11f, textPaint)

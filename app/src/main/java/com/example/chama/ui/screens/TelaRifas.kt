@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.AssignmentReturned
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
@@ -99,6 +100,7 @@ fun TelaRifas(
 ) {
     val listaRifas by viewModel.listaRifas.collectAsState()
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
+    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
     val rifaSelecionada by viewModel.rifaSelecionada
 
     val context = LocalContext.current
@@ -121,15 +123,17 @@ fun TelaRifas(
         listaRifas.groupBy { it.bloco }.toList().sortedBy { it.first }
     }
 
-    var filtroStatus by rememberSaveable { mutableStateOf<StatusBloco?>(null) }
+    var filtroStatus by rememberSaveable { mutableStateOf<FiltroBloco?>(null) }
     var buscaBloco by rememberSaveable { mutableStateOf("") }
 
-    val contagemPorStatus = remember(blocos) {
-        blocos.groupingBy { statusDoBloco(it.second) }.eachCount()
+    val contagemPorFiltro = remember(blocos, blocosDevolvidos) {
+        FiltroBloco.entries.associateWith { filtro ->
+            blocos.count { (numBloco, rifas) -> blocoAtendeFiltro(filtro, rifas, numBloco in blocosDevolvidos) }
+        }
     }
-    val blocosFiltrados = remember(blocos, filtroStatus, buscaBloco, mapaNomeVendedores) {
+    val blocosFiltrados = remember(blocos, filtroStatus, buscaBloco, mapaNomeVendedores, blocosDevolvidos) {
         blocos.filter { (numBloco, rifas) ->
-            (filtroStatus == null || statusDoBloco(rifas) == filtroStatus) &&
+            blocoAtendeFiltro(filtroStatus, rifas, numBloco in blocosDevolvidos) &&
                 blocoCorrespondeBusca(
                     bloco = numBloco,
                     nomeVendedor = rifas.firstOrNull()?.vendedorId?.let { mapaNomeVendedores[it] },
@@ -231,7 +235,7 @@ fun TelaRifas(
                     item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
                         FiltrosRifas(
                             total = blocos.size,
-                            contagem = contagemPorStatus,
+                            contagem = contagemPorFiltro,
                             filtroStatus = filtroStatus,
                             onFiltroStatus = { filtroStatus = it },
                             busca = buscaBloco,
@@ -262,6 +266,7 @@ fun TelaRifas(
                             blocoNum = primeiraRifa.bloco,
                             rifas = rifasDoBloco,
                             nomeVendedor = primeiraRifa.vendedorId?.let { mapaNomeVendedores[it] },
+                            devolvido = primeiraRifa.bloco in blocosDevolvidos,
                             isSelecionado = isSelecionado,
                             onClick = {
                                 viewModel.selecionarRifa(primeiraRifa)
@@ -339,6 +344,12 @@ fun TelaRifas(
                                 onRemoverVendedor = { shouldShowRemovalDialog = true },
                                 onAlternarIsPago = { shouldShowAlternarPagamentoDialog = true },
                                 rifaSelecionada = rifa,
+                                devolvidoEm = blocosDevolvidos[rifa.bloco]?.data,
+                                onAlternarDevolucao = {
+                                    viewModel.marcarDevolucaoBloco(rifa.bloco, devolvido = rifa.bloco !in blocosDevolvidos)
+                                    showAcoesSheet = false
+                                    viewModel.selecionarRifa(null)
+                                },
                                 rifasPagas = listaRifas.count { it.bloco == rifa.bloco && it.estaPaga },
                                 totalRifas = listaRifas.count { it.bloco == rifa.bloco }
                             )
@@ -409,6 +420,32 @@ fun TelaRifas(
 }
 
 enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
+
+/**
+ * Filtros da grade: os quatro de pagamento e os dois de devolução física.
+ * Devolução é independente do pagamento, então um bloco pode aparecer em "Pagos" e em "A devolver".
+ */
+enum class FiltroBloco(val rotulo: String) {
+    LIVRES("Livres"),
+    PENDENTES("Pendentes"),
+    PARCIAIS("Parciais"),
+    PAGOS("Pagos"),
+    A_DEVOLVER("A devolver"),
+    DEVOLVIDOS("Devolvidos")
+}
+
+fun blocoAtendeFiltro(filtro: FiltroBloco?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
+    val comVendedor = rifas.any { it.vendedorId != null }
+    return when (filtro) {
+        null -> true
+        FiltroBloco.LIVRES -> statusDoBloco(rifas) == StatusBloco.LIVRE
+        FiltroBloco.PENDENTES -> statusDoBloco(rifas) == StatusBloco.PENDENTE
+        FiltroBloco.PARCIAIS -> statusDoBloco(rifas) == StatusBloco.PARCIAL
+        FiltroBloco.PAGOS -> statusDoBloco(rifas) == StatusBloco.PAGO
+        FiltroBloco.A_DEVOLVER -> comVendedor && !devolvido
+        FiltroBloco.DEVOLVIDOS -> comVendedor && devolvido
+    }
+}
 
 fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
     val pagas = rifas.count { it.estaPaga }
@@ -522,21 +559,13 @@ fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boo
     return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
 }
 
-private fun rotuloPlural(status: StatusBloco?): String = when (status) {
-    null -> "Todos"
-    StatusBloco.LIVRE -> "Livres"
-    StatusBloco.PENDENTE -> "Pendentes"
-    StatusBloco.PARCIAL -> "Parciais"
-    StatusBloco.PAGO -> "Pagos"
-}
-
 /** Busca + dropdown de status na mesma linha (mesmo padrão da tela de presenças). */
 @Composable
 fun FiltrosRifas(
     total: Int,
-    contagem: Map<StatusBloco, Int>,
-    filtroStatus: StatusBloco?,
-    onFiltroStatus: (StatusBloco?) -> Unit,
+    contagem: Map<FiltroBloco, Int>,
+    filtroStatus: FiltroBloco?,
+    onFiltroStatus: (FiltroBloco?) -> Unit,
     busca: String,
     onBusca: (String) -> Unit
 ) {
@@ -550,9 +579,9 @@ fun FiltrosRifas(
         CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
 
         DropdownFiltroCompacto(
-            opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
+            opcoes = listOf(null) + FiltroBloco.entries,
             selecionado = filtroStatus,
-            rotulo = ::rotuloPlural,
+            rotulo = { it?.rotulo ?: "Todos" },
             contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
             onSelecionar = onFiltroStatus
         )
@@ -566,7 +595,8 @@ fun BlocoGridItem(
     rifas: List<Rifa>,
     nomeVendedor: String?,
     isSelecionado: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    devolvido: Boolean = false
 ) {
     val status = statusDoBloco(rifas)
     val (containerColor, contentColor) = coresDoStatus(status)
@@ -579,6 +609,7 @@ fun BlocoGridItem(
         append("Bloco $blocoNum, rifas $inicio a $fim, ${rotuloDoStatus(status)}")
         if (status == StatusBloco.PARCIAL) append(", ${rifas.count { it.estaPaga }} de ${rifas.size} pagas")
         nomeVendedor?.let { append(", vendedor $it") }
+        if (devolvido) append(", devolvido")
     }
 
     Card(
@@ -601,6 +632,17 @@ fun BlocoGridItem(
         )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (devolvido) {
+                Icon(
+                    imageVector = Icons.Default.AssignmentReturned,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .size(12.dp)
+                )
+            }
             if (status == StatusBloco.PARCIAL) {
                 Text(
                     text = "${rifas.count { it.estaPaga }}/${rifas.size}",

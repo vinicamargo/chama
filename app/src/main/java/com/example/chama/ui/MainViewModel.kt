@@ -28,6 +28,8 @@ import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.utils.ModoPresenca
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Rifa
+import com.example.chama.data.entity.DevolucaoBloco
+import com.example.chama.data.entity.devolucoesValidas
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.utils.DateProvider
@@ -292,6 +294,11 @@ class MainViewModel(
     val listaRifas: StateFlow<List<Rifa>> = rifaDao.getRifas()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Blocos devolvidos por número, só as devoluções do vendedor atual de cada bloco. */
+    val blocosDevolvidos: StateFlow<Map<Int, DevolucaoBloco>> =
+        combine(rifaDao.getDevolucoes(), listaRifas) { devolucoes, rifas -> devolucoesValidas(devolucoes, rifas) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     var rifaSelecionada = mutableStateOf<Rifa?>(null)
         private set
 
@@ -400,6 +407,7 @@ class MainViewModel(
     fun excluirColaborador(colaborador: Colaborador) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularRifasDoVendedor(colaborador.vendedorId)
+            rifaDao.limparDevolucoesInvalidas()
             colaboradorDao.deletar(colaborador.colaboradorId)
         }
     }
@@ -451,6 +459,7 @@ class MainViewModel(
                 val dono = rifaDao.buscarDonoDoBloco(bloco)
                 when {
                     dono == null -> {
+                        rifaDao.desfazerDevolucao(bloco) // devolução antiga não vale para o novo vínculo
                         rifaDao.vincularVendedorAoBloco(vendedorId, bloco)
                         withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
                     }
@@ -470,6 +479,23 @@ class MainViewModel(
     fun desvincularVendedorDoBloco(bloco: Int) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularVendedorDoBloco(bloco)
+            rifaDao.desfazerDevolucao(bloco)
+        }
+    }
+
+    /**
+     * Marca (ou desfaz) a devolução física do bloco, sem mexer nos pagamentos.
+     * Bloco sem vendedor não tem o que devolver.
+     */
+    fun marcarDevolucaoBloco(bloco: Int, devolvido: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            if (!devolvido) {
+                rifaDao.desfazerDevolucao(bloco)
+                return@launch
+            }
+            val vendedorId = listaRifas.value.firstOrNull { it.bloco == bloco && it.vendedorId != null }?.vendedorId
+                ?: return@launch
+            rifaDao.registrarDevolucao(DevolucaoBloco(bloco, vendedorId, dataDeHoje.toString()))
         }
     }
 
@@ -498,6 +524,7 @@ class MainViewModel(
     fun excluirCrismando(crismandoId: Long) {
         viewModelScope.launch(ioDispatcher) {
             rifaDao.desvincularRifasDoVendedor(crismandoId)
+            rifaDao.limparDevolucoesInvalidas()
             presencaDao.deletarPresencasPorCrismando(crismandoId)
             vendedorDao.deletarVendedorPorId(crismandoId)
             crismandoDao.deletarCrismando(crismandoId)
@@ -542,6 +569,7 @@ class MainViewModel(
             }
 
             rifaDao.excluirUltimosBlocos(quantidadeBlocos)
+            rifaDao.limparDevolucoesInvalidas()
             withContext(Dispatchers.Main) {
                 onResultado(true, 0)
             }
@@ -1047,7 +1075,10 @@ class MainViewModel(
 
     /** Vincula os blocos ao vendedor e marca como pagas as rifas informadas que pertencem a eles. */
     private fun vincularBlocosEPagamentos(vendedorId: Long, blocos: List<Int>, rifasPagas: List<Int>) {
-        blocos.forEach { numBloco -> rifaDao.vincularVendedorAoBloco(vendedorId, numBloco) }
+        blocos.forEach { numBloco ->
+            rifaDao.desfazerDevolucao(numBloco)
+            rifaDao.vincularVendedorAoBloco(vendedorId, numBloco)
+        }
 
         val pagasDosBlocos = rifasPagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.distinct()
         if (pagasDosBlocos.isNotEmpty()) {
@@ -1105,7 +1136,9 @@ class MainViewModel(
         viewModelScope.launch(ioDispatcher) {
             // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
             val vendedores = vendedoresDoBanco.first().associateBy { it.id }
-            val acerto = montarAcertoRifas(rifaDao.getRifas().first(), vendedores)
+            val rifas = rifaDao.getRifas().first()
+            val devolvidos = devolucoesValidas(rifaDao.getDevolucoes().first(), rifas)
+            val acerto = montarAcertoRifas(rifas, vendedores, devolvidos)
             val pdfFile = PdfAcertoRifasGenerator.gerarPdf(context, acerto, dataDeHoje)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
 

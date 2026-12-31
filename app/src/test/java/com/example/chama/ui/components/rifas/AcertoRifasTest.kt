@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.rifas
 
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.utils.TipoVendedor
@@ -56,6 +57,23 @@ class AcertoRifasTest {
 
         assertEquals("Vendedor removido", acerto.linhas.single().vendedor)
         assertNull(acerto.linhas.single().celular)
+        assertEquals(10, acerto.rifasPendentes)
+    }
+
+    @Test
+    fun devolvidos_saemDaListaADevolver() {
+        val rifas = bloco(1, 7, pagas = (1..10).toSet()) + bloco(2, 7) + bloco(3, null)
+        val devolucoes = mapOf(
+            1 to DevolucaoBloco(1, 7L, "2026-12-20"),
+            2 to DevolucaoBloco(2, 99L, "2026-12-20") // de outro vendedor: não vale
+        )
+
+        val acerto = montarAcertoRifas(rifas, mapOf(7L to ana), devolucoes)
+
+        assertEquals("2026-12-20", acerto.linhas[0].devolvidoEm)
+        assertNull(acerto.linhas[1].devolvidoEm)
+        assertEquals(listOf(2), acerto.linhasADevolver.map { it.bloco })
+        // Devolução não mexe no dinheiro
         assertEquals(10, acerto.rifasPendentes)
     }
 

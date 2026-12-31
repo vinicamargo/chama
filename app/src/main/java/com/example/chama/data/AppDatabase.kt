@@ -15,6 +15,7 @@ import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
+import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.PresencaConverters
@@ -22,10 +23,10 @@ import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.Vendedor
 
 /** Versão atual do banco; também vai no manifest.json do backup. */
-const val VERSAO_BANCO = 14
+const val VERSAO_BANCO = 15
 
 @Database(
-    entities = [Crismando::class, Presenca::class, Vendedor::class, Rifa::class, Colaborador::class, PresencaColaborador::class],
+    entities = [Crismando::class, Presenca::class, Vendedor::class, Rifa::class, Colaborador::class, PresencaColaborador::class, DevolucaoBloco::class],
     version = VERSAO_BANCO,
     exportSchema = true
 )
@@ -52,7 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     dbName
                 )
-                    .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     // Só para versões antigas sem migração (anteriores à 11)
                     .fallbackToDestructiveMigration()
                     .build()
