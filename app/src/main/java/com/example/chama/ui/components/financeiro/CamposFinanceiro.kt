@@ -12,6 +12,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
@@ -108,19 +110,23 @@ fun CampoData(
                 override fun isSelectableYear(year: Int) = year <= ate.year
             }
         )
-        DatePickerDialog(
-            onDismissRequest = { aberto = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    estado.selectedDateMillis?.let {
-                        onAlterar(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                    }
-                    aberto = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { aberto = false }) { Text("Cancelar") } }
-        ) {
-            DatePicker(state = estado)
+        // O título do calendário usa headlineLarge, que no tema é a fonte decorativa em 42sp e
+        // quebra a data em duas linhas: aqui volta o estilo padrão do Material
+        MaterialTheme(typography = MaterialTheme.typography.copy(headlineLarge = Typography().headlineLarge)) {
+            DatePickerDialog(
+                onDismissRequest = { aberto = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        estado.selectedDateMillis?.let {
+                            onAlterar(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                        }
+                        aberto = false
+                    }) { Text("OK") }
+                },
+                dismissButton = { TextButton(onClick = { aberto = false }) { Text("Cancelar") } }
+            ) {
+                DatePicker(state = estado)
+            }
         }
     }
 }
