@@ -89,288 +89,278 @@ fun CardGraficoSacramentos(
         TipoFiltroLista.NENHUM -> emptyList()
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Cabeçalho e Seletor (Abas)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Vida Sacramental",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    if (filtroListaAtivo != TipoFiltroLista.NENHUM) {
-                        Text(
-                            text = "Ocultar lista",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = corDestaque,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { filtroListaAtivo = TipoFiltroLista.NENHUM }
-                                .padding(4.dp)
-                        )
-                    }
-                }
-
-                // Linha de Botões de Alternância (Filtros)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FiltroBotaoTab(
-                        texto = "Batismo",
-                        selecionado = abaSelecionada is TipoSacramentoGrafico.Batismo,
-                        corDestaque = corDestaque,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            abaSelecionada = TipoSacramentoGrafico.Batismo
-                            filtroListaAtivo = TipoFiltroLista.NENHUM
-                        }
-                    )
-                    FiltroBotaoTab(
-                        texto = "Certidão",
-                        selecionado = abaSelecionada is TipoSacramentoGrafico.Certidao,
-                        corDestaque = corDestaque,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            abaSelecionada = TipoSacramentoGrafico.Certidao
-                            filtroListaAtivo = TipoFiltroLista.NENHUM
-                        }
-                    )
-                    FiltroBotaoTab(
-                        texto = "Comunhão",
-                        selecionado = abaSelecionada is TipoSacramentoGrafico.Comunhao,
-                        corDestaque = corDestaque,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            abaSelecionada = TipoSacramentoGrafico.Comunhao
-                            filtroListaAtivo = TipoFiltroLista.NENHUM
-                        }
-                    )
-                }
-            }
-
-            if (abaSelecionada is TipoSacramentoGrafico.Certidao) {
-                Text(
-                    text = descricaoCertidao(resumo.foraDaConta),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-            // Conteúdo do Gráfico e Legendas
+    // Mesmo contêiner dos demais cards do Painel
+    CardPainelGrafico(modifier = modifier) {
+        // Cabeçalho e Seletor (Abas)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Estatísticas e Legendas (Lado Esquerdo - Ambas clicáveis)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Legenda SIM Clicável
-                    Box(
+                Text(
+                    text = "Vida Sacramental",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (filtroListaAtivo != TipoFiltroLista.NENHUM) {
+                    Text(
+                        text = "Ocultar lista",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = corDestaque,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (filtroListaAtivo == TipoFiltroLista.SIM) corDestaque.copy(alpha = 0.15f) else Color.Transparent)
-                            .clickable {
-                                filtroListaAtivo = if (filtroListaAtivo == TipoFiltroLista.SIM) TipoFiltroLista.NENHUM else TipoFiltroLista.SIM
-                            }
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { filtroListaAtivo = TipoFiltroLista.NENHUM }
                             .padding(4.dp)
-                    ) {
-                        LegendaItemGrafico(
-                            cor = corDestaque,
-                            titulo = "$rotuloSim (Ver ➔)",
-                            quantidade = quantidadeSim,
-                            porcentagem = porcentagemSim
-                        )
-                    }
-
-                    // Legenda NÃO Clicável
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (filtroListaAtivo == TipoFiltroLista.NAO) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f) else Color.Transparent)
-                            .clickable {
-                                filtroListaAtivo = if (filtroListaAtivo == TipoFiltroLista.NAO) TipoFiltroLista.NENHUM else TipoFiltroLista.NAO
-                            }
-                            .padding(4.dp)
-                    ) {
-                        LegendaItemGrafico(
-                            cor = MaterialTheme.colorScheme.outlineVariant,
-                            titulo = "$rotuloNao (Ver ➔)",
-                            quantidade = quantidadeNao,
-                            porcentagem = porcentagemNao
-                        )
-                    }
-                }
-
-                // Gráfico em Anel Proporcional Real (Donut Chart) (Lado Direito)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(start = 16.dp)
-                ) {
-                    val sweepAngleSim = (porcentagemSim / 100f) * 360f
-                    val sweepAngleNao = 360f - sweepAngleSim
-                    val corNao = MaterialTheme.colorScheme.outlineVariant
-
-                    Box(
-                        modifier = Modifier.size(100.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 14.dp.toPx()
-
-                            if (sweepAngleNao > 0f) {
-                                drawArc(
-                                    color = corNao,
-                                    startAngle = -90f + sweepAngleSim,
-                                    sweepAngle = sweepAngleNao,
-                                    useCenter = false,
-                                    style = Stroke(
-                                        width = strokeWidth,
-                                        cap = StrokeCap.Round
-                                    )
-                                )
-                            }
-                            if (sweepAngleSim > 0f) {
-                                drawArc(
-                                    color = corDestaque,
-                                    startAngle = -90f,
-                                    sweepAngle = sweepAngleSim,
-                                    useCenter = false,
-                                    style = Stroke(
-                                        width = strokeWidth,
-                                        cap = StrokeCap.Round
-                                    )
-                                )
-                            }
-                        }
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "${porcentagemSim.toInt()}%",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${resumo.base} total",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    )
                 }
             }
 
-            // Lista Expansível de Crismandos com base na seleção (SIM ou NÃO)
-            AnimatedVisibility(
-                visible = filtroListaAtivo != TipoFiltroLista.NENHUM,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+            // Linha de Botões de Alternância (Filtros)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
+                FiltroBotaoTab(
+                    texto = "Batismo",
+                    selecionado = abaSelecionada is TipoSacramentoGrafico.Batismo,
+                    corDestaque = corDestaque,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        abaSelecionada = TipoSacramentoGrafico.Batismo
+                        filtroListaAtivo = TipoFiltroLista.NENHUM
+                    }
+                )
+                FiltroBotaoTab(
+                    texto = "Certidão",
+                    selecionado = abaSelecionada is TipoSacramentoGrafico.Certidao,
+                    corDestaque = corDestaque,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        abaSelecionada = TipoSacramentoGrafico.Certidao
+                        filtroListaAtivo = TipoFiltroLista.NENHUM
+                    }
+                )
+                FiltroBotaoTab(
+                    texto = "Comunhão",
+                    selecionado = abaSelecionada is TipoSacramentoGrafico.Comunhao,
+                    corDestaque = corDestaque,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        abaSelecionada = TipoSacramentoGrafico.Comunhao
+                        filtroListaAtivo = TipoFiltroLista.NENHUM
+                    }
+                )
+            }
+        }
+
+        if (abaSelecionada is TipoSacramentoGrafico.Certidao) {
+            Text(
+                text = descricaoCertidao(resumo.foraDaConta),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+        // Conteúdo do Gráfico e Legendas
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Estatísticas e Legendas (Lado Esquerdo - Ambas clicáveis)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Legenda SIM Clicável
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (filtroListaAtivo == TipoFiltroLista.SIM) corDestaque.copy(alpha = 0.15f) else Color.Transparent)
+                        .clickable {
+                            filtroListaAtivo = if (filtroListaAtivo == TipoFiltroLista.SIM) TipoFiltroLista.NENHUM else TipoFiltroLista.SIM
+                        }
+                        .padding(4.dp)
                 ) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.padding(bottom = 6.dp)
+                    LegendaItemGrafico(
+                        cor = corDestaque,
+                        titulo = "$rotuloSim (Ver ➔)",
+                        quantidade = quantidadeSim,
+                        porcentagem = porcentagemSim
                     )
+                }
 
-                    val tituloLista = if (filtroListaAtivo == TipoFiltroLista.SIM) rotuloSim else rotuloNao
-                    Text(
-                        text = "Crismandos com status: $tituloLista",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (filtroListaAtivo == TipoFiltroLista.SIM) corDestaque else MaterialTheme.colorScheme.onSurfaceVariant
+                // Legenda NÃO Clicável
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (filtroListaAtivo == TipoFiltroLista.NAO) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f) else Color.Transparent)
+                        .clickable {
+                            filtroListaAtivo = if (filtroListaAtivo == TipoFiltroLista.NAO) TipoFiltroLista.NENHUM else TipoFiltroLista.NAO
+                        }
+                        .padding(4.dp)
+                ) {
+                    LegendaItemGrafico(
+                        cor = MaterialTheme.colorScheme.outlineVariant,
+                        titulo = "$rotuloNao (Ver ➔)",
+                        quantidade = quantidadeNao,
+                        porcentagem = porcentagemNao
                     )
+                }
+            }
 
-                    if (crismandosFiltrados.isEmpty()) {
-                        Text(
-                            text = "Nenhum crismando nesta categoria.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    } else {
-                        crismandosFiltrados.sortedBy { it.nome }.forEach { crismando ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onCrismandoClick(crismando) }
-                                    .padding(vertical = 6.dp, horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
-                                    if (!crismando.fotoUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = crismando.fotoUrl,
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+            // Gráfico em Anel Proporcional Real (Donut Chart) (Lado Direito)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(start = 16.dp)
+            ) {
+                val sweepAngleSim = (porcentagemSim / 100f) * 360f
+                val sweepAngleNao = 360f - sweepAngleSim
+                val corNao = MaterialTheme.colorScheme.outlineVariant
 
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                }
+                Box(
+                    modifier = Modifier.size(100.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeWidth = 14.dp.toPx()
 
-                                Text(
-                                    text = crismando.nome,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
+                        if (sweepAngleNao > 0f) {
+                            drawArc(
+                                color = corNao,
+                                startAngle = -90f + sweepAngleSim,
+                                sweepAngle = sweepAngleNao,
+                                useCenter = false,
+                                style = Stroke(
+                                    width = strokeWidth,
+                                    cap = StrokeCap.Round
                                 )
+                            )
+                        }
+                        if (sweepAngleSim > 0f) {
+                            drawArc(
+                                color = corDestaque,
+                                startAngle = -90f,
+                                sweepAngle = sweepAngleSim,
+                                useCenter = false,
+                                style = Stroke(
+                                    width = strokeWidth,
+                                    cap = StrokeCap.Round
+                                )
+                            )
+                        }
+                    }
 
-                                // Certidão pendente: atalho para cobrar a entrega pelo WhatsApp
-                                val contato = if (abaSelecionada is TipoSacramentoGrafico.Certidao &&
-                                    filtroListaAtivo == TipoFiltroLista.NAO
-                                ) contatoPreferencial(crismando) else null
-                                if (contato != null) {
-                                    BotaoWhatsAppPainel(
-                                        telefone = contato.telefone,
-                                        mensagem = mensagemCertidao(crismando.nome, contato.doResponsavel),
-                                        descricao = "WhatsApp sobre a certidão de ${crismando.nome}"
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${porcentagemSim.toInt()}%",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${resumo.base} total",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Lista Expansível de Crismandos com base na seleção (SIM ou NÃO)
+        AnimatedVisibility(
+            visible = filtroListaAtivo != TipoFiltroLista.NENHUM,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+
+                val tituloLista = if (filtroListaAtivo == TipoFiltroLista.SIM) rotuloSim else rotuloNao
+                Text(
+                    text = "Crismandos com status: $tituloLista",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (filtroListaAtivo == TipoFiltroLista.SIM) corDestaque else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (crismandosFiltrados.isEmpty()) {
+                    Text(
+                        text = "Nenhum crismando nesta categoria.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
+                    crismandosFiltrados.sortedBy { it.nome }.forEach { crismando ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onCrismandoClick(crismando) }
+                                .padding(vertical = 6.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (BuildConfig.FEATURE_FOTO_CRISMANDO) {
+                                if (!crismando.fotoUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = crismando.fotoUrl,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = "Ver detalhes",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(16.dp)
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
+
+                            Text(
+                                text = crismando.nome,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            // Certidão pendente: atalho para cobrar a entrega pelo WhatsApp
+                            val contato = if (abaSelecionada is TipoSacramentoGrafico.Certidao &&
+                                filtroListaAtivo == TipoFiltroLista.NAO
+                            ) contatoPreferencial(crismando) else null
+                            if (contato != null) {
+                                BotaoWhatsAppPainel(
+                                    telefone = contato.telefone,
+                                    mensagem = mensagemCertidao(crismando.nome, contato.doResponsavel),
+                                    descricao = "WhatsApp sobre a certidão de ${crismando.nome}"
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Ver detalhes",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
