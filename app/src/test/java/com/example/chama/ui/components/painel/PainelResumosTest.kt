@@ -103,6 +103,31 @@ class PainelResumosTest {
         assertEquals(0, f.pessoas.single().faltas)
     }
 
+    @Test
+    fun pontosPresencaEquipe_ultimosEncontrosEmOrdem() {
+        val encontros = (1..7).map { "2026-06-%02d".format(it) }.reversed()
+        val presencas = listOf(
+            PresencaColaborador(1, "2026-06-07", StatusPresenca.PRESENTE),
+            PresencaColaborador(2, "2026-06-07", StatusPresenca.NAO_INSCRITO),
+            PresencaColaborador(3, "2026-06-07", StatusPresenca.FALTA),
+            PresencaColaborador(1, "2026-06-01", StatusPresenca.PRESENTE) // fora dos 5 últimos
+        )
+        val pontos = pontosPresencaEquipe(totalColaboradores = 4, presencas = presencas, encontros = encontros)
+
+        assertEquals(listOf("2026-06-03", "2026-06-04", "2026-06-05", "2026-06-06", "2026-06-07"), pontos.map { it.dataIso })
+        assertEquals("07/06", pontos.last().dataFormatada)
+        assertEquals(2, pontos.last().quantidadePresentes)
+        assertEquals(50f, pontos.last().porcentagem, 0.001f)
+        assertEquals(0, pontos.first().quantidadePresentes)
+        assertTrue(pontosPresencaEquipe(0, emptyList(), listOf("2026-06-01")).single().porcentagem == 0f)
+    }
+
+    @Test
+    fun formatarDiaMes_dataInvalidaVoltaComoVeio() {
+        assertEquals("08/06", formatarDiaMes("2026-06-08"))
+        assertEquals("lixo", formatarDiaMes("lixo"))
+    }
+
     // ---------- Contato e mensagens ----------
 
     @Test

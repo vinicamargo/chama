@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.ui.components.rifas.formatarReais
 import com.example.chama.ui.screens.FiltroDevolucao
 import com.example.chama.ui.screens.StatusBloco
@@ -287,5 +288,36 @@ fun CardFrequenciaEquipe(
                 Text(if (expandido) "Ver menos" else "Ver todos (${frequencia.pessoas.size})")
             }
         }
+    }
+}
+
+/** Presença da equipe nos últimos encontros (quantos vieram em cada um). */
+@Composable
+fun CardPresencaEquipePorEncontro(
+    totalColaboradores: Int,
+    presencas: List<PresencaColaborador>,
+    encontros: List<String>,
+    modifier: Modifier = Modifier
+) {
+    if (totalColaboradores == 0 || encontros.isEmpty()) return
+
+    val pontos = remember(totalColaboradores, presencas, encontros) {
+        pontosPresencaEquipe(totalColaboradores, presencas, encontros)
+    }
+
+    CardPainelGrafico(modifier = modifier) {
+        Text(
+            text = "Presença por Encontro",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        GraficoBarrasFrequencia(
+            pontos = pontos,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(135.dp)
+        )
     }
 }

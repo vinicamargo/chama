@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
 import com.example.chama.ui.components.painel.CardFrequenciaEquipe
+import com.example.chama.ui.components.painel.CardPresencaEquipePorEncontro
 import com.example.chama.ui.components.painel.CardResumoRifasPainel
 import com.example.chama.ui.components.painel.calcularAlertas
 import com.example.chama.ui.components.painel.calcularFrequenciaEquipe
@@ -257,6 +258,12 @@ fun TelaPainelGerencial(
                             CardFrequenciaEquipe(
                                 frequencia = frequenciaEquipe,
                                 onColaboradorClick = { colaboradorDetalhesId = it.colaboradorId }
+                            )
+
+                            CardPresencaEquipePorEncontro(
+                                totalColaboradores = colaboradores.size,
+                                presencas = presencasColaboradores,
+                                encontros = datasAteHoje
                             )
                         }
 

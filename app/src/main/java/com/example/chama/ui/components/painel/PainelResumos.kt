@@ -9,6 +9,8 @@ import com.example.chama.ui.components.rifas.montarAcertoRifas
 import com.example.chama.ui.screens.CrismandoFaltasInfo
 import com.example.chama.ui.screens.StatusBloco
 import com.example.chama.ui.screens.statusDoBloco
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 // Resumos dos cards novos do Painel (alertas, rifas e equipe), testáveis fora da UI.
 
@@ -97,3 +99,23 @@ fun calcularFrequenciaEquipe(
     val geral = if (possivel > 0) pessoas.sumOf { it.presentes } * 100f / possivel else 100f
     return FrequenciaEquipe(geral, pessoas)
 }
+
+/** Barras dos últimos [quantidade] encontros: quantos da equipe vieram em cada um. */
+fun pontosPresencaEquipe(
+    totalColaboradores: Int,
+    presencas: List<PresencaColaborador>,
+    encontros: List<String>,
+    quantidade: Int = 5
+): List<PontoFrequencia> = encontros.sorted().takeLast(quantidade).map { data ->
+    val presentes = presencas.count { it.data == data && it.status.contaComoPresenca() }
+    PontoFrequencia(
+        dataIso = data,
+        dataFormatada = formatarDiaMes(data),
+        porcentagem = if (totalColaboradores > 0) presentes * 100f / totalColaboradores else 0f,
+        quantidadePresentes = presentes
+    )
+}
+
+/** "2026-06-08" → "08/06"; data inválida volta como veio. */
+internal fun formatarDiaMes(dataIso: String): String =
+    runCatching { LocalDate.parse(dataIso).format(DateTimeFormatter.ofPattern("dd/MM")) }.getOrDefault(dataIso)
