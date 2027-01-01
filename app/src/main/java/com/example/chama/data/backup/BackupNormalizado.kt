@@ -1,13 +1,18 @@
 package com.example.chama.data.backup
 
+import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.DevolucaoBloco
+import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.Genero
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.utils.TipoVendedor
 import kotlinx.serialization.json.Json
@@ -42,6 +47,12 @@ object BackupNormalizado {
 
     /** Desde o banco v15; backups antigos não têm o arquivo e restauram sem devoluções. */
     const val DEVOLUCOES_BLOCO = "devolucoes_bloco.csv"
+
+    /** Financeiro, desde o banco v16. Backup sem [CONTAS_FINANCEIRAS] restaura sem mexer no financeiro atual. */
+    const val CONTAS_FINANCEIRAS = "contas_financeiras.csv"
+    const val CAIXAS = "caixas.csv"
+    const val CATEGORIAS_FINANCEIRAS = "categorias_financeiras.csv"
+    const val MOVIMENTACOES = "movimentacoes.csv"
 
     const val PASTA_FOTOS = "fotos/"
 
@@ -130,6 +141,37 @@ object BackupNormalizado {
                 }
             )
         )
+        dados.financeiro?.let { f ->
+            tabelas[CONTAS_FINANCEIRAS] = csv(
+                listOf("contaId", "nome", "ativa"),
+                f.contas.sortedBy { it.contaId }.map { listOf(it.contaId.toString(), it.nome, it.ativa.toString()) }
+            )
+            tabelas[CAIXAS] = csv(
+                listOf("caixaId", "nome", "metaCentavos", "encerrado"),
+                f.caixas.sortedBy { it.caixaId }.map {
+                    listOf(it.caixaId.toString(), it.nome, it.metaCentavos?.toString(), it.encerrado.toString())
+                }
+            )
+            tabelas[CATEGORIAS_FINANCEIRAS] = csv(
+                listOf("categoriaId", "nome", "tipoPadrao", "caixaPadraoId", "ativa"),
+                f.categorias.sortedBy { it.categoriaId }.map {
+                    listOf(it.categoriaId.toString(), it.nome, it.tipoPadrao?.name, it.caixaPadraoId?.toString(), it.ativa.toString())
+                }
+            )
+            tabelas[MOVIMENTACOES] = csv(
+                listOf(
+                    "movimentacaoId", "data", "tipo", "valorCentavos", "contaId", "caixaId", "categoriaId",
+                    "descricao", "observacao", "transferenciaId", "canceladaEm", "motivoCancelamento", "atualizadaEm"
+                ),
+                f.movimentacoes.sortedBy { it.movimentacaoId }.map {
+                    listOf(
+                        it.movimentacaoId.toString(), it.data, it.tipo.name, it.valorCentavos.toString(),
+                        it.contaId.toString(), it.caixaId?.toString(), it.categoriaId?.toString(),
+                        it.descricao, it.observacao, it.transferenciaId, it.canceladaEm, it.motivoCancelamento, it.atualizadaEm
+                    )
+                }
+            )
+        }
 
         val manifest = buildJsonObject {
             put("formato", FORMATO)
@@ -145,6 +187,12 @@ object BackupNormalizado {
                 put(VENDEDORES, dados.vendedores.size)
                 put(RIFAS, dados.rifas.size)
                 put(DEVOLUCOES_BLOCO, dados.devolucoesBloco.size)
+                dados.financeiro?.let { f ->
+                    put(CONTAS_FINANCEIRAS, f.contas.size)
+                    put(CAIXAS, f.caixas.size)
+                    put(CATEGORIAS_FINANCEIRAS, f.categorias.size)
+                    put(MOVIMENTACOES, f.movimentacoes.size)
+                }
             }
         }
 
@@ -275,7 +323,49 @@ object BackupNormalizado {
                     vendedorId = m.long("vendedorId"),
                     data = m.obrigatorio("data")
                 )
-            }
+            },
+            financeiro = if (CONTAS_FINANCEIRAS !in arquivos) null else DadosFinanceiros(
+                contas = tabela(CONTAS_FINANCEIRAS).map { m ->
+                    ContaFinanceira(contaId = m.long("contaId"), nome = m.obrigatorio("nome"), ativa = m.booleano("ativa", true))
+                },
+                caixas = tabela(CAIXAS).map { m ->
+                    Caixa(
+                        caixaId = m.long("caixaId"),
+                        nome = m.obrigatorio("nome"),
+                        metaCentavos = m.texto("metaCentavos")?.trim()?.toLongOrNull(),
+                        encerrado = m.booleano("encerrado", false)
+                    )
+                },
+                categorias = tabela(CATEGORIAS_FINANCEIRAS).map { m ->
+                    CategoriaFinanceira(
+                        categoriaId = m.long("categoriaId"),
+                        nome = m.obrigatorio("nome"),
+                        tipoPadrao = m.texto("tipoPadrao")?.let { t -> TipoMovimentacao.entries.firstOrNull { it.name == t } },
+                        caixaPadraoId = m.texto("caixaPadraoId")?.trim()?.toLongOrNull(),
+                        ativa = m.booleano("ativa", true)
+                    )
+                },
+                movimentacoes = tabela(MOVIMENTACOES).map { m ->
+                    Movimentacao(
+                        movimentacaoId = m.long("movimentacaoId"),
+                        data = m.obrigatorio("data"),
+                        tipo = m.obrigatorio("tipo").let { t ->
+                            TipoMovimentacao.entries.firstOrNull { it.name == t }
+                                ?: throw BackupInvalidoException("Tipo de movimentação inválido: $t")
+                        },
+                        valorCentavos = m.long("valorCentavos"),
+                        contaId = m.long("contaId"),
+                        caixaId = m.texto("caixaId")?.trim()?.toLongOrNull(),
+                        categoriaId = m.texto("categoriaId")?.trim()?.toLongOrNull(),
+                        descricao = m.texto("descricao"),
+                        observacao = m.texto("observacao"),
+                        transferenciaId = m.texto("transferenciaId"),
+                        canceladaEm = m.texto("canceladaEm"),
+                        motivoCancelamento = m.texto("motivoCancelamento"),
+                        atualizadaEm = m.texto("atualizadaEm").orEmpty()
+                    )
+                }
+            )
         )
 
         val lidas = mapOf(
@@ -286,7 +376,14 @@ object BackupNormalizado {
             VENDEDORES to dados.vendedores.size,
             RIFAS to dados.rifas.size,
             DEVOLUCOES_BLOCO to dados.devolucoesBloco.size
-        )
+        ) + dados.financeiro?.let { f ->
+            mapOf(
+                CONTAS_FINANCEIRAS to f.contas.size,
+                CAIXAS to f.caixas.size,
+                CATEGORIAS_FINANCEIRAS to f.categorias.size,
+                MOVIMENTACOES to f.movimentacoes.size
+            )
+        }.orEmpty()
         manifest.contagens.forEach { (arquivo, esperado) ->
             val lido = lidas[arquivo] ?: return@forEach
             if (lido != esperado) {

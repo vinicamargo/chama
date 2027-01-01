@@ -2,6 +2,8 @@ package com.example.chama.data
 
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.chama.data.entity.CATEGORIAS_INICIAIS
+import com.example.chama.data.entity.CONTAS_INICIAIS
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -100,6 +102,30 @@ class MigracoesTest {
             db.execSQL(match {
                 it.startsWith("CREATE TABLE IF NOT EXISTS `devolucoes_bloco`") && "PRIMARY KEY(`bloco`)" in it
             })
+        }
+    }
+
+    @Test
+    fun migracao15Para16_criaTabelasDoFinanceiroComContasECategoriasIniciais() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_15_16.migrate(db)
+
+        assertEquals(15, MIGRATION_15_16.startVersion)
+        assertEquals(16, MIGRATION_15_16.endVersion)
+        verifyOrder {
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `contas_financeiras`") })
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `caixas`") })
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `categorias_financeiras`") && "ON DELETE SET NULL" in it })
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `movimentacoes`") && "ON DELETE RESTRICT" in it })
+        }
+        verify(exactly = CONTAS_INICIAIS.size) { db.execSQL(match { it.startsWith("INSERT INTO `contas_financeiras`") }, any()) }
+        verify(exactly = CATEGORIAS_INICIAIS.size) { db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras`") }, any()) }
+        verify {
+            db.execSQL(
+                match { it.startsWith("INSERT INTO `categorias_financeiras`") },
+                match<Array<Any?>> { it.contentEquals(arrayOf("Venda doces", "ENTRADA")) }
+            )
         }
     }
 

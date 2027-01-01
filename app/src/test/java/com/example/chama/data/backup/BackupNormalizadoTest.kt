@@ -1,13 +1,18 @@
 package com.example.chama.data.backup
 
+import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.DevolucaoBloco
 import com.example.chama.data.entity.Genero
+import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.utils.TipoVendedor
 import org.junit.Assert.assertEquals
@@ -204,5 +209,60 @@ class BackupNormalizadoTest {
         val linhas = BackupNormalizado.lerCsv("\uFEFFa,b\r\n\"x, \"\"y\"\"\",\"linha1\nlinha2\"\r\n1,\r\n")
 
         assertEquals(listOf(mapOf("a" to "x, \"y\"", "b" to "linha1\nlinha2"), mapOf("a" to "1", "b" to "")), linhas)
+    }
+
+    private val financeiro = DadosFinanceiros(
+        contas = listOf(ContaFinanceira(1L, "Nubank"), ContaFinanceira(2L, "Espécie", ativa = false)),
+        caixas = listOf(Caixa(1L, "Aparecida", metaCentavos = 720_000L), Caixa(2L, "Retiro", encerrado = true)),
+        categorias = listOf(
+            CategoriaFinanceira(1L, "Venda doces", TipoMovimentacao.ENTRADA, caixaPadraoId = 1L),
+            CategoriaFinanceira(2L, "Reembolso")
+        ),
+        movimentacoes = listOf(
+            Movimentacao(
+                movimentacaoId = 5L, data = "2026-03-01", tipo = TipoMovimentacao.ENTRADA, valorCentavos = 15_975L,
+                contaId = 2L, caixaId = 1L, categoriaId = 1L, descricao = "Doces, na missa", observacao = "Dinheiro",
+                atualizadaEm = "2026-03-01T10:00:00"
+            ),
+            Movimentacao(
+                movimentacaoId = 6L, data = "2026-03-02", tipo = TipoMovimentacao.SAIDA, valorCentavos = 1_000L,
+                contaId = 1L, transferenciaId = "t1", canceladaEm = "2026-03-03T09:00:00",
+                motivoCancelamento = "Lançado em dobro", atualizadaEm = "2026-03-03T09:00:00"
+            )
+        )
+    )
+
+    @Test
+    fun idaEVolta_preservaOFinanceiro() {
+        val arquivos = gerar(dados.copy(financeiro = financeiro))
+
+        val lido = BackupNormalizado.lerArquivos(arquivos)
+
+        assertEquals(financeiro, lido.financeiro)
+        assertEquals(2, BackupNormalizado.lerManifest(arquivos.getValue(BackupNormalizado.MANIFEST)).contagens[BackupNormalizado.MOVIMENTACOES])
+    }
+
+    @Test
+    fun backupSemFinanceiro_naoMexeNoFinanceiroAtual() {
+        // Backups anteriores ao banco v16 não têm os CSVs do financeiro: nulo faz a restauração manter o atual
+        val lido = BackupNormalizado.lerArquivos(gerar())
+
+        assertNull(lido.financeiro)
+    }
+
+    @Test
+    fun financeiroConsistente_removeReferenciasQuebradas() {
+        val quebrado = financeiro.copy(
+            caixas = emptyList(),
+            categorias = financeiro.categorias.take(1),
+            movimentacoes = financeiro.movimentacoes + Movimentacao(
+                movimentacaoId = 7L, data = "2026-03-04", tipo = TipoMovimentacao.ENTRADA, valorCentavos = 100L, contaId = 99L
+            )
+        ).consistente()
+
+        assertNull(quebrado.categorias.single().caixaPadraoId)
+        assertEquals(listOf(5L, 6L), quebrado.movimentacoes.map { it.movimentacaoId })
+        assertNull(quebrado.movimentacoes.first().caixaId)
+        assertEquals(1L, quebrado.movimentacoes.first().categoriaId)
     }
 }

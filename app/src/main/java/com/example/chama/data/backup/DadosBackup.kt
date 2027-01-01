@@ -1,8 +1,12 @@
 package com.example.chama.data.backup
 
+import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.Colaborador
+import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.DevolucaoBloco
+import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
@@ -16,7 +20,9 @@ data class DadosBackup(
     val presencasColaboradores: List<PresencaColaborador> = emptyList(),
     val vendedores: List<Vendedor> = emptyList(),
     val rifas: List<Rifa> = emptyList(),
-    val devolucoesBloco: List<DevolucaoBloco> = emptyList()
+    val devolucoesBloco: List<DevolucaoBloco> = emptyList(),
+    /** Nulo quando a origem não tem financeiro (backup anterior à v16, planilha): a restauração mantém o atual. */
+    val financeiro: DadosFinanceiros? = null
 ) {
     /**
      * Remove referências quebradas (ex: arquivo editado à mão) para a restauração
@@ -35,7 +41,31 @@ data class DadosBackup(
             vendedores = vendedoresValidos,
             rifas = rifasValidas,
             // Devolução só vale para o dono atual do bloco
-            devolucoesBloco = devolucoesBloco.filter { donoDoBloco[it.bloco] == it.vendedorId }
+            devolucoesBloco = devolucoesBloco.filter { donoDoBloco[it.bloco] == it.vendedorId },
+            financeiro = financeiro?.consistente()
+        )
+    }
+}
+
+data class DadosFinanceiros(
+    val contas: List<ContaFinanceira> = emptyList(),
+    val caixas: List<Caixa> = emptyList(),
+    val categorias: List<CategoriaFinanceira> = emptyList(),
+    val movimentacoes: List<Movimentacao> = emptyList()
+) {
+    /** Remove referências quebradas; movimentação sem conta não tem onde ficar e é descartada. */
+    fun consistente(): DadosFinanceiros {
+        val idsContas = contas.map { it.contaId }.toSet()
+        val idsCaixas = caixas.map { it.caixaId }.toSet()
+        val idsCategorias = categorias.map { it.categoriaId }.toSet()
+        return copy(
+            categorias = categorias.map { if (it.caixaPadraoId != null && it.caixaPadraoId !in idsCaixas) it.copy(caixaPadraoId = null) else it },
+            movimentacoes = movimentacoes.filter { it.contaId in idsContas }.map { m ->
+                m.copy(
+                    caixaId = m.caixaId?.takeIf { it in idsCaixas },
+                    categoriaId = m.categoriaId?.takeIf { it in idsCategorias }
+                )
+            }
         )
     }
 }
