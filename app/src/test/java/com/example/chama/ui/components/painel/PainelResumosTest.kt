@@ -104,6 +104,20 @@ class PainelResumosTest {
     }
 
     @Test
+    fun frequenciaEquipe_naoInscritoFicaForaDaConta() {
+        val dani = Colaborador(colaboradorId = 4, nome = "Dani")
+        val encontros = listOf("2026-06-01", "2026-06-08")
+        val presencas = listOf(
+            PresencaColaborador(4, "2026-06-01", StatusPresenca.NAO_INSCRITO),
+            PresencaColaborador(4, "2026-06-08", StatusPresenca.PRESENTE)
+        )
+        val f = calcularFrequenciaEquipe(listOf(dani), presencas, encontros)
+        assertEquals(0, f.pessoas.single().faltas)
+        assertEquals(100f, f.pessoas.single().porcentagemPresenca, 0.001f)
+        assertEquals(100f, f.porcentagemGeral, 0.001f)
+    }
+
+    @Test
     fun frequenciaEquipe_semEncontrosEhCemPorCento() {
         val f = calcularFrequenciaEquipe(listOf(Colaborador(colaboradorId = 1, nome = "Ana")), emptyList(), emptyList())
         assertEquals(100f, f.porcentagemGeral, 0.001f)
@@ -123,8 +137,9 @@ class PainelResumosTest {
 
         assertEquals(listOf("2026-06-03", "2026-06-04", "2026-06-05", "2026-06-06", "2026-06-07"), pontos.map { it.dataIso })
         assertEquals("07/06", pontos.last().dataFormatada)
-        assertEquals(2, pontos.last().quantidadePresentes)
-        assertEquals(50f, pontos.last().porcentagem, 0.001f)
+        // 4 na equipe, 1 "Não inscrito" fora da base: 1 presente de 3
+        assertEquals(1, pontos.last().quantidadePresentes)
+        assertEquals(100f / 3, pontos.last().porcentagem, 0.01f)
         assertEquals(0, pontos.first().quantidadePresentes)
         assertTrue(pontosPresencaEquipe(0, emptyList(), listOf("2026-06-01")).single().porcentagem == 0f)
     }

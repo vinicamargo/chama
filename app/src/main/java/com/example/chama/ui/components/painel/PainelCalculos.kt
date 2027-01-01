@@ -11,11 +11,35 @@ import java.time.temporal.ChronoUnit
 // Cálculos do Painel Gerencial, fora dos composables para poderem ser testados.
 // "Hoje" sempre vem de fora (viewModel.dataDeHoje), que permite simular a data em dev.
 
+/** Justificado conta como presença: é quem chegou atrasado e não é descontado por isso. */
+internal fun StatusPresenca.contaComoPresenca(): Boolean =
+    this == StatusPresenca.PRESENTE || this == StatusPresenca.JUSTIFICADO
+
 /**
- * Conta como presença tudo que não é falta: Justificado e Não Inscrito são casos de
- * quem chegou atrasado e não é descontado por isso.
+ * Não inscrito fica fora da conta: a pessoa ainda não era da turma naquele encontro
+ * (ex.: faltas abonadas de quem entrou depois). Não entra nem como presença nem como falta.
  */
-internal fun StatusPresenca.contaComoPresenca(): Boolean = this != StatusPresenca.FALTA
+internal fun StatusPresenca.foraDaConta(): Boolean = this == StatusPresenca.NAO_INSCRITO
+
+data class FrequenciaEncontro(
+    val presentes: Int,
+    val faltas: Int,
+    val porcentagem: Float
+)
+
+/**
+ * Frequência de um encontro: [totalPessoas] menos os "fora da conta" formam a base;
+ * quem não tem registro conta como falta. Base vazia dá 0%.
+ */
+fun frequenciaDoEncontro(totalPessoas: Int, statusDoDia: List<StatusPresenca>): FrequenciaEncontro {
+    val base = (totalPessoas - statusDoDia.count { it.foraDaConta() }).coerceAtLeast(0)
+    val presentes = statusDoDia.count { it.contaComoPresenca() }
+    return FrequenciaEncontro(
+        presentes = presentes,
+        faltas = (base - presentes).coerceAtLeast(0),
+        porcentagem = if (base > 0) presentes * 100f / base else 0f
+    )
+}
 
 /** Encontros com chamada até hoje (inclusive), ignorando datas inválidas. */
 fun encontrosAteHoje(diasComChamada: List<String>, hoje: LocalDate): List<String> =
@@ -29,19 +53,20 @@ data class MetricasGerais(
     val mediaFaltasPorEncontro: Float
 )
 
-/** Sem registro no dia conta como falta. Sem encontros ainda, a frequência é 100%. */
+/** Sem registro no dia conta como falta; Não inscrito sai da base. Sem nada a contar, a frequência é 100%. */
 fun calcularMetricasGerais(
     totalCrismandos: Int,
     presencas: List<Presenca>,
     encontros: List<String>
 ): MetricasGerais {
     val datas = encontros.toSet()
-    val totalPossivel = totalCrismandos * datas.size
-    val presentes = presencas.count { it.data in datas && it.status.contaComoPresenca() }
-    val faltas = (totalPossivel - presentes).coerceAtLeast(0)
+    val doPeriodo = presencas.filter { it.data in datas }
+    val base = (totalCrismandos * datas.size - doPeriodo.count { it.status.foraDaConta() }).coerceAtLeast(0)
+    val presentes = doPeriodo.count { it.status.contaComoPresenca() }
+    val faltas = (base - presentes).coerceAtLeast(0)
     return MetricasGerais(
         encontros = datas.size,
-        porcentagemPresenca = if (totalPossivel > 0) presentes * 100f / totalPossivel else 100f,
+        porcentagemPresenca = if (base > 0) presentes * 100f / base else 100f,
         mediaFaltasPorEncontro = if (datas.isNotEmpty()) faltas.toFloat() / datas.size else 0f
     )
 }
@@ -52,17 +77,17 @@ fun calcularFaltasPorCrismando(
     encontros: List<String>
 ): List<CrismandoFaltasInfo> {
     val datas = encontros.toSet()
-    val presentesPorCrismando = presencas
-        .filter { it.data in datas && it.status.contaComoPresenca() }
-        .groupingBy { it.crismandoId }
-        .eachCount()
+    val porCrismando = presencas.filter { it.data in datas }.groupBy { it.crismandoId }
     return crismandos.map { crismando ->
-        val presentes = presentesPorCrismando[crismando.crismandoId] ?: 0
+        val registros = porCrismando[crismando.crismandoId].orEmpty()
+        val presentes = registros.count { it.status.contaComoPresenca() }
+        // Encontros em que era da turma (os "Não inscrito" saem da conta)
+        val encontrosDaPessoa = (datas.size - registros.count { it.status.foraDaConta() }).coerceAtLeast(0)
         CrismandoFaltasInfo(
             crismando = crismando,
-            totalFaltas = (datas.size - presentes).coerceAtLeast(0),
+            totalFaltas = (encontrosDaPessoa - presentes).coerceAtLeast(0),
             totalPresentes = presentes,
-            porcentagemPresenca = if (datas.isNotEmpty()) presentes * 100f / datas.size else 100f
+            porcentagemPresenca = if (encontrosDaPessoa > 0) presentes * 100f / encontrosDaPessoa else 100f
         )
     }
 }

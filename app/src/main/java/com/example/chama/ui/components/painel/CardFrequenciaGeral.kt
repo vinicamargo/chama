@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Presenca
-import com.example.chama.data.entity.StatusPresenca
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,11 +91,9 @@ fun CardFrequenciaGeral(
     val metricasDia = remember(dataAtiva, todasPresencas, totalCrismandos) {
         if (dataAtiva == null) null
         else {
-            val presencasDoDia = todasPresencas.filter { it.data == dataAtiva }
-            val presentes = presencasDoDia.count { it.status != StatusPresenca.FALTA }
-            val faltas = (totalCrismandos - presentes).coerceAtLeast(0)
-            val porcentagem = if (totalCrismandos > 0) (presentes.toFloat() / totalCrismandos) * 100f else 0f
-            Triple(presentes, faltas, porcentagem)
+            // Mesma regra do painel todo: Não inscrito fica fora da base do encontro
+            val dia = frequenciaDoEncontro(totalCrismandos, todasPresencas.filter { it.data == dataAtiva }.map { it.status })
+            Triple(dia.presentes, dia.faltas, dia.porcentagem)
         }
     }
 
@@ -107,9 +104,9 @@ fun CardFrequenciaGeral(
                 .sorted()
                 .takeLast(5)
                 .map { dataStr ->
-                    val presencasDoDia = todasPresencas.filter { it.data == dataStr }
-                    val presentes = presencasDoDia.count { it.status != StatusPresenca.FALTA }
-                    val perc = if (totalCrismandos > 0) (presentes.toFloat() / totalCrismandos) * 100f else 0f
+                    val dia = frequenciaDoEncontro(totalCrismandos, todasPresencas.filter { it.data == dataStr }.map { it.status })
+                    val presentes = dia.presentes
+                    val perc = dia.porcentagem
                     val formatado = runCatching {
                         LocalDate.parse(dataStr).format(formatterDiaMes)
                     }.getOrDefault(dataStr)

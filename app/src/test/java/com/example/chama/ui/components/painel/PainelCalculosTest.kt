@@ -25,11 +25,48 @@ class PainelCalculosTest {
     }
 
     @Test
-    fun justificadoENaoInscrito_contamComoPresenca() {
-        assertTrue(StatusPresenca.JUSTIFICADO.contaComoPresenca())
-        assertTrue(StatusPresenca.NAO_INSCRITO.contaComoPresenca())
+    fun justificadoContaComoPresencaENaoInscritoFicaForaDaConta() {
         assertTrue(StatusPresenca.PRESENTE.contaComoPresenca())
+        assertTrue(StatusPresenca.JUSTIFICADO.contaComoPresenca())
+        assertEquals(false, StatusPresenca.NAO_INSCRITO.contaComoPresenca())
         assertEquals(false, StatusPresenca.FALTA.contaComoPresenca())
+
+        assertTrue(StatusPresenca.NAO_INSCRITO.foraDaConta())
+        assertEquals(false, StatusPresenca.FALTA.foraDaConta())
+    }
+
+    @Test
+    fun frequenciaDoEncontro_naoInscritoSaiDaBaseESemRegistroEhFalta() {
+        // 5 na turma: 2 presentes, 1 justificado, 1 não inscrito, 1 sem registro
+        val dia = frequenciaDoEncontro(
+            totalPessoas = 5,
+            statusDoDia = listOf(
+                StatusPresenca.PRESENTE, StatusPresenca.PRESENTE,
+                StatusPresenca.JUSTIFICADO, StatusPresenca.NAO_INSCRITO
+            )
+        )
+        assertEquals(3, dia.presentes)
+        assertEquals(1, dia.faltas)
+        assertEquals(75f, dia.porcentagem, 0.001f)
+
+        val todosNaoInscritos = frequenciaDoEncontro(1, listOf(StatusPresenca.NAO_INSCRITO))
+        assertEquals(0, todosNaoInscritos.faltas)
+        assertEquals(0f, todosNaoInscritos.porcentagem, 0.001f)
+    }
+
+    @Test
+    fun metricasGerais_naoInscritoSaiDaBase() {
+        // 2 crismandos x 2 encontros = 4; um "Não inscrito" deixa a base em 3
+        val encontros = listOf("2026-06-01", "2026-06-08")
+        val presencas = listOf(
+            Presenca(1, "2026-06-01", StatusPresenca.PRESENTE),
+            Presenca(1, "2026-06-08", StatusPresenca.PRESENTE),
+            Presenca(2, "2026-06-01", StatusPresenca.NAO_INSCRITO),
+            Presenca(2, "2026-06-08", StatusPresenca.PRESENTE)
+        )
+        val m = calcularMetricasGerais(totalCrismandos = 2, presencas = presencas, encontros = encontros)
+        assertEquals(100f, m.porcentagemPresenca, 0.001f)
+        assertEquals(0f, m.mediaFaltasPorEncontro, 0.001f)
     }
 
     @Test
@@ -67,9 +104,10 @@ class PainelCalculosTest {
         )
         val lista = calcularFaltasPorCrismando(listOf(crismando(1), crismando(2)), presencas, encontros)
 
-        assertEquals(2, lista[0].totalPresentes)
+        // 06-08 "Não inscrito" fica fora: 1 presença e 1 falta em 2 encontros
+        assertEquals(1, lista[0].totalPresentes)
         assertEquals(1, lista[0].totalFaltas)
-        assertEquals(200f / 3, lista[0].porcentagemPresenca, 0.01f)
+        assertEquals(50f, lista[0].porcentagemPresenca, 0.01f)
         assertEquals(0, lista[1].totalPresentes)
         assertEquals(3, lista[1].totalFaltas)
         assertEquals(0f, lista[1].porcentagemPresenca, 0.001f)

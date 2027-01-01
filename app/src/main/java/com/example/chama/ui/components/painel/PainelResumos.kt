@@ -82,28 +82,28 @@ data class FrequenciaEquipe(
     val pessoas: List<FrequenciaColaborador>
 )
 
-/** Ordenado por quem mais veio. Mesma regra dos crismandos: sem registro conta como falta; Justificado/Não inscrito contam como presença. */
+/** Ordenado por quem mais veio. Mesma regra dos crismandos: sem registro conta como falta; Justificado conta como presença; Não inscrito fica fora da conta. */
 fun calcularFrequenciaEquipe(
     colaboradores: List<Colaborador>,
     presencas: List<PresencaColaborador>,
     encontros: List<String>
 ): FrequenciaEquipe {
     val datas = encontros.toSet()
-    val presentesPorPessoa = presencas
-        .filter { it.data in datas && it.status.contaComoPresenca() }
-        .groupingBy { it.colaboradorId }
-        .eachCount()
+    val porPessoa = presencas.filter { it.data in datas }.groupBy { it.colaboradorId }
+    var baseTotal = 0
     val pessoas = colaboradores.map { c ->
-        val presentes = presentesPorPessoa[c.colaboradorId] ?: 0
+        val registros = porPessoa[c.colaboradorId].orEmpty()
+        val presentes = registros.count { it.status.contaComoPresenca() }
+        val encontrosDaPessoa = (datas.size - registros.count { it.status.foraDaConta() }).coerceAtLeast(0)
+        baseTotal += encontrosDaPessoa
         FrequenciaColaborador(
             colaborador = c,
             presentes = presentes,
-            faltas = (datas.size - presentes).coerceAtLeast(0),
-            porcentagemPresenca = if (datas.isNotEmpty()) presentes * 100f / datas.size else 100f
+            faltas = (encontrosDaPessoa - presentes).coerceAtLeast(0),
+            porcentagemPresenca = if (encontrosDaPessoa > 0) presentes * 100f / encontrosDaPessoa else 100f
         )
     }.sortedWith(compareByDescending<FrequenciaColaborador> { it.presentes }.thenBy { it.colaborador.nome })
-    val possivel = colaboradores.size * datas.size
-    val geral = if (possivel > 0) pessoas.sumOf { it.presentes } * 100f / possivel else 100f
+    val geral = if (baseTotal > 0) pessoas.sumOf { it.presentes } * 100f / baseTotal else 100f
     return FrequenciaEquipe(geral, pessoas)
 }
 
@@ -114,12 +114,12 @@ fun pontosPresencaEquipe(
     encontros: List<String>,
     quantidade: Int = 5
 ): List<PontoFrequencia> = encontros.sorted().takeLast(quantidade).map { data ->
-    val presentes = presencas.count { it.data == data && it.status.contaComoPresenca() }
+    val dia = frequenciaDoEncontro(totalColaboradores, presencas.filter { it.data == data }.map { it.status })
     PontoFrequencia(
         dataIso = data,
         dataFormatada = formatarDiaMes(data),
-        porcentagem = if (totalColaboradores > 0) presentes * 100f / totalColaboradores else 0f,
-        quantidadePresentes = presentes
+        porcentagem = dia.porcentagem,
+        quantidadePresentes = dia.presentes
     )
 }
 
