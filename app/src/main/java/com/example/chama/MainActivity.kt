@@ -34,7 +34,7 @@ import com.example.chama.ui.mainViewModelFactory
 import com.example.chama.ui.FinanceiroViewModel
 import com.example.chama.ui.financeiroViewModelFactory
 import com.example.chama.ui.screens.TelaCadastrosFinanceiros
-import com.example.chama.ui.screens.TelaLancamentos
+import com.example.chama.ui.screens.TelaFinanceiro
 import com.example.chama.ui.screens.TelaGestaoEventos
 import com.example.chama.ui.screens.TelaListasPresencas
 import com.example.chama.ui.screens.TelaPainelGerencial
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                             TelaPrincipal(
                                 onIrParaLista = { navController.navigate(Tela.ListaPresenca.rota) },
                                 onIrParaPainelGerencial = { navController.navigate(Tela.PainelGerencial.rota) },
-                                onIrParaRifas = { navController.navigate(Tela.Rifas.comFiltros()) },
+                                onIrParaFinanceiro = { navController.navigate(Tela.Financeiro.rota) },
                                 onIrParaGestaoEventos = { navController.navigate(Tela.GestaoEventos.rota) },
                                 onIrParaConfiguracoes = { navController.navigate(Tela.Configuracoes.rota) },
                                 viewModel = viewModel
@@ -138,14 +138,8 @@ class MainActivity : ComponentActivity() {
                         composable(Tela.PainelGerencial.rota) {
                             TelaPainelGerencial(
                                 viewModel = viewModel,
-                                financeiroViewModel = financeiroViewModel,
                                 crismandoIdInicial = crismandoIdDestino,
                                 limiteFaltasAlerta = limiteFaltasAlerta,
-                                onIrParaRifas = { status, devolucao ->
-                                    navController.navigate(Tela.Rifas.comFiltros(status, devolucao))
-                                },
-                                onIrParaLancamentos = { navController.navigate(Tela.Lancamentos.rota) },
-                                onIrParaCadastrosFinanceiros = { navController.navigate(Tela.CadastrosFinanceiros.rota) },
                                 onVoltar = {
                                     crismandoIdDestino = null
                                     navController.popBackStack()
@@ -175,10 +169,13 @@ class MainActivity : ComponentActivity() {
                                 onVoltar = { navController.popBackStack() }
                             )
                         }
-                        composable(Tela.Lancamentos.rota) {
-                            TelaLancamentos(
+                        composable(Tela.Financeiro.rota) {
+                            TelaFinanceiro(
                                 viewModel = financeiroViewModel,
-                                hoje = viewModel.dataDeHoje,
+                                mainViewModel = viewModel,
+                                onIrParaRifas = { status, devolucao ->
+                                    navController.navigate(Tela.Rifas.comFiltros(status, devolucao))
+                                },
                                 onIrParaCadastros = { navController.navigate(Tela.CadastrosFinanceiros.rota) },
                                 onVoltar = { navController.popBackStack() }
                             )
@@ -217,7 +214,7 @@ sealed class Tela(val rota: String) {
     object Home : Tela("home")
     object ListaPresenca : Tela("listaPresenca")
     object PainelGerencial : Tela("painelGerencial")
-    /** Filtros opcionais na rota, usados pelos atalhos do Painel. */
+    /** Filtros opcionais na rota, usados pelos atalhos do Financeiro. */
     object Rifas : Tela("rifas?status={status}&devolucao={devolucao}") {
         const val ARG_STATUS = "status"
         const val ARG_DEVOLUCAO = "devolucao"
@@ -232,7 +229,7 @@ sealed class Tela(val rota: String) {
     }
     object GestaoEventos : Tela("gestaoEventos")
     object Configuracoes : Tela("configuracoes")
-    object Lancamentos : Tela("lancamentos")
+    object Financeiro : Tela("financeiro")
     object CadastrosFinanceiros : Tela("cadastrosFinanceiros")
 }
 

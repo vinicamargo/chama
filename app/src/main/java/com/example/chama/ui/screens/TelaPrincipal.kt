@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -53,7 +53,7 @@ fun TelaPrincipal(
     viewModel: MainViewModel,
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
-    onIrParaRifas: () -> Unit,
+    onIrParaFinanceiro: () -> Unit,
     onIrParaGestaoEventos: () -> Unit,
     onIrParaConfiguracoes: () -> Unit
 ) {
@@ -153,16 +153,16 @@ fun TelaPrincipal(
                     )
                 }
 
-                // Linha 2: Rifas e Eventos
+                // Linha 2: Financeiro (com as rifas) e Eventos
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CardMenuInicial(
-                        titulo = "Rifas",
-                        subtitulo = "Blocos e acertos",
-                        icone = Icons.Default.ConfirmationNumber,
-                        onClick = onIrParaRifas,
+                        titulo = "Financeiro",
+                        subtitulo = "Caixas e rifas",
+                        icone = Icons.Default.AccountBalanceWallet,
+                        onClick = onIrParaFinanceiro,
                         modifier = Modifier.weight(1f)
                     )
 

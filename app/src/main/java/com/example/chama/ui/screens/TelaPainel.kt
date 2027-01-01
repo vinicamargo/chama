@@ -49,21 +49,10 @@ import com.example.chama.ui.components.painel.CardGraficoSacramentos
 import androidx.compose.material3.MaterialTheme
 import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
-import com.example.chama.ui.FinanceiroViewModel
-import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
-import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
-import com.example.chama.ui.components.financeiro.saldoPorCaixa
-import com.example.chama.ui.components.financeiro.saldoPorConta
-import com.example.chama.ui.components.financeiro.totaisFinanceiros
-import com.example.chama.ui.components.painel.CardAlerta
-import com.example.chama.ui.components.painel.LinhaAlertaPainel
-import com.example.chama.ui.components.painel.textoAlertaDevolucao
 import com.example.chama.ui.components.painel.CardFrequenciaEquipe
 import com.example.chama.ui.components.painel.CardPresencaEquipePorEncontro
-import com.example.chama.ui.components.painel.CardResumoRifasPainel
 import com.example.chama.ui.components.painel.calcularAlertas
 import com.example.chama.ui.components.painel.calcularFrequenciaEquipe
-import com.example.chama.ui.components.painel.resumoRifasPainel
 import com.example.chama.ui.components.colaboradores.DetalhesColaboradorContainer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -89,24 +78,15 @@ data class CrismandoFaltasInfo(
 @Composable
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
-    financeiroViewModel: FinanceiroViewModel,
     crismandoIdInicial: Long? = null,
     limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
-    onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit = { _, _ -> },
-    onIrParaLancamentos: () -> Unit = {},
-    onIrParaCadastrosFinanceiros: () -> Unit = {},
     onVoltar: () -> Unit = {}
 ) {
     val crismandos by viewModel.listaCrismandosOriginal.collectAsState()
     val todasPresencas by viewModel.todasPresencas.collectAsState()
     val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val listaRifas by viewModel.listaRifas.collectAsState()
-    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
     val colaboradores by viewModel.listaColaboradores.collectAsState()
     val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsState()
-    val contasFinanceiras by financeiroViewModel.contas.collectAsState()
-    val caixas by financeiroViewModel.caixas.collectAsState()
-    val movimentacoes by financeiroViewModel.movimentacoes.collectAsState()
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
     var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
@@ -116,7 +96,6 @@ fun TelaPainelGerencial(
     val visao = VisaoPainel.entries[pagerState.currentPage]
     val rolagemCrismandos = rememberScrollState()
     val rolagemEquipe = rememberScrollState()
-    val rolagemFinanceiro = rememberScrollState()
 
     // Atalhos do alerta: rolam até o card e aplicam o filtro correspondente
     val scope = rememberCoroutineScope()
@@ -158,12 +137,6 @@ fun TelaPainelGerencial(
     val alertas = remember(listaCrismandosComFaltas, crismandos, limiteFaltasAlerta) {
         calcularAlertas(listaCrismandosComFaltas, crismandos, limiteFaltasAlerta)
     }
-    val resumoRifas = remember(listaRifas, blocosDevolvidos) {
-        resumoRifasPainel(listaRifas, blocosDevolvidos)
-    }
-    val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }
-    val saldosPorCaixa = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
-    val totaisFinanceiros = remember(movimentacoes) { totaisFinanceiros(movimentacoes) }
     val frequenciaEquipe = remember(colaboradores, presencasColaboradores, datasAteHoje) {
         calcularFrequenciaEquipe(colaboradores, presencasColaboradores, datasAteHoje)
     }
@@ -221,7 +194,6 @@ fun TelaPainelGerencial(
                     val rolagem = when (visaoDaPagina) {
                         VisaoPainel.CRISMANDOS -> rolagemCrismandos
                         VisaoPainel.EQUIPE -> rolagemEquipe
-                        VisaoPainel.FINANCEIRO -> rolagemFinanceiro
                     }
                     Column(
                         modifier = Modifier
@@ -297,34 +269,6 @@ fun TelaPainelGerencial(
                                     encontros = datasAteHoje
                                 )
                             }
-
-                            VisaoPainel.FINANCEIRO -> {
-                                CardAlerta(
-                                    linhas = listOfNotNull(
-                                        textoAlertaDevolucao(resumoRifas.blocosADevolver)?.let { texto ->
-                                            LinhaAlertaPainel(texto) { onIrParaRifas(null, FiltroDevolucao.A_DEVOLVER) }
-                                        }
-                                    )
-                                )
-                                CardSaldoFinanceiro(
-                                    contas = contasFinanceiras,
-                                    saldos = saldosPorConta,
-                                    totais = totaisFinanceiros,
-                                    onAbrirLancamentos = onIrParaLancamentos
-                                )
-                                CardCaixasFinanceiro(
-                                    caixas = caixas,
-                                    saldos = saldosPorCaixa,
-                                    onGerenciar = onIrParaCadastrosFinanceiros
-                                )
-                                if (resumoRifas.totalBlocos == 0) {
-                                    TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
-                                }
-                                CardResumoRifasPainel(
-                                    resumo = resumoRifas,
-                                    onAbrirRifas = onIrParaRifas
-                                )
-                            }
                         }
                     }
                 }
@@ -375,11 +319,10 @@ fun TelaPainelGerencial(
     }
 }
 
-/** Visões do Painel; Financeiro reúne saldos, caixas e rifas. */
+/** Visões do Painel. O financeiro tem tela própria (TelaFinanceiro). */
 enum class VisaoPainel(val rotulo: String) {
     CRISMANDOS("Crismandos"),
-    EQUIPE("Equipe"),
-    FINANCEIRO("Financeiro")
+    EQUIPE("Equipe")
 }
 
 /** "32 crismandos · 8 encontros" (singular quando for 1). */

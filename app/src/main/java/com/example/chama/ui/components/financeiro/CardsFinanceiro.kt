@@ -30,13 +30,10 @@ fun CardSaldoFinanceiro(
     contas: List<ContaFinanceira>,
     saldos: Map<Long, Long>,
     totais: TotaisFinanceiros,
-    onAbrirLancamentos: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     CardPainelGrafico(modifier = modifier) {
-        CabecalhoCard("Saldo") {
-            TextButton(onClick = onAbrirLancamentos) { Text("Lançamentos") }
-        }
+        CabecalhoCard("Saldo") {}
         Text(
             text = formatarReais(saldos.values.sum()),
             style = MaterialTheme.typography.headlineMedium,
