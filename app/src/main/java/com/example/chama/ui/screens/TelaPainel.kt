@@ -49,6 +49,12 @@ import com.example.chama.ui.components.painel.CardGraficoSacramentos
 import androidx.compose.material3.MaterialTheme
 import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
+import com.example.chama.ui.FinanceiroViewModel
+import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
+import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
+import com.example.chama.ui.components.financeiro.saldoPorCaixa
+import com.example.chama.ui.components.financeiro.saldoPorConta
+import com.example.chama.ui.components.financeiro.totaisFinanceiros
 import com.example.chama.ui.components.painel.CardAlerta
 import com.example.chama.ui.components.painel.LinhaAlertaPainel
 import com.example.chama.ui.components.painel.textoAlertaDevolucao
@@ -83,9 +89,12 @@ data class CrismandoFaltasInfo(
 @Composable
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
+    financeiroViewModel: FinanceiroViewModel,
     crismandoIdInicial: Long? = null,
     limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
     onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit = { _, _ -> },
+    onIrParaLancamentos: () -> Unit = {},
+    onIrParaCadastrosFinanceiros: () -> Unit = {},
     onVoltar: () -> Unit = {}
 ) {
     val crismandos by viewModel.listaCrismandosOriginal.collectAsState()
@@ -95,6 +104,9 @@ fun TelaPainelGerencial(
     val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
     val colaboradores by viewModel.listaColaboradores.collectAsState()
     val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsState()
+    val contasFinanceiras by financeiroViewModel.contas.collectAsState()
+    val caixas by financeiroViewModel.caixas.collectAsState()
+    val movimentacoes by financeiroViewModel.movimentacoes.collectAsState()
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
     var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
@@ -149,6 +161,9 @@ fun TelaPainelGerencial(
     val resumoRifas = remember(listaRifas, blocosDevolvidos) {
         resumoRifasPainel(listaRifas, blocosDevolvidos)
     }
+    val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }
+    val saldosPorCaixa = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
+    val totaisFinanceiros = remember(movimentacoes) { totaisFinanceiros(movimentacoes) }
     val frequenciaEquipe = remember(colaboradores, presencasColaboradores, datasAteHoje) {
         calcularFrequenciaEquipe(colaboradores, presencasColaboradores, datasAteHoje)
     }
@@ -284,9 +299,6 @@ fun TelaPainelGerencial(
                             }
 
                             VisaoPainel.FINANCEIRO -> {
-                                if (resumoRifas.totalBlocos == 0) {
-                                    TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
-                                }
                                 CardAlerta(
                                     linhas = listOfNotNull(
                                         textoAlertaDevolucao(resumoRifas.blocosADevolver)?.let { texto ->
@@ -294,6 +306,20 @@ fun TelaPainelGerencial(
                                         }
                                     )
                                 )
+                                CardSaldoFinanceiro(
+                                    contas = contasFinanceiras,
+                                    saldos = saldosPorConta,
+                                    totais = totaisFinanceiros,
+                                    onAbrirLancamentos = onIrParaLancamentos
+                                )
+                                CardCaixasFinanceiro(
+                                    caixas = caixas,
+                                    saldos = saldosPorCaixa,
+                                    onGerenciar = onIrParaCadastrosFinanceiros
+                                )
+                                if (resumoRifas.totalBlocos == 0) {
+                                    TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
+                                }
                                 CardResumoRifasPainel(
                                     resumo = resumoRifas,
                                     onAbrirRifas = onIrParaRifas
@@ -349,7 +375,7 @@ fun TelaPainelGerencial(
     }
 }
 
-/** Visões do Painel; Financeiro vai reunir rifas, doações, retiros e vendas. */
+/** Visões do Painel; Financeiro reúne saldos, caixas e rifas. */
 enum class VisaoPainel(val rotulo: String) {
     CRISMANDOS("Crismandos"),
     EQUIPE("Equipe"),

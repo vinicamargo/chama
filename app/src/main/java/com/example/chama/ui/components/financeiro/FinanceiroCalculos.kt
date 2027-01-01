@@ -3,6 +3,10 @@ package com.example.chama.ui.components.financeiro
 import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** Valor com sinal: entrada soma, saída subtrai. */
 fun Movimentacao.valorComSinal(): Long =
@@ -41,6 +45,19 @@ data class ProgressoMeta(val metaCentavos: Long, val saldoCentavos: Long) {
 /** Nulo quando o caixa não tem meta. */
 fun progressoMeta(caixa: Caixa, saldoCentavos: Long): ProgressoMeta? =
     caixa.metaCentavos?.let { ProgressoMeta(it, saldoCentavos) }
+
+/** Lançamentos por mês, do mais recente ao mais antigo (a lista já vem ordenada por data). */
+fun agruparPorMes(movimentacoes: List<Movimentacao>): List<Pair<YearMonth, List<Movimentacao>>> =
+    movimentacoes
+        .groupBy { runCatching { YearMonth.from(LocalDate.parse(it.data)) }.getOrDefault(YearMonth.of(1970, 1)) }
+        .toList()
+        .sortedByDescending { it.first }
+
+/** Ex: "Março de 2026". */
+fun rotuloMes(mes: YearMonth): String {
+    val nome = mes.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("pt-BR"))
+    return "${nome.replaceFirstChar { it.uppercase() }} de ${mes.year}"
+}
 
 /** Ex: 135000 → "R$ 1.350,00"; -2550 → "-R$ 25,50". Sem depender do locale do aparelho. */
 fun formatarReais(centavos: Long): String {

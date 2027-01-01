@@ -1,0 +1,219 @@
+package com.example.chama.ui.components.financeiro
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
+import com.example.chama.data.entity.ContaFinanceira
+import com.example.chama.data.entity.Movimentacao
+import com.example.chama.data.entity.TipoMovimentacao
+import java.time.LocalDate
+
+/**
+ * Formulário de lançamento novo ([original] nulo) ou edição.
+ * Só oferece contas, caixas e categorias ativos, mais os que o lançamento já usa.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetLancamento(
+    original: Movimentacao?,
+    hoje: LocalDate,
+    contas: List<ContaFinanceira>,
+    caixas: List<Caixa>,
+    categorias: List<CategoriaFinanceira>,
+    onSalvar: (Movimentacao) -> Unit,
+    onCancelarLancamento: (motivo: String) -> Unit,
+    onFechar: () -> Unit
+) {
+    var form by remember(original) {
+        mutableStateOf(
+            original?.let { FormularioLancamento.de(it) }
+                ?: FormularioLancamento(data = hoje, contaId = contas.firstOrNull { it.ativa }?.contaId)
+        )
+    }
+    var tentouSalvar by remember { mutableStateOf(false) }
+    var pedindoMotivo by remember { mutableStateOf(false) }
+    val erro = form.erro(hoje)
+    val estadoSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(onDismissRequest = onFechar, sheetState = estadoSheet) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (original == null) "Novo lançamento" else "Editar lançamento",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            original?.takeIf { it.cancelada }?.let {
+                Text(
+                    "Cancelado: ${it.motivoCancelamento.orEmpty()}",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                TipoMovimentacao.entries.forEachIndexed { i, tipo ->
+                    SegmentedButton(
+                        selected = form.tipo == tipo,
+                        onClick = { form = form.copy(tipo = tipo) },
+                        shape = SegmentedButtonDefaults.itemShape(i, TipoMovimentacao.entries.size)
+                    ) { Text(tipo.rotulo) }
+                }
+            }
+
+            OutlinedTextField(
+                value = form.valorTexto,
+                onValueChange = { texto -> form = form.copy(valorTexto = texto.filter { it.isDigit() || it == ',' || it == '.' }) },
+                label = { Text("Valor") },
+                prefix = { Text("R$ ") },
+                placeholder = { Text("0,00") },
+                singleLine = true,
+                isError = tentouSalvar && form.valorCentavos == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            CampoData(rotulo = "Data", data = form.data, ate = hoje, onAlterar = { form = form.copy(data = it) })
+
+            val opcoesCategoria = listOf<Pair<Long?, String>>(null to "Sem categoria") + categorias
+                .filter { it.ativa || it.categoriaId == form.categoriaId }
+                .map { it.categoriaId to it.nome }
+            SeletorOpcao(
+                rotulo = "Origem / destino",
+                opcoes = opcoesCategoria,
+                selecionado = form.categoriaId,
+                onSelecionar = { id -> form = form.comCategoria(categorias.firstOrNull { it.categoriaId == id }) }
+            )
+
+            SeletorOpcao(
+                rotulo = "Conta",
+                opcoes = contas.filter { it.ativa || it.contaId == form.contaId }.map { it.contaId to it.nome },
+                selecionado = form.contaId,
+                onSelecionar = { form = form.copy(contaId = it) },
+                erro = tentouSalvar && form.contaId == null
+            )
+
+            SeletorOpcao(
+                rotulo = "Caixa",
+                opcoes = listOf<Pair<Long?, String>>(null to "Sem caixa") + caixas
+                    .filter { !it.encerrado || it.caixaId == form.caixaId }
+                    .map { it.caixaId to it.nome },
+                selecionado = form.caixaId,
+                onSelecionar = { form = form.copy(caixaId = it) }
+            )
+
+            OutlinedTextField(
+                value = form.descricao,
+                onValueChange = { form = form.copy(descricao = it) },
+                label = { Text("Descrição") },
+                placeholder = { Text("Ex: Retiro – 5 inscrições (R$ 20)") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = form.observacao,
+                onValueChange = { form = form.copy(observacao = it) },
+                label = { Text("Observação") },
+                placeholder = { Text("Ex: Pix, dinheiro") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (tentouSalvar && erro != null) {
+                Text(erro, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (original != null && !original.cancelada) {
+                    OutlinedButton(onClick = { pedindoMotivo = true }, modifier = Modifier.weight(1f)) {
+                        Text("Cancelar lançamento")
+                    }
+                }
+                Button(
+                    onClick = {
+                        tentouSalvar = true
+                        form.paraMovimentacao(hoje, original)?.let(onSalvar)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Salvar") }
+            }
+        }
+    }
+
+    if (pedindoMotivo) {
+        DialogMotivoCancelamento(
+            onConfirmar = { motivo ->
+                pedindoMotivo = false
+                onCancelarLancamento(motivo)
+            },
+            onFechar = { pedindoMotivo = false }
+        )
+    }
+}
+
+/** O lançamento não é apagado: fica no histórico, riscado, com o motivo. */
+@Composable
+private fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
+    var motivo by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("Cancelar lançamento?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ele sai dos saldos, mas continua no histórico com o motivo, para a prestação de contas.")
+                OutlinedTextField(
+                    value = motivo,
+                    onValueChange = { motivo = it },
+                    label = { Text("Motivo") },
+                    placeholder = { Text("Ex: lançado em dobro") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(motivo) }, enabled = motivo.isNotBlank()) { Text("Cancelar lançamento") }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Voltar") } }
+    )
+}
