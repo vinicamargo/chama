@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
                                 onIrParaLista = { navController.navigate(Tela.ListaPresenca.rota) },
                                 onIrParaPainelGerencial = { navController.navigate(Tela.PainelGerencial.rota) },
                                 onIrParaFinanceiro = { navController.navigate(Tela.Financeiro.rota) },
+                                onIrParaRifas = { navController.navigate(Tela.Rifas.comFiltros()) },
                                 onIrParaGestaoEventos = { navController.navigate(Tela.GestaoEventos.rota) },
                                 onIrParaConfiguracoes = { navController.navigate(Tela.Configuracoes.rota) },
                                 viewModel = viewModel
@@ -214,7 +215,7 @@ sealed class Tela(val rota: String) {
     object Home : Tela("home")
     object ListaPresenca : Tela("listaPresenca")
     object PainelGerencial : Tela("painelGerencial")
-    /** Filtros opcionais na rota, usados pelos atalhos do Financeiro. */
+    /** Filtros opcionais na rota, usados pelos atalhos da aba Rifas do Financeiro. */
     object Rifas : Tela("rifas?status={status}&devolucao={devolucao}") {
         const val ARG_STATUS = "status"
         const val ARG_DEVOLUCAO = "devolucao"

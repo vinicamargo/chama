@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ fun TelaPrincipal(
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
     onIrParaFinanceiro: () -> Unit,
+    onIrParaRifas: () -> Unit,
     onIrParaGestaoEventos: () -> Unit,
     onIrParaConfiguracoes: () -> Unit
 ) {
@@ -153,17 +155,27 @@ fun TelaPrincipal(
                     )
                 }
 
-                // Linha 2: Financeiro (com as rifas) e Eventos
+                // Linha 2: Financeiro, Rifas e Eventos (compactos, três na linha)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CardMenuInicial(
                         titulo = "Financeiro",
-                        subtitulo = "Caixas e rifas",
+                        subtitulo = "Entradas e saídas",
                         icone = Icons.Default.AccountBalanceWallet,
                         onClick = onIrParaFinanceiro,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
+                    )
+
+                    CardMenuInicial(
+                        titulo = "Rifas",
+                        subtitulo = "Blocos e acertos",
+                        icone = Icons.Default.ConfirmationNumber,
+                        onClick = onIrParaRifas,
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
 
                     CardMenuInicial(
@@ -171,7 +183,8 @@ fun TelaPrincipal(
                         subtitulo = "Retiros e passeios",
                         icone = Icons.Default.Event,
                         onClick = onIrParaGestaoEventos,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
                 }
             }
