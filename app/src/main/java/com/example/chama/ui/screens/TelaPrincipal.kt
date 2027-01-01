@@ -162,7 +162,6 @@ fun TelaPrincipal(
                 ) {
                     CardMenuInicial(
                         titulo = "Financeiro",
-                        subtitulo = "Entradas e saídas",
                         icone = Icons.Default.AccountBalanceWallet,
                         onClick = onIrParaFinanceiro,
                         modifier = Modifier.weight(1f),
@@ -171,7 +170,6 @@ fun TelaPrincipal(
 
                     CardMenuInicial(
                         titulo = "Rifas",
-                        subtitulo = "Blocos e acertos",
                         icone = Icons.Default.ConfirmationNumber,
                         onClick = onIrParaRifas,
                         modifier = Modifier.weight(1f),
@@ -180,7 +178,6 @@ fun TelaPrincipal(
 
                     CardMenuInicial(
                         titulo = "Eventos",
-                        subtitulo = "Retiros e passeios",
                         icone = Icons.Default.Event,
                         onClick = onIrParaGestaoEventos,
                         modifier = Modifier.weight(1f),
