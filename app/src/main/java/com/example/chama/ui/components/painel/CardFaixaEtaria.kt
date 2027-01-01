@@ -109,7 +109,8 @@ fun ColumnScope.ConteudoFaixaEtaria(
                 total = totalCrismandosComIdade,
                 valorCentral = "${faixaSelecionada?.let { gruposPorFaixa[it]?.size } ?: totalCrismandosComIdade}",
                 rotuloCentral = if (faixaSelecionada != null) "na faixa" else "total",
-                selecionada = faixaSelecionada
+                selecionada = faixaSelecionada,
+                titulo = "Faixa etária"
             )
 
             Spacer(modifier = Modifier.width(16.dp))

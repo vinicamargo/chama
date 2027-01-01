@@ -55,7 +55,8 @@ fun ColumnScope.ConteudoGenero(
                 fatias = fatias,
                 total = totalComGenero,
                 valorCentral = "$totalComGenero",
-                rotuloCentral = "total"
+                rotuloCentral = "total",
+                titulo = "Gênero"
             )
 
             Spacer(modifier = Modifier.width(16.dp))

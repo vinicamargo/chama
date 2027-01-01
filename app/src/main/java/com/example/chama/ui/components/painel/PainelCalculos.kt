@@ -7,6 +7,7 @@ import com.example.chama.ui.screens.CrismandoFaltasInfo
 import java.time.LocalDate
 import java.time.Period
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 // Cálculos do Painel Gerencial, fora dos composables para poderem ser testados.
 // "Hoje" sempre vem de fora (viewModel.dataDeHoje), que permite simular a data em dev.
@@ -190,3 +191,23 @@ fun resumoSacramento(tipo: TipoSacramentoGrafico, crismandos: List<Crismando>): 
             ResumoSacramento(sim, nao, foraDaConta = crismandos.size - batizados.size)
         }
     }
+
+// ---------- Acessibilidade: descrição dos gráficos para o leitor de tela ----------
+
+/** "Faixa etária, 30 no total: 13 - 15 anos, 12 (40%); 16 - 17 anos, 18 (60%)". */
+fun descricaoGraficoFatias(titulo: String, fatias: List<Pair<String, Int>>): String {
+    val total = fatias.sumOf { it.second }
+    if (total == 0) return "$titulo: sem dados"
+    val partes = fatias.joinToString("; ") { (rotulo, qtd) -> "$rotulo, $qtd (${(qtd * 100f / total).roundToInt()}%)" }
+    return "$titulo, $total no total: $partes"
+}
+
+/** "Presença nos últimos encontros: 08/06, 18 presentes, 75%; 15/06, 1 presente, 5%". */
+fun descricaoGraficoBarras(titulo: String, pontos: List<PontoFrequencia>): String {
+    if (pontos.isEmpty()) return "$titulo: sem encontros"
+    val partes = pontos.joinToString("; ") { p ->
+        val presentes = if (p.quantidadePresentes == 1) "1 presente" else "${p.quantidadePresentes} presentes"
+        "${p.dataFormatada}, $presentes, ${p.porcentagem.roundToInt()}%"
+    }
+    return "$titulo: $partes"
+}

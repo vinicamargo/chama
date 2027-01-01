@@ -61,6 +61,8 @@ import com.example.chama.data.entity.Presenca
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 data class PontoFrequencia(
     val dataIso: String,
@@ -343,6 +345,7 @@ fun CardFrequenciaGeral(
 
                 GraficoBarrasFrequencia(
                     pontos = ultimos5Encontros,
+                    titulo = "Presença da turma nos últimos encontros",
                     dataSelecionada = dataSelecionadaGrafico,
                     onSelecionarData = { clicada ->
                         dataSelecionadaGrafico = if (dataSelecionadaGrafico == clicada) null else clicada
@@ -365,6 +368,8 @@ fun GraficoBarrasFrequencia(
     pontos: List<PontoFrequencia>,
     dataSelecionada: String? = null,
     onSelecionarData: (String) -> Unit = {},
+    // Os números são desenhados no Canvas; o leitor de tela lê esta descrição
+    titulo: String = "Presença nos últimos encontros",
     modifier: Modifier = Modifier
 ) {
     val corPrimaria = MaterialTheme.colorScheme.primary
@@ -390,6 +395,7 @@ fun GraficoBarrasFrequencia(
     Canvas(
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { contentDescription = descricaoGraficoBarras(titulo, pontos) }
             .pointerInput(pontos) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

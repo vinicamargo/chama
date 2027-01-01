@@ -251,4 +251,28 @@ class PainelCalculosTest {
         assertTrue(descricaoCertidao(3).contains("(3 não batizados ficam de fora)"))
         assertTrue(descricaoCertidao(0).contains("Diocese de Santo André"))
     }
+
+    // ---------- Acessibilidade ----------
+
+    @Test
+    fun descricaoGraficoFatias_totalEPercentuais() {
+        assertEquals(
+            "Faixa etária, 30 no total: 13 - 15 anos, 12 (40%); 16 - 17 anos, 18 (60%)",
+            descricaoGraficoFatias("Faixa etária", listOf("13 - 15 anos" to 12, "16 - 17 anos" to 18))
+        )
+        assertEquals("Gênero: sem dados", descricaoGraficoFatias("Gênero", listOf("Meninos" to 0)))
+    }
+
+    @Test
+    fun descricaoGraficoBarras_singularPluralEVazio() {
+        val pontos = listOf(
+            PontoFrequencia("2026-06-08", "08/06", 75f, 18),
+            PontoFrequencia("2026-06-15", "15/06", 4.6f, 1)
+        )
+        assertEquals(
+            "Presença: 08/06, 18 presentes, 75%; 15/06, 1 presente, 5%",
+            descricaoGraficoBarras("Presença", pontos)
+        )
+        assertEquals("Presença: sem encontros", descricaoGraficoBarras("Presença", emptyList()))
+    }
 }

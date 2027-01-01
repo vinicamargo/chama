@@ -329,6 +329,7 @@ fun CardPresencaEquipePorEncontro(
 
         GraficoBarrasFrequencia(
             pontos = pontos,
+            titulo = "Presença da equipe nos últimos encontros",
             modifier = Modifier
                 .fillMaxWidth()
                 .height(135.dp)
