@@ -61,6 +61,13 @@ fun resumoRifasPainel(rifas: List<Rifa>, devolucoes: Map<Int, DevolucaoBloco>): 
     )
 }
 
+/** Texto do alerta financeiro; null quando todos os blocos com vendedor já voltaram. */
+fun textoAlertaDevolucao(blocosADevolver: Int): String? = when (blocosADevolver) {
+    0 -> null
+    1 -> "1 bloco de rifa ainda não devolvido"
+    else -> "$blocosADevolver blocos de rifa ainda não devolvidos"
+}
+
 // ---------- Equipe (colaboradores) ----------
 
 data class FrequenciaColaborador(

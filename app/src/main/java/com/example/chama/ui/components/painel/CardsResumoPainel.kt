@@ -61,7 +61,10 @@ fun BotaoWhatsAppPainel(
     }
 }
 
-/** Resumo do que precisa de ação, no topo do Painel. Some quando não há nada. */
+/** Uma linha do alerta: texto e o atalho ao tocar. */
+data class LinhaAlertaPainel(val texto: String, val onClick: () -> Unit)
+
+/** Alerta dos crismandos: faltas e certidões pendentes. */
 @Composable
 fun CardAlertasPainel(
     alertas: AlertasPainel,
@@ -69,7 +72,32 @@ fun CardAlertasPainel(
     onVerCertidoes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!alertas.temAlerta) return
+    CardAlerta(
+        linhas = listOfNotNull(
+            alertas.crismandosComMuitasFaltas.takeIf { it > 0 }?.let { n ->
+                LinhaAlertaPainel(
+                    (if (n == 1) "1 crismando" else "$n crismandos") + " com $LIMITE_FALTAS_ALERTA ou mais faltas",
+                    onVerFaltas
+                )
+            },
+            alertas.certidoesPendentes.takeIf { it > 0 }?.let { n ->
+                LinhaAlertaPainel(
+                    if (n == 1) "1 certidão de batismo pendente" else "$n certidões de batismo pendentes",
+                    onVerCertidoes
+                )
+            }
+        ),
+        modifier = modifier
+    )
+}
+
+/** Card "Precisa de atenção" do topo de cada visão. Some quando não há linhas. */
+@Composable
+fun CardAlerta(
+    linhas: List<LinhaAlertaPainel>,
+    modifier: Modifier = Modifier
+) {
+    if (linhas.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -91,21 +119,7 @@ fun CardAlertasPainel(
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
-            if (alertas.crismandosComMuitasFaltas > 0) {
-                val n = alertas.crismandosComMuitasFaltas
-                LinhaAlerta(
-                    texto = (if (n == 1) "1 crismando" else "$n crismandos") +
-                        " com $LIMITE_FALTAS_ALERTA ou mais faltas",
-                    onClick = onVerFaltas
-                )
-            }
-            if (alertas.certidoesPendentes > 0) {
-                val n = alertas.certidoesPendentes
-                LinhaAlerta(
-                    texto = if (n == 1) "1 certidão de batismo pendente" else "$n certidões de batismo pendentes",
-                    onClick = onVerCertidoes
-                )
-            }
+            linhas.forEach { LinhaAlerta(texto = it.texto, onClick = it.onClick) }
         }
     }
 }

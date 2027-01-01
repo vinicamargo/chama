@@ -48,6 +48,9 @@ import com.example.chama.ui.components.painel.CardGraficoSacramentos
 import androidx.compose.material3.MaterialTheme
 import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
+import com.example.chama.ui.components.painel.CardAlerta
+import com.example.chama.ui.components.painel.LinhaAlertaPainel
+import com.example.chama.ui.components.painel.textoAlertaDevolucao
 import com.example.chama.ui.components.painel.CardFrequenciaEquipe
 import com.example.chama.ui.components.painel.CardPresencaEquipePorEncontro
 import com.example.chama.ui.components.painel.CardResumoRifasPainel
@@ -271,6 +274,13 @@ fun TelaPainelGerencial(
                             if (resumoRifas.totalBlocos == 0) {
                                 TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
                             }
+                            CardAlerta(
+                                linhas = listOfNotNull(
+                                    textoAlertaDevolucao(resumoRifas.blocosADevolver)?.let { texto ->
+                                        LinhaAlertaPainel(texto) { onIrParaRifas(null, FiltroDevolucao.A_DEVOLVER) }
+                                    }
+                                )
+                            )
                             CardResumoRifasPainel(
                                 resumo = resumoRifas,
                                 onAbrirRifas = onIrParaRifas

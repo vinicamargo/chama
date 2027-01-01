@@ -72,6 +72,13 @@ class PainelResumosTest {
         assertEquals(0f, r.progressoRecebido, 0.001f)
     }
 
+    @Test
+    fun textoAlertaDevolucao_nadaSingularEPlural() {
+        assertNull(textoAlertaDevolucao(0))
+        assertEquals("1 bloco de rifa ainda não devolvido", textoAlertaDevolucao(1))
+        assertEquals("4 blocos de rifa ainda não devolvidos", textoAlertaDevolucao(4))
+    }
+
     // ---------- Equipe ----------
 
     @Test
