@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.painel
 
+import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.DevolucaoBloco
@@ -16,20 +17,25 @@ import java.time.format.DateTimeFormatter
 
 // ---------- Alertas ----------
 
-/** A partir de quantas faltas o crismando entra no alerta do topo. */
-const val LIMITE_FALTAS_ALERTA = 3
-
 data class AlertasPainel(
     val crismandosComMuitasFaltas: Int,
-    val certidoesPendentes: Int
+    val certidoesPendentes: Int,
+    /** Limite usado na conta (ajustável em Configurações). */
+    val limiteFaltas: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO
 ) {
     val temAlerta: Boolean get() = crismandosComMuitasFaltas > 0 || certidoesPendentes > 0
 }
 
-fun calcularAlertas(faltas: List<CrismandoFaltasInfo>, crismandos: List<Crismando>): AlertasPainel =
+/** [limiteFaltas]: a partir de quantas faltas o crismando entra no alerta. */
+fun calcularAlertas(
+    faltas: List<CrismandoFaltasInfo>,
+    crismandos: List<Crismando>,
+    limiteFaltas: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO
+): AlertasPainel =
     AlertasPainel(
-        crismandosComMuitasFaltas = faltas.count { it.totalFaltas >= LIMITE_FALTAS_ALERTA },
-        certidoesPendentes = crismandos.count { it.certidaoBatismoPendente }
+        crismandosComMuitasFaltas = faltas.count { it.totalFaltas >= limiteFaltas },
+        certidoesPendentes = crismandos.count { it.certidaoBatismoPendente },
+        limiteFaltas = limiteFaltas
     )
 
 // ---------- Rifas ----------

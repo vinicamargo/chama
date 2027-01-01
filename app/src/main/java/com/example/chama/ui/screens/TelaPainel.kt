@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.ui.MainViewModel
@@ -83,6 +84,7 @@ data class CrismandoFaltasInfo(
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
     crismandoIdInicial: Long? = null,
+    limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
     onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit = { _, _ -> },
     onVoltar: () -> Unit = {}
 ) {
@@ -141,8 +143,8 @@ fun TelaPainelGerencial(
     val aniversariantes = remember(crismandos, dataDeHoje) {
         proximosAniversariantes(crismandos, dataDeHoje)
     }
-    val alertas = remember(listaCrismandosComFaltas, crismandos) {
-        calcularAlertas(listaCrismandosComFaltas, crismandos)
+    val alertas = remember(listaCrismandosComFaltas, crismandos, limiteFaltasAlerta) {
+        calcularAlertas(listaCrismandosComFaltas, crismandos, limiteFaltasAlerta)
     }
     val resumoRifas = remember(listaRifas, blocosDevolvidos) {
         resumoRifasPainel(listaRifas, blocosDevolvidos)
@@ -239,7 +241,8 @@ fun TelaPainelGerencial(
                                     lista = listaCrismandosComFaltas,
                                     onCrismandoClick = { crismandoDetalhes = it },
                                     modifier = Modifier.bringIntoViewRequester(requesterFaltas),
-                                    pedidoFiltroAlerta = pedidoFiltroFaltas
+                                    pedidoFiltroAlerta = pedidoFiltroFaltas,
+                                    limiteFaltasAlerta = limiteFaltasAlerta
                                 )
 
                                 CardPerfilTurma(

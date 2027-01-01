@@ -24,8 +24,8 @@ class PainelResumosTest {
     fun alertas_contaFaltososAPartirDoLimiteECertidoesPendentes() {
         val c = Crismando(crismandoId = 1, nome = "A")
         val faltas = listOf(
-            CrismandoFaltasInfo(c, totalFaltas = LIMITE_FALTAS_ALERTA, totalPresentes = 0, porcentagemPresenca = 0f),
-            CrismandoFaltasInfo(c, totalFaltas = LIMITE_FALTAS_ALERTA - 1, totalPresentes = 0, porcentagemPresenca = 0f)
+            CrismandoFaltasInfo(c, totalFaltas = 3, totalPresentes = 0, porcentagemPresenca = 0f),
+            CrismandoFaltasInfo(c, totalFaltas = 2, totalPresentes = 0, porcentagemPresenca = 0f)
         )
         val pendente = Crismando(nome = "P", isBatizado = true, batizadoNaDiocese = false, certidaoBatismoEntregue = false)
         val naoBatizado = Crismando(nome = "N", isBatizado = false)
@@ -35,6 +35,12 @@ class PainelResumosTest {
         assertEquals(1, alertas.certidoesPendentes)
         assertTrue(alertas.temAlerta)
         assertFalse(calcularAlertas(emptyList(), listOf(naoBatizado)).temAlerta)
+
+        // Limite configurado: com 2, os dois entram; com 4, nenhum
+        assertEquals(2, calcularAlertas(faltas, emptyList(), limiteFaltas = 2).crismandosComMuitasFaltas)
+        val comQuatro = calcularAlertas(faltas, emptyList(), limiteFaltas = 4)
+        assertEquals(0, comQuatro.crismandosComMuitasFaltas)
+        assertEquals(4, comQuatro.limiteFaltas)
     }
 
     // ---------- Rifas ----------

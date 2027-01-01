@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
+import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.ui.screens.CrismandoFaltasInfo
 
@@ -56,7 +57,8 @@ fun CardCrismandosPorFaltas(
     onCrismandoClick: (Crismando) -> Unit,
     modifier: Modifier = Modifier,
     // Incrementado pelo alerta do topo: aplica o filtro "N ou mais faltas"
-    pedidoFiltroAlerta: Int = 0
+    pedidoFiltroAlerta: Int = 0,
+    limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO
 ) {
     var expandido by remember { mutableStateOf(false) }
 
@@ -67,7 +69,7 @@ fun CardCrismandosPorFaltas(
 
     LaunchedEffect(pedidoFiltroAlerta) {
         if (pedidoFiltroAlerta > 0) {
-            faltasSelecionadas = LIMITE_FALTAS_ALERTA
+            faltasSelecionadas = limiteFaltasAlerta
             incluirMaiores = true
             expandido = true
         }

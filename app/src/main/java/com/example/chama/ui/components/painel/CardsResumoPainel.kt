@@ -76,7 +76,7 @@ fun CardAlertasPainel(
         linhas = listOfNotNull(
             alertas.crismandosComMuitasFaltas.takeIf { it > 0 }?.let { n ->
                 LinhaAlertaPainel(
-                    (if (n == 1) "1 crismando" else "$n crismandos") + " com $LIMITE_FALTAS_ALERTA ou mais faltas",
+                    (if (n == 1) "1 crismando" else "$n crismandos") + " com ${alertas.limiteFaltas} ou mais faltas",
                     onVerFaltas
                 )
             },
