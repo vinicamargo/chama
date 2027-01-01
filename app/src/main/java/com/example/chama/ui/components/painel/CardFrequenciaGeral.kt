@@ -85,7 +85,6 @@ fun CardFrequenciaGeral(
     val dataAtiva = dataSelecionadaGrafico ?: dataSelecionadaDropdown
     val filtroSuperiorHabilitado = dataSelecionadaGrafico == null
 
-    val formatterDiaMes = remember { DateTimeFormatter.ofPattern("dd/MM", Locale("pt", "BR")) }
     val formatterCompleto = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("pt", "BR")) }
 
     val metricasDia = remember(dataAtiva, todasPresencas, totalCrismandos) {
@@ -97,28 +96,13 @@ fun CardFrequenciaGeral(
         }
     }
 
+    // Mesma função do gráfico da equipe (testada em PainelCalculosTest)
     val ultimos5Encontros = remember(encontrosDisponiveis, todasPresencas, totalCrismandos) {
-        if (encontrosDisponiveis.isEmpty()) emptyList()
-        else {
-            encontrosDisponiveis
-                .sorted()
-                .takeLast(5)
-                .map { dataStr ->
-                    val dia = frequenciaDoEncontro(totalCrismandos, todasPresencas.filter { it.data == dataStr }.map { it.status })
-                    val presentes = dia.presentes
-                    val perc = dia.porcentagem
-                    val formatado = runCatching {
-                        LocalDate.parse(dataStr).format(formatterDiaMes)
-                    }.getOrDefault(dataStr)
-
-                    PontoFrequencia(
-                        dataIso = dataStr,
-                        dataFormatada = formatado,
-                        porcentagem = perc,
-                        quantidadePresentes = presentes
-                    )
-                }
-        }
+        pontosFrequencia(
+            totalPessoas = totalCrismandos,
+            statusPorData = todasPresencas.groupBy({ it.data }, { it.status }),
+            encontros = encontrosDisponiveis
+        )
     }
 
     val porcentagemExibida = metricasDia?.third ?: porcentagemGeral

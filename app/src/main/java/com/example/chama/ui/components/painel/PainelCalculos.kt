@@ -41,6 +41,25 @@ fun frequenciaDoEncontro(totalPessoas: Int, statusDoDia: List<StatusPresenca>): 
     )
 }
 
+/**
+ * Barras do gráfico de evolução (crismandos e equipe): os últimos [quantidade] encontros em
+ * ordem cronológica, cada um com a regra de [frequenciaDoEncontro].
+ */
+fun pontosFrequencia(
+    totalPessoas: Int,
+    statusPorData: Map<String, List<StatusPresenca>>,
+    encontros: List<String>,
+    quantidade: Int = 5
+): List<PontoFrequencia> = encontros.sorted().takeLast(quantidade).map { data ->
+    val dia = frequenciaDoEncontro(totalPessoas, statusPorData[data].orEmpty())
+    PontoFrequencia(
+        dataIso = data,
+        dataFormatada = formatarDiaMes(data),
+        porcentagem = dia.porcentagem,
+        quantidadePresentes = dia.presentes
+    )
+}
+
 /** Encontros com chamada até hoje (inclusive), ignorando datas inválidas. */
 fun encontrosAteHoje(diasComChamada: List<String>, hoje: LocalDate): List<String> =
     diasComChamada.filter { dia ->

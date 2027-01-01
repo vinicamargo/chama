@@ -113,15 +113,12 @@ fun pontosPresencaEquipe(
     presencas: List<PresencaColaborador>,
     encontros: List<String>,
     quantidade: Int = 5
-): List<PontoFrequencia> = encontros.sorted().takeLast(quantidade).map { data ->
-    val dia = frequenciaDoEncontro(totalColaboradores, presencas.filter { it.data == data }.map { it.status })
-    PontoFrequencia(
-        dataIso = data,
-        dataFormatada = formatarDiaMes(data),
-        porcentagem = dia.porcentagem,
-        quantidadePresentes = dia.presentes
-    )
-}
+): List<PontoFrequencia> = pontosFrequencia(
+    totalPessoas = totalColaboradores,
+    statusPorData = presencas.groupBy({ it.data }, { it.status }),
+    encontros = encontros,
+    quantidade = quantidade
+)
 
 /** "2026-06-08" → "08/06"; data inválida volta como veio. */
 internal fun formatarDiaMes(dataIso: String): String =

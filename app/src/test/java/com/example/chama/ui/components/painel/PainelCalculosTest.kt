@@ -55,6 +55,24 @@ class PainelCalculosTest {
     }
 
     @Test
+    fun pontosFrequencia_ultimosCincoEmOrdemComARegraDoEncontro() {
+        val encontros = listOf("2026-06-29", "2026-06-01", "2026-06-08", "2026-06-15", "2026-06-22", "2026-05-25")
+        val statusPorData = mapOf(
+            "2026-06-29" to listOf(StatusPresenca.PRESENTE, StatusPresenca.NAO_INSCRITO),
+            "2026-05-25" to listOf(StatusPresenca.PRESENTE) // fica de fora: só os 5 últimos
+        )
+        val pontos = pontosFrequencia(totalPessoas = 3, statusPorData = statusPorData, encontros = encontros)
+
+        assertEquals(listOf("01/06", "08/06", "15/06", "22/06", "29/06"), pontos.map { it.dataFormatada })
+        assertEquals(0, pontos.first().quantidadePresentes)
+        assertEquals(0f, pontos.first().porcentagem, 0.001f)
+        // 29/06: 3 pessoas, 1 não inscrito fora da base, 1 presente de 2
+        assertEquals(1, pontos.last().quantidadePresentes)
+        assertEquals(50f, pontos.last().porcentagem, 0.001f)
+        assertTrue(pontosFrequencia(3, emptyMap(), emptyList()).isEmpty())
+    }
+
+    @Test
     fun metricasGerais_naoInscritoSaiDaBase() {
         // 2 crismandos x 2 encontros = 4; um "Não inscrito" deixa a base em 3
         val encontros = listOf("2026-06-01", "2026-06-08")
