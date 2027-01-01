@@ -54,13 +54,20 @@ fun DialogConta(
     }
 }
 
+/**
+ * Cria ou edita um caixa. Ao encerrar um caixa com saldo, oferece levar o saldo para outro caixa:
+ * [onSalvar] recebe o caixa e o destino do saldo (nulo: o saldo fica onde está).
+ */
 @Composable
 fun DialogCaixa(
     caixa: Caixa,
-    outrosNomes: List<String>,
-    onSalvar: (Caixa) -> Unit,
+    outrosCaixas: List<Caixa>,
+    saldoCentavos: Long,
+    onSalvar: (Caixa, destinoDoSaldo: Long?) -> Unit,
     onFechar: () -> Unit
 ) {
+    val outrosNomes = outrosCaixas.map { it.nome }
+    var destinoDoSaldo by remember { mutableStateOf<Long?>(null) }
     var nome by remember { mutableStateOf(caixa.nome) }
     var meta by remember { mutableStateOf(caixa.metaCentavos?.let { formatarReais(it).removePrefix("R$ ") }.orEmpty()) }
     var encerrado by remember { mutableStateOf(caixa.encerrado) }
@@ -71,7 +78,13 @@ fun DialogCaixa(
     DialogCadastro(
         titulo = if (caixa.caixaId == 0L) "Novo caixa" else "Editar caixa",
         podeSalvar = nome.isNotBlank() && !repetido && !metaInvalida,
-        onSalvar = { onSalvar(caixa.copy(nome = nome, metaCentavos = metaCentavos, encerrado = encerrado)) },
+        onSalvar = {
+            val encerrando = encerrado && !caixa.encerrado
+            onSalvar(
+                caixa.copy(nome = nome, metaCentavos = metaCentavos, encerrado = encerrado),
+                destinoDoSaldo.takeIf { encerrando && saldoCentavos != 0L }
+            )
+        },
         onFechar = onFechar
     ) {
         CampoNome(nome, { nome = it }, repetido, placeholder = "Ex: Retiro março, Aparecida")
@@ -92,6 +105,17 @@ fun DialogCaixa(
                 "Sai das opções de lançamento; os lançamentos continuam no histórico.",
                 encerrado
             ) { encerrado = it }
+        }
+        if (encerrado && !caixa.encerrado && saldoCentavos != 0L) {
+            Text("Este caixa ainda tem ${formatarReais(saldoCentavos)}.")
+            SeletorOpcao(
+                rotulo = "Levar o saldo para",
+                opcoes = listOf<Pair<Long?, String>>(null to "Deixar neste caixa") + outrosCaixas
+                    .filter { !it.encerrado }
+                    .map { it.caixaId to it.nome },
+                selecionado = destinoDoSaldo,
+                onSelecionar = { destinoDoSaldo = it }
+            )
         }
     }
 }

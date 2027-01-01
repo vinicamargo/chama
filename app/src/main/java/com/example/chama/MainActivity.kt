@@ -184,6 +184,7 @@ class MainActivity : ComponentActivity() {
                         composable(Tela.CadastrosFinanceiros.rota) {
                             TelaCadastrosFinanceiros(
                                 viewModel = financeiroViewModel,
+                                hoje = viewModel.dataDeHoje,
                                 onVoltar = { navController.popBackStack() }
                             )
                         }

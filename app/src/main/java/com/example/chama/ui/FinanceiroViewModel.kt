@@ -17,6 +17,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.example.chama.ui.components.financeiro.FormularioTransferencia
+import com.example.chama.ui.components.financeiro.movimentacoesDeEncerramento
+import java.time.LocalDate
+import java.util.UUID
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
@@ -24,7 +28,8 @@ import java.time.temporal.ChronoUnit
 class FinanceiroViewModel(
     private val dao: FinanceiroDao,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val agora: () -> String = { LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString() }
+    private val agora: () -> String = { LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString() },
+    private val novoIdTransferencia: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
 
     val contas: StateFlow<List<ContaFinanceira>> = dao.getContas()
@@ -44,6 +49,33 @@ class FinanceiroViewModel(
         val carimbada = movimentacao.copy(atualizadaEm = agora())
         if (carimbada.movimentacaoId == 0L) dao.inserirMovimentacoes(listOf(carimbada))
         else dao.atualizarMovimentacao(carimbada)
+    }
+
+    /** Transferência pronta no formulário: saída e entrada gravadas juntas, com o mesmo id. */
+    fun salvarTransferencia(formulario: FormularioTransferencia, hoje: LocalDate) = emSegundoPlano {
+        val movimentacoes = formulario.paraMovimentacoes(hoje, novoIdTransferencia()) ?: return@emSegundoPlano
+        val carimbo = agora()
+        dao.inserirMovimentacoes(movimentacoes.map { it.copy(atualizadaEm = carimbo) })
+    }
+
+    /**
+     * Encerra o caixa. Com [caixaDestinoId], antes leva o saldo que sobrou para ele, conta por conta,
+     * como uma transferência datada de [hoje].
+     */
+    fun encerrarCaixa(caixa: Caixa, caixaDestinoId: Long?, hoje: LocalDate) = emSegundoPlano {
+        if (caixaDestinoId != null) {
+            val carimbo = agora()
+            val transferencia = movimentacoesDeEncerramento(
+                movimentacoesDoCaixa = dao.movimentacoesDoCaixa(caixa.caixaId),
+                caixaOrigemId = caixa.caixaId,
+                caixaDestinoId = caixaDestinoId,
+                data = hoje,
+                transferenciaId = novoIdTransferencia(),
+                descricao = "Encerramento de ${caixa.nome.trim()}"
+            ).map { it.copy(atualizadaEm = carimbo) }
+            if (transferencia.isNotEmpty()) dao.inserirMovimentacoes(transferencia)
+        }
+        dao.atualizarCaixa(caixa.copy(nome = caixa.nome.trim(), encerrado = true))
     }
 
     fun cancelarMovimentacao(movimentacaoId: Long, motivo: String) = emSegundoPlano {

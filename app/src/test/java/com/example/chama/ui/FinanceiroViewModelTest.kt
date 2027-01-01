@@ -4,7 +4,11 @@ import com.example.chama.data.dao.FinanceiroDao
 import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verifyOrder
+import com.example.chama.ui.components.financeiro.FormularioTransferencia
+import java.time.LocalDate
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +29,9 @@ class FinanceiroViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = FinanceiroViewModel(dao, ioDispatcher = dispatcher, agora = { "2026-03-10T09:00:00" })
+        viewModel = FinanceiroViewModel(
+            dao, ioDispatcher = dispatcher, agora = { "2026-03-10T09:00:00" }, novoIdTransferencia = { "t1" }
+        )
     }
 
     @After
@@ -62,5 +68,52 @@ class FinanceiroViewModelTest {
 
         verify { dao.inserirCaixa(Caixa(nome = "Aparecida")) }
         verify { dao.atualizarCaixa(Caixa(caixaId = 3L, nome = "Retiro", encerrado = true)) }
+    }
+
+    private val hoje = LocalDate.of(2026, 3, 10)
+
+    @Test
+    fun salvarTransferencia_gravaOsDoisLadosJuntos() {
+        val form = FormularioTransferencia(data = hoje, valorTexto = "50", contaOrigemId = 2L, contaDestinoId = 1L)
+
+        viewModel.salvarTransferencia(form, hoje)
+
+        verify {
+            dao.inserirMovimentacoes(match { lista ->
+                lista.size == 2 && lista.all { it.transferenciaId == "t1" && it.atualizadaEm == "2026-03-10T09:00:00" }
+            })
+        }
+    }
+
+    @Test
+    fun salvarTransferencia_invalidaNaoGrava() {
+        viewModel.salvarTransferencia(FormularioTransferencia(data = hoje, valorTexto = "50"), hoje)
+
+        verify(exactly = 0) { dao.inserirMovimentacoes(any()) }
+    }
+
+    @Test
+    fun encerrarCaixa_levaOSaldoEEncerra() {
+        every { dao.movimentacoesDoCaixa(20L) } returns listOf(
+            Movimentacao(data = "2026-03-01", tipo = TipoMovimentacao.ENTRADA, valorCentavos = 500L, contaId = 1L, caixaId = 20L)
+        )
+
+        viewModel.encerrarCaixa(Caixa(caixaId = 20L, nome = "Retiro "), caixaDestinoId = 10L, hoje = hoje)
+
+        verifyOrder {
+            dao.inserirMovimentacoes(match { lista ->
+                lista.map { it.caixaId to it.tipo } == listOf(20L to TipoMovimentacao.SAIDA, 10L to TipoMovimentacao.ENTRADA) &&
+                    lista.all { it.descricao == "Encerramento de Retiro" && it.data == "2026-03-10" }
+            })
+            dao.atualizarCaixa(Caixa(caixaId = 20L, nome = "Retiro", encerrado = true))
+        }
+    }
+
+    @Test
+    fun encerrarCaixa_semDestinoSoEncerra() {
+        viewModel.encerrarCaixa(Caixa(caixaId = 20L, nome = "Retiro"), caixaDestinoId = null, hoje = hoje)
+
+        verify(exactly = 0) { dao.movimentacoesDoCaixa(any()) }
+        verify { dao.atualizarCaixa(Caixa(caixaId = 20L, nome = "Retiro", encerrado = true)) }
     }
 }

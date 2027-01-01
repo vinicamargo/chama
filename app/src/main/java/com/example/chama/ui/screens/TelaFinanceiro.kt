@@ -16,6 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
+import com.example.chama.ui.components.financeiro.ResumoTransferencia
+import com.example.chama.ui.components.financeiro.resumirTransferencia
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -107,6 +113,7 @@ fun TelaFinanceiro(
     // Formulário aberto para um lançamento novo ou para editar um existente
     var emEdicao by remember { mutableStateOf<Movimentacao?>(null) }
     var novo by remember { mutableStateOf(false) }
+    var transferenciaAberta by remember { mutableStateOf<List<Movimentacao>?>(null) }
     var menuAberto by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -175,7 +182,8 @@ fun TelaFinanceiro(
                             CardSaldoFinanceiro(contas = contas, saldos = saldosPorConta, totais = totais)
                             CardCaixasFinanceiro(caixas = caixas, saldos = saldosPorCaixa, onGerenciar = onIrParaCadastros)
                         },
-                        onEditar = { emEdicao = it }
+                        onEditar = { emEdicao = it },
+                        onAbrirTransferencia = { transferenciaAberta = it }
                     )
 
                     VisaoFinanceiro.RIFAS -> Column(
@@ -204,6 +212,19 @@ fun TelaFinanceiro(
         }
     }
 
+    transferenciaAberta?.let { grupo ->
+        DialogTransferencia(
+            grupo = grupo,
+            nomeConta = contas.associate { it.contaId to it.nome },
+            nomeCaixa = caixas.associate { it.caixaId to it.nome },
+            onCancelar = { motivo ->
+                viewModel.cancelarMovimentacao(grupo.first().movimentacaoId, motivo)
+                transferenciaAberta = null
+            },
+            onFechar = { transferenciaAberta = null }
+        )
+    }
+
     if (novo || emEdicao != null) {
         val original = emEdicao
         SheetLancamento(
@@ -216,6 +237,10 @@ fun TelaFinanceiro(
                 viewModel.salvarMovimentacao(it)
                 novo = false
                 emEdicao = null
+            },
+            onSalvarTransferencia = {
+                viewModel.salvarTransferencia(it, hoje)
+                novo = false
             },
             onCancelarLancamento = { motivo ->
                 original?.let { viewModel.cancelarMovimentacao(it.movimentacaoId, motivo) }
@@ -230,15 +255,71 @@ fun TelaFinanceiro(
 }
 
 @Composable
+private fun DialogTransferencia(
+    grupo: List<Movimentacao>,
+    nomeConta: Map<Long, String>,
+    nomeCaixa: Map<Long, String>,
+    onCancelar: (motivo: String) -> Unit,
+    onFechar: () -> Unit
+) {
+    val resumo = resumirTransferencia(grupo, nomeConta, nomeCaixa)
+    val primeira = grupo.minBy { it.movimentacaoId }
+    var pedindoMotivo by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(resumo.titulo) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(formatarReais(resumo.valorCentavos), style = MaterialTheme.typography.titleLarge)
+                Text(resumo.trajeto)
+                Text(LocalDate.parse(primeira.data).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                primeira.observacao?.let { Text(it) }
+                if (primeira.cancelada) {
+                    Text("Cancelada: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text(
+                        "Transferência não é editada: para corrigir, cancele e lance de novo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onFechar) { Text("Fechar") } },
+        dismissButton = if (primeira.cancelada) null else {
+            { TextButton(onClick = { pedindoMotivo = true }) { Text("Cancelar transferência") } }
+        }
+    )
+    if (pedindoMotivo) {
+        DialogMotivoCancelamento(
+            onConfirmar = { motivo ->
+                pedindoMotivo = false
+                onCancelar(motivo)
+            },
+            onFechar = { pedindoMotivo = false }
+        )
+    }
+}
+
+@Composable
 private fun AbaMovimentacoes(
     movimentacoes: List<Movimentacao>,
     nomeConta: Map<Long, String>,
     nomeCaixa: Map<Long, String>,
     nomeCategoria: Map<Long, String>,
     cabecalho: @Composable () -> Unit,
-    onEditar: (Movimentacao) -> Unit
+    onEditar: (Movimentacao) -> Unit,
+    onAbrirTransferencia: (List<Movimentacao>) -> Unit
 ) {
-    val meses = remember(movimentacoes) { agruparPorMes(movimentacoes) }
+    // Transferência aparece uma vez só, na linha da primeira movimentação do grupo
+    val grupos = remember(movimentacoes) {
+        movimentacoes.filter { it.transferenciaId != null }.groupBy { it.transferenciaId!! }
+    }
+    val meses = remember(movimentacoes, grupos) {
+        agruparPorMes(movimentacoes.filter { m ->
+            m.transferenciaId == null || grupos.getValue(m.transferenciaId).minOf { it.movimentacaoId } == m.movimentacaoId
+        })
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp)
@@ -264,6 +345,15 @@ private fun AbaMovimentacoes(
                 CabecalhoMes(rotuloMes(mes), lista)
             }
             items(lista, key = { it.movimentacaoId }) { m ->
+                val grupo = m.transferenciaId?.let { grupos[it] }
+                if (grupo != null) {
+                    LinhaTransferencia(
+                        m = m,
+                        resumo = resumirTransferencia(grupo, nomeConta, nomeCaixa),
+                        onClick = { onAbrirTransferencia(grupo) }
+                    )
+                    return@items
+                }
                 LinhaLancamento(
                     m = m,
                     titulo = m.categoriaId?.let { nomeCategoria[it] } ?: m.descricao ?: m.tipo.rotulo,
@@ -299,6 +389,32 @@ private fun CabecalhoMes(rotulo: String, lista: List<Movimentacao>) {
         }
     )
     HorizontalDivider()
+}
+
+@Composable
+private fun LinhaTransferencia(m: Movimentacao, resumo: ResumoTransferencia, onClick: () -> Unit) {
+    val decoracao = if (m.cancelada) TextDecoration.LineThrough else null
+    ListItem(
+        leadingContent = { Icon(Icons.Default.SwapHoriz, contentDescription = "Transferência") },
+        headlineContent = { Text(resumo.titulo, textDecoration = decoracao) },
+        supportingContent = {
+            Text(
+                if (m.cancelada) "Cancelada: ${m.motivoCancelamento.orEmpty()}"
+                else LocalDate.parse(m.data).format(FORMATO_DIA) + " · " + resumo.trajeto,
+                color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+        },
+        trailingContent = {
+            Text(
+                formatarReais(resumo.valorCentavos),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textDecoration = decoracao
+            )
+        },
+        modifier = Modifier.clickable(onClickLabel = "Ver transferência", onClick = onClick)
+    )
 }
 
 @Composable

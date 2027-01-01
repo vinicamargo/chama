@@ -52,6 +52,7 @@ fun SheetLancamento(
     caixas: List<Caixa>,
     categorias: List<CategoriaFinanceira>,
     onSalvar: (Movimentacao) -> Unit,
+    onSalvarTransferencia: (FormularioTransferencia) -> Unit,
     onCancelarLancamento: (motivo: String) -> Unit,
     onFechar: () -> Unit
 ) {
@@ -61,6 +62,8 @@ fun SheetLancamento(
                 ?: FormularioLancamento(data = hoje, contaId = contas.firstOrNull { it.ativa }?.contaId)
         )
     }
+    // Transferência só em lançamento novo: editar uma exige cancelar e lançar de novo
+    var transferindo by remember { mutableStateOf(false) }
     var tentouSalvar by remember { mutableStateOf(false) }
     var pedindoMotivo by remember { mutableStateOf(false) }
     val erro = form.erro(hoje)
@@ -89,14 +92,36 @@ fun SheetLancamento(
                 )
             }
 
+            val quantidadeOpcoes = if (original == null) 3 else 2
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 TipoMovimentacao.entries.forEachIndexed { i, tipo ->
                     SegmentedButton(
-                        selected = form.tipo == tipo,
-                        onClick = { form = form.copy(tipo = tipo) },
-                        shape = SegmentedButtonDefaults.itemShape(i, TipoMovimentacao.entries.size)
+                        selected = !transferindo && form.tipo == tipo,
+                        onClick = {
+                            transferindo = false
+                            form = form.copy(tipo = tipo)
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(i, quantidadeOpcoes)
                     ) { Text(tipo.rotulo) }
                 }
+                if (original == null) {
+                    SegmentedButton(
+                        selected = transferindo,
+                        onClick = { transferindo = true },
+                        shape = SegmentedButtonDefaults.itemShape(2, quantidadeOpcoes)
+                    ) { Text("Transferir") }
+                }
+            }
+
+            if (transferindo) {
+                CamposTransferencia(
+                    hoje = hoje,
+                    contas = contas,
+                    caixas = caixas,
+                    valorInicial = form.valorTexto,
+                    onSalvar = onSalvarTransferencia
+                )
+                return@Column
             }
 
             OutlinedTextField(
@@ -192,7 +217,7 @@ fun SheetLancamento(
 
 /** O lançamento não é apagado: fica no histórico, riscado, com o motivo. */
 @Composable
-private fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
+internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
     var motivo by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onFechar,

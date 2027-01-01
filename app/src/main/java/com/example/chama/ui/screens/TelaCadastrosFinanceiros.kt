@@ -39,14 +39,18 @@ import com.example.chama.ui.components.financeiro.DialogCaixa
 import com.example.chama.ui.components.financeiro.DialogCategoria
 import com.example.chama.ui.components.financeiro.DialogConta
 import com.example.chama.ui.components.financeiro.formatarReais
+import com.example.chama.ui.components.financeiro.saldoPorCaixa
+import java.time.LocalDate
 
 /** Cadastros do financeiro. Nada é excluído: caixa é encerrado, conta e categoria são desativadas. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, onVoltar: () -> Unit) {
+fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, onVoltar: () -> Unit) {
     val caixas by viewModel.caixas.collectAsState()
     val categorias by viewModel.categorias.collectAsState()
     val contas by viewModel.contas.collectAsState()
+    val movimentacoes by viewModel.movimentacoes.collectAsState()
+    val saldos = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
     val nomeCaixa = remember(caixas) { caixas.associate { it.caixaId to it.nome } }
 
     var caixaEmEdicao by remember { mutableStateOf<Caixa?>(null) }
@@ -81,7 +85,8 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, onVoltar: () -> Uni
                 ItemCadastro(
                     titulo = caixa.nome,
                     detalhe = listOfNotNull(
-                        caixa.metaCentavos?.let { "Meta de ${formatarReais(it)}" },
+                        "Saldo ${formatarReais(saldos[caixa.caixaId] ?: 0L)}",
+                        caixa.metaCentavos?.let { "meta de ${formatarReais(it)}" },
                         "Encerrado".takeIf { caixa.encerrado }
                     ).joinToString(" · ").ifEmpty { null },
                     apagado = caixa.encerrado,
@@ -130,9 +135,11 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, onVoltar: () -> Uni
     caixaEmEdicao?.let { caixa ->
         DialogCaixa(
             caixa = caixa,
-            outrosNomes = caixas.filter { it.caixaId != caixa.caixaId }.map { it.nome },
-            onSalvar = {
-                viewModel.salvarCaixa(it)
+            outrosCaixas = caixas.filter { it.caixaId != caixa.caixaId },
+            saldoCentavos = saldos[caixa.caixaId] ?: 0L,
+            onSalvar = { editado, destinoDoSaldo ->
+                if (editado.encerrado && !caixa.encerrado) viewModel.encerrarCaixa(editado, destinoDoSaldo, hoje)
+                else viewModel.salvarCaixa(editado)
                 caixaEmEdicao = null
             },
             onFechar = { caixaEmEdicao = null }

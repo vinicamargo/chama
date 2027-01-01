@@ -49,6 +49,9 @@ interface FinanceiroDao {
     @Query("SELECT * FROM movimentacoes ORDER BY data DESC, movimentacaoId DESC")
     fun getMovimentacoes(): Flow<List<Movimentacao>>
 
+    @Query("SELECT * FROM movimentacoes WHERE caixaId = :caixaId")
+    fun movimentacoesDoCaixa(caixaId: Long): List<Movimentacao>
+
     @Insert
     fun inserirMovimentacoes(movimentacoes: List<Movimentacao>): List<Long>
 
