@@ -66,7 +66,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.Alignment
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
 
 data class CrismandoFaltasInfo(
@@ -95,8 +97,9 @@ fun TelaPainelGerencial(
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
     var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
 
-    // Visão ativa; cada aba guarda a própria rolagem
-    var visao by rememberSaveable { mutableStateOf(VisaoPainel.CRISMANDOS) }
+    // Visão ativa: troca pelas abas ou arrastando para o lado. Cada aba guarda a própria rolagem.
+    val pagerState = rememberPagerState { VisaoPainel.entries.size }
+    val visao = VisaoPainel.entries[pagerState.currentPage]
     val rolagemCrismandos = rememberScrollState()
     val rolagemEquipe = rememberScrollState()
     val rolagemFinanceiro = rememberScrollState()
@@ -181,110 +184,118 @@ fun TelaPainelGerencial(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                PrimaryTabRow(selectedTabIndex = visao.ordinal) {
+                // O indicador acompanha o arraste (targetPage) em vez de esperar o fim da animação
+                PrimaryTabRow(selectedTabIndex = pagerState.targetPage) {
                     VisaoPainel.entries.forEach { opcao ->
                         Tab(
-                            selected = visao == opcao,
-                            onClick = { visao = opcao },
+                            selected = pagerState.targetPage == opcao.ordinal,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(opcao.ordinal) } },
                             text = { Text(opcao.rotulo) }
                         )
                     }
                 }
 
-                val rolagem = when (visao) {
-                    VisaoPainel.CRISMANDOS -> rolagemCrismandos
-                    VisaoPainel.EQUIPE -> rolagemEquipe
-                    VisaoPainel.FINANCEIRO -> rolagemFinanceiro
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rolagem)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    when (visao) {
-                        VisaoPainel.CRISMANDOS -> {
-                            CardAlertasPainel(
-                                alertas = alertas,
-                                onVerFaltas = {
-                                    pedidoFiltroFaltas++
-                                    scope.launch { requesterFaltas.bringIntoView() }
-                                },
-                                onVerCertidoes = {
-                                    pedidoCertidoes++
-                                    scope.launch { requesterSacramentos.bringIntoView() }
-                                }
-                            )
-
-                            CardFrequenciaGeral(
-                                porcentagemGeral = metricasGerais.porcentagemPresenca,
-                                mediaFaltasPorEncontro = metricasGerais.mediaFaltasPorEncontro,
-                                encontrosDisponiveis = datasAteHoje,
-                                todasPresencas = todasPresencas,
-                                totalCrismandos = totalCrismandos
-                            )
-
-                            CardCrismandosPorFaltas(
-                                lista = listaCrismandosComFaltas,
-                                onCrismandoClick = { crismandoDetalhes = it },
-                                modifier = Modifier.bringIntoViewRequester(requesterFaltas),
-                                pedidoFiltroAlerta = pedidoFiltroFaltas
-                            )
-
-                            CardPerfilTurma(
-                                crismandos = crismandos,
-                                hoje = dataDeHoje,
-                                totalMeninos = totalMeninos,
-                                totalMeninas = totalMeninas,
-                                onCrismandoClick = { crismandoDetalhes = it }
-                            )
-
-                            CardGraficoSacramentos(
-                                crismandos = crismandos,
-                                modifier = Modifier.bringIntoViewRequester(requesterSacramentos),
-                                corDestaque = Color(0xFF9B8800),
-                                onCrismandoClick = { crismandoDetalhes = it },
-                                pedidoCertidoesPendentes = pedidoCertidoes
-                            )
-
-                            CardProximosAniversarios(
-                                lista = aniversariantes,
-                                onCrismandoClick = { crismandoDetalhes = it }
-                            )
-                        }
-
-                        VisaoPainel.EQUIPE -> {
-                            if (frequenciaEquipe.pessoas.isEmpty()) {
-                                TextoSemDadosPainel("Nenhum colaborador cadastrado.")
-                            }
-                            CardFrequenciaEquipe(
-                                frequencia = frequenciaEquipe,
-                                onColaboradorClick = { colaboradorDetalhesId = it.colaboradorId }
-                            )
-
-                            CardPresencaEquipePorEncontro(
-                                totalColaboradores = colaboradores.size,
-                                presencas = presencasColaboradores,
-                                encontros = datasAteHoje
-                            )
-                        }
-
-                        VisaoPainel.FINANCEIRO -> {
-                            if (resumoRifas.totalBlocos == 0) {
-                                TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
-                            }
-                            CardAlerta(
-                                linhas = listOfNotNull(
-                                    textoAlertaDevolucao(resumoRifas.blocosADevolver)?.let { texto ->
-                                        LinhaAlertaPainel(texto) { onIrParaRifas(null, FiltroDevolucao.A_DEVOLVER) }
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.Top
+                ) { pagina ->
+                    val visaoDaPagina = VisaoPainel.entries[pagina]
+                    val rolagem = when (visaoDaPagina) {
+                        VisaoPainel.CRISMANDOS -> rolagemCrismandos
+                        VisaoPainel.EQUIPE -> rolagemEquipe
+                        VisaoPainel.FINANCEIRO -> rolagemFinanceiro
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rolagem)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        when (visaoDaPagina) {
+                            VisaoPainel.CRISMANDOS -> {
+                                CardAlertasPainel(
+                                    alertas = alertas,
+                                    onVerFaltas = {
+                                        pedidoFiltroFaltas++
+                                        scope.launch { requesterFaltas.bringIntoView() }
+                                    },
+                                    onVerCertidoes = {
+                                        pedidoCertidoes++
+                                        scope.launch { requesterSacramentos.bringIntoView() }
                                     }
                                 )
-                            )
-                            CardResumoRifasPainel(
-                                resumo = resumoRifas,
-                                onAbrirRifas = onIrParaRifas
-                            )
+
+                                CardFrequenciaGeral(
+                                    porcentagemGeral = metricasGerais.porcentagemPresenca,
+                                    mediaFaltasPorEncontro = metricasGerais.mediaFaltasPorEncontro,
+                                    encontrosDisponiveis = datasAteHoje,
+                                    todasPresencas = todasPresencas,
+                                    totalCrismandos = totalCrismandos
+                                )
+
+                                CardCrismandosPorFaltas(
+                                    lista = listaCrismandosComFaltas,
+                                    onCrismandoClick = { crismandoDetalhes = it },
+                                    modifier = Modifier.bringIntoViewRequester(requesterFaltas),
+                                    pedidoFiltroAlerta = pedidoFiltroFaltas
+                                )
+
+                                CardPerfilTurma(
+                                    crismandos = crismandos,
+                                    hoje = dataDeHoje,
+                                    totalMeninos = totalMeninos,
+                                    totalMeninas = totalMeninas,
+                                    onCrismandoClick = { crismandoDetalhes = it }
+                                )
+
+                                CardGraficoSacramentos(
+                                    crismandos = crismandos,
+                                    modifier = Modifier.bringIntoViewRequester(requesterSacramentos),
+                                    corDestaque = Color(0xFF9B8800),
+                                    onCrismandoClick = { crismandoDetalhes = it },
+                                    pedidoCertidoesPendentes = pedidoCertidoes
+                                )
+
+                                CardProximosAniversarios(
+                                    lista = aniversariantes,
+                                    onCrismandoClick = { crismandoDetalhes = it }
+                                )
+                            }
+
+                            VisaoPainel.EQUIPE -> {
+                                if (frequenciaEquipe.pessoas.isEmpty()) {
+                                    TextoSemDadosPainel("Nenhum colaborador cadastrado.")
+                                }
+                                CardFrequenciaEquipe(
+                                    frequencia = frequenciaEquipe,
+                                    onColaboradorClick = { colaboradorDetalhesId = it.colaboradorId }
+                                )
+
+                                CardPresencaEquipePorEncontro(
+                                    totalColaboradores = colaboradores.size,
+                                    presencas = presencasColaboradores,
+                                    encontros = datasAteHoje
+                                )
+                            }
+
+                            VisaoPainel.FINANCEIRO -> {
+                                if (resumoRifas.totalBlocos == 0) {
+                                    TextoSemDadosPainel("Nenhum bloco de rifa cadastrado.")
+                                }
+                                CardAlerta(
+                                    linhas = listOfNotNull(
+                                        textoAlertaDevolucao(resumoRifas.blocosADevolver)?.let { texto ->
+                                            LinhaAlertaPainel(texto) { onIrParaRifas(null, FiltroDevolucao.A_DEVOLVER) }
+                                        }
+                                    )
+                                )
+                                CardResumoRifasPainel(
+                                    resumo = resumoRifas,
+                                    onAbrirRifas = onIrParaRifas
+                                )
+                            }
                         }
                     }
                 }
