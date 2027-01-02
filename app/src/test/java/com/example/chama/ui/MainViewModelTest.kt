@@ -476,15 +476,6 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testLimparDatabase() {
-        viewModel.limparDatabase()
-
-        coVerify { presencaDao.deleteAllPresencas() }
-        coVerify { vendedorDao.deletarVendedoresCRISMANDO() }
-        coVerify { crismandoDao.deleteAllCrismandos() }
-    }
-
-    @Test
     fun testRegistrarVendedor() = runTest {
         viewModel.registrarVendedor("João Paulo", TipoVendedor.EXTERNO)
         advanceUntilIdle()
@@ -717,34 +708,6 @@ class MainViewModelTest {
         coVerify { rifaDao.excluirUltimosBlocos(2) }
 
         assertEquals(true, sucesso)
-    }
-
-    @Test
-    fun testExportarBackupCompletoCSV() = runTest {
-        coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns listOf(
-            Presenca(crismandoId = 1L, data = "2026-09-20", status = StatusPresenca.PRESENTE),
-            Presenca(crismandoId = 2L, data = "2026-09-20", status = StatusPresenca.FALTA)
-        )
-        rifasFlow.value = listOf(
-            Rifa(numero = 1, bloco = 1, vendedorId = 1L, estaPaga = true),
-            Rifa(numero = 2, bloco = 1, vendedorId = 1L, estaPaga = false),
-            Rifa(numero = 3, bloco = 1, vendedorId = 1L, estaPaga = true)
-        )
-
-        subscribeToFlows()
-        advanceUntilIdle()
-
-        val csv = viewModel.exportarBackupCompletoCSV()
-
-        assertTrue(csv.startsWith("\uFEFF"))
-        assertTrue(csv.contains("Lucas Cavalcanti"))
-        assertTrue(csv.contains("Mariana Costa"))
-        assertEquals("1", colunaDaLinha(csv, "Lucas Cavalcanti", 21))
-
-        val cabecalho = csv.removePrefix("\uFEFF").lines().first().split(",")
-        assertEquals("RifasPagas", cabecalho.last())
-        assertEquals("\"1;3\"", ultimaColunaDaLinha(csv, "Lucas Cavalcanti"))
-        assertEquals("", ultimaColunaDaLinha(csv, "Mariana Costa"))
     }
 
     @Test
@@ -1377,59 +1340,6 @@ class MainViewModelTest {
         assertFalse(ana.temPrimeiraComunhao)
     }
 
-    @Test
-    fun testExportarBackupCompletoCSV_semDiasComChamada() = runTest {
-        val mockPresencaDao = mockk<PresencaDao>(relaxed = true)
-        coEvery { mockPresencaDao.buscarDiasComPresencas() } returns flowOf(emptyList())
-        coEvery { mockPresencaDao.buscarPresencasPorData(any()) } returns flowOf(emptyList())
-        coEvery { mockPresencaDao.buscarTodasAsPresencasStatic() } returns emptyList()
-
-        val localViewModel = MainViewModel(crismandoDao, mockPresencaDao, vendedorDao, rifaDao, colaboradorDao, presencaColaboradorDao, backupDao, testDispatcher)
-        advanceUntilIdle()
-
-        val csv = localViewModel.exportarBackupCompletoCSV()
-        assertTrue(csv.contains("Nome,FotoUrl"))
-        assertTrue(csv.contains("Lucas Cavalcanti"))
-    }
-
-    @Test
-    fun testExportarBackupCompletoCSV_cobreTodosCamposEBrancos() = runTest {
-        val crismandoCompleto = Crismando(
-            crismandoId = 10L,
-            nome = "Ana Completa",
-            fotoUrl = "http://foto.com/ana.jpg",
-            dataNascimento = "2001-02-03",
-            celular = "11988887777",
-            relacionamentoResponsavel = "Mae da Ana",
-            celularResponsavel = "11977776666",
-            isBatizado = false,
-            certidaoBatismoEntregue = true,
-            paroquiaBatismo = "Paróquia São José",
-            temPrimeiraComunhao = false
-        )
-        crismandosFlow.value = listOf(crismandoCompleto)
-        rifasFlow.value = listOf(Rifa(numero = 1, bloco = 5, vendedorId = 10L))
-
-        coEvery { presencaDao.buscarTodasAsPresencasStatic() } returns listOf(
-            Presenca(crismandoId = 10L, data = "2026-09-20", status = StatusPresenca.FALTA)
-        )
-
-        subscribeToFlows()
-        advanceUntilIdle()
-
-        val csv = viewModel.exportarBackupCompletoCSV()
-
-        assertTrue(csv.contains("Ana Completa"))
-        assertTrue(csv.contains("http://foto.com/ana.jpg"))
-        assertTrue(csv.contains("2001-02-03"))
-        assertTrue(csv.contains("11988887777"))
-        assertTrue(csv.contains("Mae da Ana"))
-        assertTrue(csv.contains("11977776666"))
-        assertTrue(csv.contains(",N,S,Paróquia São José,,S,N,"))
-        assertEquals("5", colunaDaLinha(csv, "Ana Completa", 21))
-        assertTrue(csv.contains("F"))
-    }
-
     // region importarNovoCrismandoCsv
 
     private val cabecalhoCsvNovo = listOf(
@@ -1665,39 +1575,6 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testExportarVendedoresCSV_incluiColaboradoresEExternosComBlocosEPagamentos() = runTest {
-        coEvery { colaboradorDao.buscarTodosStatic() } returns listOf(
-            Colaborador(colaboradorId = 5L, nome = "Ana Souza", celular = "11912345678", email = "ana@email.com")
-        )
-        coEvery { vendedorDao.buscarTodosStatic() } returns listOf(
-            Vendedor(vendedorId = 1L, tipo = TipoVendedor.CRISMANDO),
-            Vendedor(vendedorId = -5L, tipo = TipoVendedor.COLABORADOR, colaboradorId = 5L),
-            Vendedor(vendedorId = 99L, tipo = TipoVendedor.EXTERNO, nomeExterno = "Pedro Rocha", celularExterno = "21987654321")
-        )
-        coEvery { presencaColaboradorDao.buscarTodasStatic() } returns listOf(
-            PresencaColaborador(colaboradorId = 5L, data = "2026-03-22", status = StatusPresenca.JUSTIFICADO),
-            PresencaColaborador(colaboradorId = 5L, data = "2026-03-15", status = StatusPresenca.PRESENTE)
-        )
-        rifasFlow.value = listOf(
-            Rifa(numero = 11, bloco = 2, vendedorId = -5L, estaPaga = true),
-            Rifa(numero = 12, bloco = 2, vendedorId = -5L, estaPaga = false),
-            Rifa(numero = 21, bloco = 3, vendedorId = 99L, estaPaga = false)
-        )
-        subscribeToFlows()
-        advanceUntilIdle()
-
-        val linhas = viewModel.exportarVendedoresCSV().removePrefix("\uFEFF").lines().filter { it.isNotBlank() }
-
-        assertEquals("Tipo,Nome,Celular,Email,BlocosRifa,RifasPagas,Presencas", linhas[0])
-        assertEquals(
-            "COLABORADOR,Ana Souza,11912345678,ana@email.com,2,11,\"2026-03-15:PRESENTE;2026-03-22:JUSTIFICADO\"",
-            linhas[1]
-        )
-        assertEquals("EXTERNO,Pedro Rocha,21987654321,,3,,", linhas[2])
-        assertEquals(3, linhas.size) // crismando fica de fora (já está no dados.csv)
-    }
-
-    @Test
     fun testImportarBackupZip_comVendedores_substituiERestauraColaboradoresEExternos() = runTest {
         val tempDir = Files.createTempDirectory("test_import_vendedores").toFile()
         val zipFile = File(tempDir, "backup.zip")
@@ -1886,9 +1763,4 @@ class MainViewModelTest {
 
     // endregion
 
-    private fun colunaDaLinha(csv: String, nome: String, indice: Int): String? =
-        csv.lines().firstOrNull { it.startsWith(nome) }?.split(",")?.getOrNull(indice)
-
-    private fun ultimaColunaDaLinha(csv: String, nome: String): String? =
-        csv.lines().firstOrNull { it.startsWith(nome) }?.substringAfterLast(",")
 }
