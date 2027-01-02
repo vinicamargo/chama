@@ -118,8 +118,9 @@ fun DialogNovoCrismando(
         }.getOrNull()
     }
 
+    // Parte do crismando editado para não perder o que este formulário não mostra (ficha dos eventos, RG)
     fun buildCrismando(): Crismando {
-        return Crismando(
+        return (crismandoParaEditar ?: Crismando(nome = "")).copy(
             crismandoId = crismandoParaEditar?.crismandoId ?: 0L,
             nome = nome.trim(),
             fotoUrl = crismandoParaEditar?.fotoUrl,
