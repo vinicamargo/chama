@@ -44,14 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
 import com.example.chama.ui.components.rifas.DialogInserirBlocosEmLote
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
 import com.example.chama.ui.components.rifas.sheet.ListaVendedoresSheet
 import com.example.chama.ui.components.rifas.sheet.MenuSheet
-import com.example.chama.utils.TipoVendedor
 import com.example.chama.domain.rifas.FiltroDevolucao
 import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.domain.rifas.blocoAtendeDevolucao
@@ -69,7 +68,7 @@ enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaRifas(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     // Vindos do Painel: abre a grade já filtrada
     filtroStatusInicial: StatusBloco? = null,
     filtroDevolucaoInicial: FiltroDevolucao? = null
@@ -318,7 +317,7 @@ fun TelaRifas(
             DialogNovoVendedorExterno(
                 onDismiss = { showNovoVendedorDialog = false },
                 onSalvar = { nome, celular ->
-                    viewModel.registrarVendedor(nome, TipoVendedor.EXTERNO, celular)
+                    viewModel.registrarVendedorExterno(nome, celular)
                     showNovoVendedorDialog = false
                 }
             )
@@ -328,7 +327,7 @@ fun TelaRifas(
             ModalBottomSheet(onDismissRequest = {
                 showAcoesSheet = false
                 conteudoSheet = TipoConteudoSheet.ACOES
-                viewModel.alterarFiltroNome("")
+                viewModel.alterarBuscaVendedor("")
                 viewModel.selecionarRifa(null)
             }) {
                 when (conteudoSheet) {
@@ -369,7 +368,7 @@ fun TelaRifas(
                                     viewModel.selecionarRifa(null)
                                     conteudoSheet = TipoConteudoSheet.ACOES
                                     showAcoesSheet = false
-                                    viewModel.alterarFiltroNome("")
+                                    viewModel.alterarBuscaVendedor("")
                                 }
                             )
                         }

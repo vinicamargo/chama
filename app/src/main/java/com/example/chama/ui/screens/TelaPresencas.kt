@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
 import com.example.chama.ui.components.presencas.sheet.BottomSheetAlternaPresenca
 import com.example.chama.ui.components.presencas.CardPresencaCrismando
@@ -80,7 +81,7 @@ import androidx.compose.material3.HorizontalDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaListasPresencas(viewModel: MainViewModel) {
+fun TelaListasPresencas(viewModel: MainViewModel, rifasViewModel: RifasViewModel) {
     val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsState()
     val presencas by viewModel.presencasDoDia.collectAsState()
     val textoBusca by viewModel.filtroNomeSelecionado
@@ -496,6 +497,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     DetalhesColaboradorContainer(
                         colaboradorId = id,
                         viewModel = viewModel,
+                        rifasViewModel = rifasViewModel,
                         onFechar = { colaboradorDetalhesId = null }
                     )
                 }
@@ -512,6 +514,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                         crismando = crismando,
                         listaCrismandos = listaCrismandosFiltrada,
                         viewModel = viewModel,
+                        rifasViewModel = rifasViewModel,
                         onFechar = { crismandoDetalhes = null }
                     )
                 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.domain.rifas.StatusBlocoRifa
 import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.ui.components.common.AvatarInicial
@@ -79,11 +80,12 @@ private val VerdeWhatsApp = Color(0xFF25D366)
 fun DetalhesColaboradorContainer(
     colaboradorId: Long,
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onFechar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colaboradores by viewModel.listaColaboradores.collectAsState()
-    val listaRifas by viewModel.listaRifas.collectAsState()
+    val listaRifas by rifasViewModel.listaRifas.collectAsState()
     val diasComChamada by viewModel.diasComChamada.collectAsState()
     val todasPresencas by viewModel.todasPresencasColaboradores.collectAsState()
 
@@ -129,9 +131,9 @@ fun DetalhesColaboradorContainer(
             viewModel.excluirColaborador(colaborador)
             onFechar()
         },
-        onVerificarBloco = { bloco -> viewModel.checarStatusBloco(bloco, colaborador.vendedorId) },
+        onVerificarBloco = { bloco -> rifasViewModel.checarStatusBloco(bloco, colaborador.vendedorId) },
         onVincularBloco = { vendedorId, bloco, onErro, onSucesso ->
-            viewModel.vincularVendedorAoBloco(vendedorId, bloco) { resultado ->
+            rifasViewModel.vincularVendedorAoBloco(vendedorId, bloco) { resultado ->
                 when (resultado) {
                     is VinculoBlocoResult.Sucesso -> onSucesso()
                     is VinculoBlocoResult.BlocoOcupado -> onErro("Bloco em posse de ${resultado.nomeResponsavel}")
@@ -143,8 +145,8 @@ fun DetalhesColaboradorContainer(
                 }
             }
         },
-        onDesvincularBloco = { viewModel.desvincularVendedorDoBloco(it) },
-        onSalvarPagamentosBloco = { bloco, pagos -> viewModel.salvarPagamentosBloco(bloco, pagos) },
+        onDesvincularBloco = { rifasViewModel.desvincularVendedorDoBloco(it) },
+        onSalvarPagamentosBloco = { bloco, pagos -> rifasViewModel.salvarPagamentosBloco(bloco, pagos) },
         modifier = modifier
     )
 }

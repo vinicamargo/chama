@@ -77,6 +77,7 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.domain.rifas.StatusBlocoRifa
 import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
@@ -121,6 +122,7 @@ data class NavegacaoCrismandos(
 fun DetalhesCrismandoContainer(
     crismando: Crismando,
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onFechar: () -> Unit,
     modifier: Modifier = Modifier,
     listaCrismandos: List<Crismando> = emptyList(),
@@ -161,6 +163,7 @@ fun DetalhesCrismandoContainer(
                 DetalhesCrismandoItemCarrossel(
                     crismando = crismandoAtual,
                     viewModel = viewModel,
+                    rifasViewModel = rifasViewModel,
                     onFechar = onFechar,
                     onExcluidoComSucesso = onExcluidoComSucesso,
                     onImagemExpandidaMudou = { expandida ->
@@ -179,6 +182,7 @@ fun DetalhesCrismandoContainer(
         DetalhesCrismandoItemCarrossel(
             crismando = crismando,
             viewModel = viewModel,
+            rifasViewModel = rifasViewModel,
             onFechar = onFechar,
             onExcluidoComSucesso = onExcluidoComSucesso,
             modifier = modifier,
@@ -191,13 +195,14 @@ fun DetalhesCrismandoContainer(
 private fun DetalhesCrismandoItemCarrossel(
     crismando: Crismando,
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onFechar: () -> Unit,
     onExcluidoComSucesso: () -> Unit,
     modifier: Modifier = Modifier,
     onImagemExpandidaMudou: (Boolean) -> Unit,
     navegacao: NavegacaoCrismandos? = null
 ) {
-    val listaRifas by viewModel.listaRifas.collectAsState()
+    val listaRifas by rifasViewModel.listaRifas.collectAsState()
     val diasComChamada by viewModel.diasComChamada.collectAsState()
     val todasPresencas by viewModel.todasPresencas.collectAsState()
 
@@ -254,10 +259,10 @@ private fun DetalhesCrismandoItemCarrossel(
             viewModel.abonarFaltasRetroativas(crismando.crismandoId)
         },
         onVerificarBloco = { bloco ->
-            viewModel.checarStatusBloco(bloco, crismando.crismandoId)
+            rifasViewModel.checarStatusBloco(bloco, crismando.crismandoId)
         },
         onVincularBloco = { crismandoId, numeroBloco, onError, onSuccess ->
-            viewModel.vincularVendedorAoBloco(crismandoId, numeroBloco) { resultado ->
+            rifasViewModel.vincularVendedorAoBloco(crismandoId, numeroBloco) { resultado ->
                 when (resultado) {
                     is VinculoBlocoResult.Sucesso -> onSuccess()
                     is VinculoBlocoResult.BlocoOcupado -> onError("Bloco em posse de ${resultado.nomeResponsavel}")
@@ -274,10 +279,10 @@ private fun DetalhesCrismandoItemCarrossel(
             }
         },
         onDesvincularBloco = { bloco ->
-            viewModel.desvincularVendedorDoBloco(bloco)
+            rifasViewModel.desvincularVendedorDoBloco(bloco)
         },
         onSalvarPagamentosBloco = { bloco, numerosPagos ->
-            viewModel.salvarPagamentosBloco(bloco, numerosPagos)
+            rifasViewModel.salvarPagamentosBloco(bloco, numerosPagos)
         },
         onImagemExpandidaMudou = onImagemExpandidaMudou,
         navegacao = navegacao

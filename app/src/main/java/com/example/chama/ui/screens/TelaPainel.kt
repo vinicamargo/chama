@@ -37,6 +37,7 @@ import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
 import com.example.chama.domain.painel.calcularFaltasPorCrismando
 import com.example.chama.domain.painel.calcularMetricasGerais
@@ -72,6 +73,7 @@ import com.example.chama.domain.painel.resumoTituloPainel
 @Composable
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     crismandoIdInicial: Long? = null,
     limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
     onVoltar: () -> Unit = {}
@@ -283,6 +285,7 @@ fun TelaPainelGerencial(
                         DetalhesColaboradorContainer(
                             colaboradorId = id,
                             viewModel = viewModel,
+                            rifasViewModel = rifasViewModel,
                             onFechar = { colaboradorDetalhesId = null }
                         )
                     }
@@ -304,6 +307,7 @@ fun TelaPainelGerencial(
                         DetalhesCrismandoContainer(
                             crismando = crismando,
                             viewModel = viewModel,
+                            rifasViewModel = rifasViewModel,
                             onFechar = { crismandoDetalhes = null }
                         )
                     }

@@ -50,14 +50,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.chama.data.PreferenciasApp
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.BackupViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaConfiguracoes(
-    viewModel: MainViewModel,
+    viewModel: BackupViewModel,
     preferencias: PreferenciasApp,
     onVoltar: () -> Unit
 ) {

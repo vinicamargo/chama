@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.model.PessoaVendedora
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.domain.rifas.PRECO_RIFA
 import com.example.chama.domain.rifas.formatarReais
 import com.example.chama.domain.rifas.mensagemCobranca
@@ -47,7 +47,7 @@ private fun formatarData(iso: String): String =
 
 @Composable
 fun MenuSheet(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     onAlterarVendedor: () -> Unit,
     onRemoverVendedor: () -> Unit,
     onAlternarIsPago: () -> Unit,

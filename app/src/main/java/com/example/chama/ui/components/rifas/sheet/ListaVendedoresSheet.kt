@@ -28,17 +28,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.model.PessoaVendedora
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 
 @Composable
 fun ListaVendedoresSheet(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     bloco: Int,
     onVendedorSelecionado: (Long?) -> Unit
 ){
 
     val vendedores by viewModel.listaVendedoresFiltrados.collectAsState()
-    val textoBusca by viewModel.filtroNomeSelecionado
+    val textoBusca by viewModel.buscaVendedor
 
     var showDialog by remember { mutableStateOf(false) }
     var vendedorSelecionadoParaConfirmar by remember { mutableStateOf<PessoaVendedora?>(null) }
@@ -59,12 +59,12 @@ fun ListaVendedoresSheet(
 
         OutlinedTextField(
             value = textoBusca,
-            onValueChange = { viewModel.alterarFiltroNome(it) },
+            onValueChange = { viewModel.alterarBuscaVendedor(it) },
             label = { Text("Filtrar por nome") },
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
                 if (textoBusca.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.alterarFiltroNome("") }) {
+                    IconButton(onClick = { viewModel.alterarBuscaVendedor("") }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Limpar campo"

@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.ui.FinanceiroViewModel
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
 import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
 import com.example.chama.ui.components.financeiro.SheetLancamento
@@ -102,7 +102,7 @@ enum class VisaoFinanceiro(val rotulo: String) {
 @Composable
 fun TelaFinanceiro(
     viewModel: FinanceiroViewModel,
-    mainViewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit,
     onIrParaCadastros: () -> Unit,
     onAbrirCaixa: (Long) -> Unit,
@@ -112,9 +112,9 @@ fun TelaFinanceiro(
     val contas by viewModel.contas.collectAsState()
     val caixas by viewModel.caixas.collectAsState()
     val categorias by viewModel.categorias.collectAsState()
-    val listaRifas by mainViewModel.listaRifas.collectAsState()
-    val blocosDevolvidos by mainViewModel.blocosDevolvidos.collectAsState()
-    val hoje = mainViewModel.dataDeHoje
+    val listaRifas by rifasViewModel.listaRifas.collectAsState()
+    val blocosDevolvidos by rifasViewModel.blocosDevolvidos.collectAsState()
+    val hoje = rifasViewModel.dataDeHoje
 
     val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }
     val saldosPorCaixa = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }

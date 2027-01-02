@@ -49,12 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.example.chama.R
-import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.theme.GermaniaOne
 
 @Composable
 fun TelaPrincipal(
-    viewModel: MainViewModel,
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
     onIrParaFinanceiro: () -> Unit,

@@ -32,8 +32,8 @@ Push em `feature/**` abre sozinho um PR para `develop`; push em `develop` abre u
 
 O fluxo é DAO (`Flow`) → ViewModel (`StateFlow`) → tela Compose. Não há camada de repositório nem framework de injeção: os ViewModels recebem os DAOs por fábricas (`mainViewModelFactory` etc.).
 
-- **`MainActivity.kt`** cria os três ViewModels, compartilhados por todas as telas, e contém o `NavHost` e as rotas (`sealed class Tela`).
-- **`MainViewModel`** cuida de crismandos, colaboradores, presenças, rifas e backup. **`FinanceiroViewModel`** e **`EventosViewModel`** cuidam das suas áreas; o de eventos também grava no financeiro.
+- **`MainActivity.kt`** cria os ViewModels, compartilhados por todas as telas, e contém o `NavHost` e as rotas (`sealed class Tela`).
+- **`MainViewModel`** cuida de crismandos, colaboradores e presenças. **`RifasViewModel`**, **`BackupViewModel`**, **`FinanceiroViewModel`** e **`EventosViewModel`** cuidam das suas áreas; o de eventos também grava no financeiro.
 - **`ui/screens`** tem as telas e **`ui/components/<área>`** as partes delas. As regras de negócio ficam em **`domain/<área>`**, em funções e classes puras (`FinanceiroCalculos`, `EventosCalculos`, `PainelCalculos`, `FormularioEvento`...), sem Compose e testadas na JVM. Siga esse padrão em regras novas.
 - Os métodos de escrita dos DAOs são bloqueantes: chame-os no `ioDispatcher` do ViewModel. Nos testes, injete o dispatcher (e o relógio `agora`, onde existir) e use MockK para os DAOs.
 - **`PreferenciasApp`** guarda as configurações em SharedPreferences, fora do banco e do backup.
@@ -68,4 +68,4 @@ O `.zip` tem um CSV por tabela, com os ids originais, e um `manifest.json`. Tabe
 - `DadosBackup`: inclusive `consistente()`, que remove referências quebradas.
 - `BackupDao`: `lerTudo()` e `substituirTudo()`, que restaura tudo numa transação, na ordem das chaves estrangeiras.
 
-`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. Zip sem manifest é o formato antigo (`BackupLegado`), ainda aceito na importação.
+`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. Zip sem manifest é o formato antigo (`BackupLegado`, lido por `lerBackupLegado`), ainda aceito na importação.
