@@ -1,0 +1,39 @@
+package com.example.chama.ui.components.eventos
+
+import com.example.chama.data.entity.Evento
+import com.example.chama.data.entity.Inscricao
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM")
+
+fun lerData(iso: String): LocalDate? = runCatching { LocalDate.parse(iso) }.getOrNull()
+
+/** Ex: "12/10" ou "06/03 a 08/03". */
+fun periodoEvento(evento: Evento): String = listOfNotNull(evento.dataInicio, evento.dataFim)
+    .mapNotNull { lerData(it)?.format(FORMATO_DIA) }
+    .joinToString(" a ")
+
+/** Os que ainda não foram encerrados, do mais próximo ao mais distante. */
+fun eventosAbertos(eventos: List<Evento>): List<Evento> =
+    eventos.filter { !it.encerrado }.sortedBy { it.dataInicio }
+
+/** Os encerrados, do mais recente ao mais antigo. */
+fun eventosEncerrados(eventos: List<Evento>): List<Evento> =
+    eventos.filter { it.encerrado }.sortedByDescending { it.dataInicio }
+
+/** Quantos vão em cada evento (desistentes não contam). */
+fun inscritosPorEvento(inscricoes: List<Inscricao>): Map<Long, Int> =
+    inscricoes.filter { !it.desistiu }.groupingBy { it.eventoId }.eachCount()
+
+/** Nome do caixa criado para o evento; se já houver um igual, acrescenta o ano para não confundir. */
+fun nomeDoCaixaDoEvento(evento: Evento, nomesExistentes: List<String>): String {
+    fun usado(nome: String) = nomesExistentes.any { it.trim().equals(nome, ignoreCase = true) }
+    val nome = evento.nome.trim()
+    if (!usado(nome)) return nome
+    val comAno = "$nome ${evento.dataInicio.take(4)}"
+    return generateSequence(2) { it + 1 }
+        .map { "$comAno ($it)" }
+        .let { sequenceOf(comAno) + it }
+        .first { !usado(it) }
+}

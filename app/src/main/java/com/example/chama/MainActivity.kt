@@ -33,6 +33,9 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.mainViewModelFactory
 import com.example.chama.ui.FinanceiroViewModel
 import com.example.chama.ui.financeiroViewModelFactory
+import com.example.chama.ui.EventosViewModel
+import com.example.chama.ui.eventosViewModelFactory
+import com.example.chama.ui.screens.TelaEvento
 import com.example.chama.ui.screens.TelaCadastrosFinanceiros
 import com.example.chama.ui.screens.TelaCaixa
 import com.example.chama.ui.screens.TelaFinanceiro
@@ -64,6 +67,10 @@ class MainActivity : ComponentActivity() {
 
     private val financeiroViewModel: FinanceiroViewModel by viewModels {
         financeiroViewModelFactory(AppDatabase.getDatabase(applicationContext))
+    }
+
+    private val eventosViewModel: EventosViewModel by viewModels {
+        eventosViewModelFactory(AppDatabase.getDatabase(applicationContext))
     }
 
     // Preferências da tela de Configurações (fora do banco e do backup)
@@ -203,7 +210,23 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable(Tela.GestaoEventos.rota) {
-                            TelaGestaoEventos(viewModel = viewModel)
+                            TelaGestaoEventos(
+                                viewModel = eventosViewModel,
+                                hoje = viewModel.dataDeHoje,
+                                onAbrirEvento = { navController.navigate(Tela.Evento.de(it)) },
+                                onVoltar = { navController.popBackStack() }
+                            )
+                        }
+                        composable(
+                            route = Tela.Evento.rota,
+                            arguments = listOf(navArgument(Tela.Evento.ARG_EVENTO) { type = NavType.LongType })
+                        ) { entrada ->
+                            TelaEvento(
+                                viewModel = eventosViewModel,
+                                eventoId = entrada.arguments?.getLong(Tela.Evento.ARG_EVENTO) ?: 0L,
+                                hoje = viewModel.dataDeHoje,
+                                onVoltar = { navController.popBackStack() }
+                            )
                         }
                     }
                 }
@@ -244,6 +267,10 @@ sealed class Tela(val rota: String) {
         }
     }
     object GestaoEventos : Tela("gestaoEventos")
+    object Evento : Tela("evento/{eventoId}") {
+        const val ARG_EVENTO = "eventoId"
+        fun de(eventoId: Long) = "evento/$eventoId"
+    }
     object Configuracoes : Tela("configuracoes")
     object Financeiro : Tela("financeiro")
     object CadastrosFinanceiros : Tela("cadastrosFinanceiros")
