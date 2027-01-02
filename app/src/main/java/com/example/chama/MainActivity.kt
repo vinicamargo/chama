@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
                         ) { entrada ->
                             TelaEvento(
                                 viewModel = eventosViewModel,
+                                mainViewModel = viewModel,
                                 eventoId = entrada.arguments?.getLong(Tela.Evento.ARG_EVENTO) ?: 0L,
                                 hoje = viewModel.dataDeHoje,
                                 onVoltar = { navController.popBackStack() }

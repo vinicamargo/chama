@@ -12,6 +12,7 @@ import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Inscricao
+import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.eventos.FormularioEvento
 import com.example.chama.ui.components.eventos.nomeDoCaixaDoEvento
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,12 +22,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /** Eventos, externos e inscrições. O financeiro só entra para criar o caixa do evento. */
 class EventosViewModel(
     private val dao: EventoDao,
     private val financeiroDao: FinanceiroDao,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val agora: () -> String = { LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString() }
 ) : ViewModel() {
 
     val eventos: StateFlow<List<Evento>> = dao.getEventos()
@@ -61,6 +66,26 @@ class EventosViewModel(
     fun encerrarEvento(evento: Evento) = emSegundoPlano { dao.atualizarEvento(evento.copy(encerrado = true)) }
 
     fun reabrirEvento(evento: Evento) = emSegundoPlano { dao.atualizarEvento(evento.copy(encerrado = false)) }
+
+    /** Inscreve um lote no mesmo ônibus; quem já está no evento é ignorado. */
+    fun inscrever(eventoId: Long, pessoas: List<Pair<TipoParticipante, Long>>, onibus: Int?) = emSegundoPlano {
+        val carimbo = agora()
+        val novas = pessoas.map { (tipo, pessoaId) ->
+            Inscricao.de(eventoId, tipo, pessoaId, carimbo).copy(onibus = onibus)
+        }
+        if (novas.isNotEmpty()) dao.inscreverVarias(novas)
+    }
+
+    fun atualizarInscricao(inscricao: Inscricao) = emSegundoPlano { dao.atualizarInscricao(inscricao) }
+
+    /** Só para inscrição feita por engano; quem desiste é marcado, não excluído. */
+    fun excluirInscricao(inscricaoId: Long) = emSegundoPlano { dao.excluirInscricao(inscricaoId) }
+
+    /** Cria o externo e devolve o id, para já deixá-lo marcado na inscrição. */
+    suspend fun adicionarExterno(externo: Externo): Long =
+        withContext(ioDispatcher) { dao.inserirExterno(externo) }
+
+    fun atualizarExterno(externo: Externo) = emSegundoPlano { dao.atualizarExterno(externo) }
 
     private fun emSegundoPlano(bloco: () -> Unit) {
         viewModelScope.launch(ioDispatcher) { bloco() }
