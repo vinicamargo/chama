@@ -13,8 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.example.chama.utils.diaMesAno
 
 @Composable
 fun SecaoDadosPessoais(
@@ -41,12 +40,7 @@ fun SecaoDadosPessoais(
             } ?: "Não informado"
             ItemDetalheTexto(icone = Icons.Default.Badge, rotulo = "CPF", valor = cpfFormatado, corIcone = corDestaque)
 
-            // Formatação segura da data para dd/MM/yyyy
-            val dataFormatada = runCatching {
-                crismando.dataNascimento?.let {
-                    LocalDate.parse(it).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                }
-            }.getOrNull() ?: crismando.dataNascimento ?: "Não inf."
+            val dataFormatada = crismando.dataNascimento?.let { diaMesAno(it) } ?: "Não inf."
 
             val idadeTxt = crismando.idade?.let { " ($it anos)" } ?: ""
             ItemDetalheTexto(

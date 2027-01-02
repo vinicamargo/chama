@@ -4,6 +4,7 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.lerValorEmCentavos
+import com.example.chama.utils.lerData
 import java.time.LocalDate
 
 private const val ONIBUS_ROMARIA = "2"

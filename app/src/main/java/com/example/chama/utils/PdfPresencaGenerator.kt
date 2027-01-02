@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import androidx.core.graphics.toColorInt
@@ -143,7 +142,7 @@ object PdfPresencaGenerator {
             }
             canvas.drawText(subtitulo, MARGIN, currentY + 22f, textPaint)
 
-            val dataHojeFormatada = dataLimite.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            val dataHojeFormatada = dataLimite.diaMesAno()
             textPaint.textAlign = Paint.Align.RIGHT
             canvas.drawText("Gerado em: $dataHojeFormatada", PAGE_WIDTH - MARGIN, currentY + 11f, textPaint)
             canvas.drawText("Página ${pageIndex + 1} de $totalPaginas", PAGE_WIDTH - MARGIN, currentY + 22f, textPaint)

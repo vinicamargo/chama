@@ -6,8 +6,8 @@ import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.domain.rifas.RIFAS_POR_BLOCO
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
+import com.example.chama.utils.FORMATO_DATA_PLANILHA
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 // Linhas da planilha antiga (uma por crismando), lidas por posição.
 // Usada na restauração do backup antigo e na importação de um crismando novo.
@@ -75,9 +75,8 @@ internal fun rifasPagasDaLinhaCsv(cabecalho: List<String>, colunas: List<String>
 }
 
 internal fun datasDoCabecalhoCsv(cabecalho: List<String>): List<String> {
-    val formatter = DateTimeFormatter.ofPattern("dd/MM/yy")
     return cabecalho.drop(INDICE_INICIO_DATAS_CSV).mapNotNull { dataStr ->
-        runCatching { LocalDate.parse(dataStr.trim(), formatter).toString() }.getOrNull()
+        runCatching { LocalDate.parse(dataStr.trim(), FORMATO_DATA_PLANILHA).toString() }.getOrNull()
     }
 }
 

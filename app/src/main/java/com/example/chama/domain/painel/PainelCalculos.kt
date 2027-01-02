@@ -3,6 +3,7 @@ package com.example.chama.domain.painel
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.utils.diaMes
 import java.time.LocalDate
 import java.time.Period
 import java.time.temporal.ChronoUnit
@@ -54,7 +55,7 @@ fun pontosFrequencia(
     val dia = frequenciaDoEncontro(totalPessoas, statusPorData[data].orEmpty())
     PontoFrequencia(
         dataIso = data,
-        dataFormatada = formatarDiaMes(data),
+        dataFormatada = diaMes(data),
         porcentagem = dia.porcentagem,
         quantidadePresentes = dia.presentes
     )

@@ -9,8 +9,6 @@ import com.example.chama.data.entity.Rifa
 import com.example.chama.domain.rifas.montarAcertoRifas
 import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.domain.rifas.statusDoBloco
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 // Resumos dos cards novos do Painel (alertas, rifas e equipe), testáveis fora da UI.
 
@@ -124,10 +122,6 @@ fun pontosPresencaEquipe(
     encontros = encontros,
     quantidade = quantidade
 )
-
-/** "2026-06-08" → "08/06"; data inválida volta como veio. */
-internal fun formatarDiaMes(dataIso: String): String =
-    runCatching { LocalDate.parse(dataIso).format(DateTimeFormatter.ofPattern("dd/MM")) }.getOrDefault(dataIso)
 
 /** "32 crismandos · 8 encontros" (singular quando for 1). */
 internal fun resumoTituloPainel(crismandos: Int, encontros: Int): String {

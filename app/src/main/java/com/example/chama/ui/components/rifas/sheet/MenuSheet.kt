@@ -36,14 +36,10 @@ import com.example.chama.domain.rifas.PRECO_RIFA
 import com.example.chama.domain.rifas.formatarReais
 import com.example.chama.domain.rifas.mensagemCobranca
 import com.example.chama.utils.ContatoUtils
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.example.chama.utils.diaMesAno
 
 private val VerdeWhatsApp = Color(0xFF25D366)
 private val VerdeAcertado = Color(0xFF2E7D32)
-
-private fun formatarData(iso: String): String =
-    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrDefault(iso)
 
 @Composable
 fun MenuSheet(
@@ -140,7 +136,7 @@ fun MenuSheet(
 
             MenuSheetItem(
                 titulo = if (devolvidoEm == null) "Marcar como devolvido" else "Desfazer devolução",
-                subtitulo = devolvidoEm?.let { "Devolvido em ${formatarData(it)}" }
+                subtitulo = devolvidoEm?.let { "Devolvido em ${diaMesAno(it)}" }
                     ?: "O bloco voltou para a coordenação (não muda os pagamentos)",
                 onClick = onAlternarDevolucao
             )

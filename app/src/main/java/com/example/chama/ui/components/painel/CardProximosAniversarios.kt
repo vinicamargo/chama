@@ -36,7 +36,7 @@ import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
 import com.example.chama.domain.painel.AniversarianteInfo
-import java.time.format.DateTimeFormatter
+import com.example.chama.utils.diaMes
 
 @Composable
 fun CardProximosAniversarios(
@@ -44,8 +44,6 @@ fun CardProximosAniversarios(
     onCrismandoClick: (Crismando) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM")
-
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -153,7 +151,7 @@ fun CardProximosAniversarios(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${item.dataAniversario.format(dateFormatter)} • fará ${item.idadeQueVaiFazer} anos",
+                                    text = "${item.dataAniversario.diaMes()} • fará ${item.idadeQueVaiFazer} anos",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

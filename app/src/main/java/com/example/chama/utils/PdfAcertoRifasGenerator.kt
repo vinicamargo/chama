@@ -12,7 +12,6 @@ import com.example.chama.domain.rifas.LinhaAcertoBloco
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Planilha de devolução dos blocos de rifa para imprimir: os blocos que estão com alguém,
@@ -93,7 +92,7 @@ object PdfAcertoRifasGenerator {
         )
 
         textPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("Gerado em: ${data.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}", PAGE_WIDTH - MARGIN, topo + 11f, textPaint)
+        canvas.drawText("Gerado em: ${data.diaMesAno()}", PAGE_WIDTH - MARGIN, topo + 11f, textPaint)
         canvas.drawText("Página $pagina de $totalPaginas", PAGE_WIDTH - MARGIN, topo + 23f, textPaint)
         textPaint.textAlign = Paint.Align.LEFT
 

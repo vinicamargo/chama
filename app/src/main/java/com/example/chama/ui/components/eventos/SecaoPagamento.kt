@@ -38,7 +38,7 @@ import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.lerValorEmCentavos
 import com.example.chama.domain.eventos.SituacaoPagamento
-import com.example.chama.domain.eventos.diaMes
+import com.example.chama.utils.diaMes
 import java.time.LocalDate
 
 /**

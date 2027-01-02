@@ -149,12 +149,6 @@ class PainelResumosTest {
         assertTrue(pontosPresencaEquipe(0, emptyList(), listOf("2026-06-01")).single().porcentagem == 0f)
     }
 
-    @Test
-    fun formatarDiaMes_dataInvalidaVoltaComoVeio() {
-        assertEquals("08/06", formatarDiaMes("2026-06-08"))
-        assertEquals("lixo", formatarDiaMes("lixo"))
-    }
-
     // ---------- Contato e mensagens ----------
 
     @Test

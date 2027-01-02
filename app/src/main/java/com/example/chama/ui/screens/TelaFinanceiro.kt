@@ -82,11 +82,9 @@ import com.example.chama.domain.painel.resumoRifasPainel
 import com.example.chama.domain.painel.textoAlertaDevolucao
 import com.example.chama.domain.rifas.FiltroDevolucao
 import com.example.chama.domain.rifas.StatusBloco
+import com.example.chama.utils.diaMes
+import com.example.chama.utils.diaMesAno
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM")
 
 /** Abas do Financeiro; arrastar para o lado também troca. */
 enum class VisaoFinanceiro(val rotulo: String) {
@@ -293,7 +291,7 @@ private fun DialogTransferencia(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(formatarReais(resumo.valorCentavos), style = MaterialTheme.typography.titleLarge)
                 Text(resumo.trajeto)
-                Text(LocalDate.parse(primeira.data).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                Text(diaMesAno(primeira.data))
                 primeira.observacao?.let { Text(it) }
                 if (primeira.cancelada) {
                     Text("Excluída: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
@@ -390,7 +388,7 @@ private fun AbaMovimentacoes(
                     m = m,
                     titulo = m.categoriaId?.let { nomeCategoria[it] } ?: m.descricao ?: m.tipo.rotulo,
                     detalhe = listOfNotNull(
-                        LocalDate.parse(m.data).format(FORMATO_DIA),
+                        diaMes(m.data),
                         nomeConta[m.contaId],
                         m.caixaId?.let { nomeCaixa[it] }
                     ).joinToString(" · "),
@@ -469,7 +467,7 @@ private fun LinhaTransferencia(m: Movimentacao, resumo: ResumoTransferencia, onC
         supportingContent = {
             Text(
                 if (m.cancelada) "Excluída: ${m.motivoCancelamento.orEmpty()}"
-                else LocalDate.parse(m.data).format(FORMATO_DIA) + " · " + resumo.trajeto,
+                else diaMes(m.data) + " · " + resumo.trajeto,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

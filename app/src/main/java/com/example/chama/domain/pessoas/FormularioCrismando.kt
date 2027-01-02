@@ -1,10 +1,8 @@
 package com.example.chama.domain.pessoas
 
 import com.example.chama.data.entity.Crismando
+import com.example.chama.utils.FORMATO_DIGITOS_DATA
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val DIGITOS_DATA = DateTimeFormatter.ofPattern("ddMMyyyy")
 
 private const val PAIS_PADRAO = "Brasil"
 private const val CIDADE_PADRAO = "Santo André"
@@ -70,7 +68,7 @@ data class FormularioCrismando(
     fun aplicarEm(original: Crismando): Crismando = original.copy(
         nome = nome.trim(),
         cpf = cpf.ouNulo(),
-        dataNascimento = runCatching { LocalDate.parse(dataNascimento, DIGITOS_DATA).toString() }.getOrNull(),
+        dataNascimento = runCatching { LocalDate.parse(dataNascimento, FORMATO_DIGITOS_DATA).toString() }.getOrNull(),
         celular = celular.ouNulo(),
         cidadeNascimento = cidadeNascimento.ouNulo(),
         estadoNascimento = estadoNascimento.ouNulo(),
@@ -102,7 +100,7 @@ data class FormularioCrismando(
         fun de(crismando: Crismando) = FormularioCrismando(
             nome = crismando.nome,
             cpf = crismando.cpf.orEmpty(),
-            dataNascimento = runCatching { LocalDate.parse(crismando.dataNascimento).format(DIGITOS_DATA) }.getOrDefault(""),
+            dataNascimento = runCatching { LocalDate.parse(crismando.dataNascimento).format(FORMATO_DIGITOS_DATA) }.getOrDefault(""),
             celular = crismando.celular.orEmpty(),
             cidadeNascimento = crismando.cidadeNascimento.orEmpty(),
             estadoNascimento = crismando.estadoNascimento.orEmpty(),

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.ui.MainViewModel
 import com.example.chama.domain.presencas.ResumoEncontro
 import com.example.chama.domain.presencas.resumoDoEncontro
+import com.example.chama.utils.diaMes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -54,7 +55,6 @@ import java.util.Locale
 private val LocalePtBr = Locale("pt", "BR")
 private val FormatoBarra = DateTimeFormatter.ofPattern("EEE, dd 'de' MMMM", LocalePtBr)
 private val FormatoLista = DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", LocalePtBr)
-private val FormatoCurto = DateTimeFormatter.ofPattern("dd/MM", LocalePtBr)
 
 /**
  * Barra de encontro: setas para o anterior/seguinte e toque na data para a lista completa
@@ -196,7 +196,7 @@ fun FilterSelecaoData(
                 TextButton(onClick = { irPara(maisRecente) }) {
                     Icon(Icons.Default.Update, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Ir para o mais recente (${maisRecente.format(FormatoCurto)})")
+                    Text("Ir para o mais recente (${maisRecente.diaMes()})")
                 }
             }
         }

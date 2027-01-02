@@ -62,9 +62,7 @@ import com.example.chama.domain.painel.PontoFrequencia
 import com.example.chama.domain.painel.descricaoGraficoBarras
 import com.example.chama.domain.painel.frequenciaDoEncontro
 import com.example.chama.domain.painel.pontosFrequencia
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.example.chama.utils.diaMesAno
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -83,8 +81,6 @@ fun CardFrequenciaGeral(
 
     val dataAtiva = dataSelecionadaGrafico ?: dataSelecionadaDropdown
     val filtroSuperiorHabilitado = dataSelecionadaGrafico == null
-
-    val formatterCompleto = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("pt", "BR")) }
 
     val metricasDia = remember(dataAtiva, todasPresencas, totalCrismandos) {
         if (dataAtiva == null) null
@@ -158,7 +154,7 @@ fun CardFrequenciaGeral(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = dataAtiva?.let {
-                                        runCatching { LocalDate.parse(it).format(formatterCompleto) }.getOrDefault(it)
+                                        diaMesAno(it)
                                     } ?: "Geral",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -193,9 +189,7 @@ fun CardFrequenciaGeral(
 
                                 // Do mais recente ao mais antigo (datas ISO ordenam como texto)
                                 encontrosDisponiveis.sortedDescending().forEach { dataStr ->
-                                    val textoFormatado = runCatching {
-                                        LocalDate.parse(dataStr).format(formatterCompleto)
-                                    }.getOrDefault(dataStr)
+                                    val textoFormatado = diaMesAno(dataStr)
 
                                     DropdownMenuItem(
                                         text = {

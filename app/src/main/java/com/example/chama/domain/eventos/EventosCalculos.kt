@@ -3,20 +3,13 @@ package com.example.chama.domain.eventos
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.TipoEvento
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM")
-
-fun lerData(iso: String): LocalDate? = runCatching { LocalDate.parse(iso) }.getOrNull()
+import com.example.chama.utils.diaMes
+import com.example.chama.utils.lerData
 
 /** Ex: "12/10" ou "06/03 a 08/03". */
 fun periodoEvento(evento: Evento): String = listOfNotNull(evento.dataInicio, evento.dataFim)
-    .mapNotNull { lerData(it)?.format(FORMATO_DIA) }
+    .mapNotNull { lerData(it)?.diaMes() }
     .joinToString(" a ")
-
-/** Ex: "2026-03-10" → "10/03"; data ilegível volta como está. */
-fun diaMes(iso: String): String = lerData(iso)?.format(FORMATO_DIA) ?: iso
 
 /** Os que ainda não foram encerrados, do mais próximo ao mais distante. */
 fun eventosAbertos(eventos: List<Evento>): List<Evento> =

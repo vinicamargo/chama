@@ -10,7 +10,6 @@ import com.example.chama.data.entity.Crismando
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 object PdfFichasGenerator {
 
@@ -129,7 +128,7 @@ object PdfFichasGenerator {
         canvas.drawText("NOME: " + c.nome.uppercase(), x + paddingHorizontal, curY, textPaint)
 
         // "Gerado em:" discreto no canto superior direito
-        val dataHojeFormatada = dataGeracao.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        val dataHojeFormatada = dataGeracao.diaMesAno()
         textPaint.apply {
             color = Color.parseColor("#8E8E93")
             textSize = 7.5f
@@ -163,11 +162,7 @@ object PdfFichasGenerator {
         desenharFaixaSecao(canvas, paint, textPaint, x + paddingHorizontal, curY, w - (paddingHorizontal * 2f), "1. Dados Civis e Pessoais")
         curY += 40f
 
-        val dataNascFormatada = runCatching {
-            c.dataNascimento?.let {
-                LocalDate.parse(it).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-            }
-        }.getOrNull() ?: c.dataNascimento ?: "-"
+        val dataNascFormatada = c.dataNascimento?.let { diaMesAno(it) } ?: "-"
 
         val idadeTxt = c.idade?.let { " ($it anos)" } ?: ""
         desenharCampo(canvas, textPaint, x + paddingHorizontal + 4f, curY, "Nascimento:", "$dataNascFormatada$idadeTxt")

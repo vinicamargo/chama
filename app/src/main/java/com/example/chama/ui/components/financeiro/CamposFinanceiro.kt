@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import com.example.chama.utils.diaMesAno
 
 /** Campo de escolha numa lista fechada. [opcoes] traz o valor e o texto mostrado. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,8 +72,6 @@ fun <T> SeletorOpcao(
     }
 }
 
-private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-
 /** Data escolhida no calendário (toque no campo). Datas depois de [ate] ficam bloqueadas. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +89,7 @@ fun CampoData(
     }
 
     OutlinedTextField(
-        value = data.format(FORMATO_DATA),
+        value = data.diaMesAno(),
         onValueChange = {},
         readOnly = true,
         singleLine = true,
