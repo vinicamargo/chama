@@ -15,18 +15,20 @@ Módulo único `:app`, flavors `dev` e `prod`. No dia a dia, use a variante `dev
 | Compilar | `:app:assembleDevDebug` |
 | Testes unitários | `:app:testDevDebugUnitTest` |
 | Uma classe ou um teste | `:app:testDevDebugUnitTest --tests "com.example.chama.ui.EventosViewModelTest.salvarEvento_semValorNaoCriaCaixa"` |
+| Testes de tela (fora da execução padrão) | `:app:testDevDebugUnitTest -PtestesDeTela` |
 | Testes de DAO (exigem aparelho ou emulador) | `:app:connectedDevDebugAndroidTest` |
 | Lint | `:app:lintDevDebug` |
 | Cobertura usada pelo CI/Sonar | `:app:createDevDebugUnitTestCoverageReport` |
 | Cobertura unificada (exige aparelho) | `:app:jacocoCombinedReport` |
 
+- Os testes de tela (`app/src/test/.../telas`) abrem a `MainActivity` no Robolectric, com banco de verdade. Rodam sozinhos só antes do push, pelo `.githooks/pre-push`, que testa o commit enviado numa cópia em `~/.cache/chama-testes-de-tela` e não mexe no `app/build` da IDE. Ative uma vez por clone: `git config core.hooksPath .githooks`. Para pular: `git push --no-verify`.
 - As dependências são travadas em `app/gradle.lockfile`. Ao mudar uma, atualize com `./gradlew :app:dependencies --write-locks`.
 - `local.properties` (fora do git) também aceita `MOCK_HOJE_DEV=aaaa-mm-dd`, que simula a data de hoje no flavor `dev`, e as quatro chaves `RELEASE_*` da assinatura de release.
 - O flavor `dev` tem `applicationId` com sufixo `.dev` e banco próprio (`chama_dev.db`), então convive com o `prod` no mesmo aparelho.
 
 ## Fluxo de branches
 
-Push em `feature/**` abre sozinho um PR para `develop`; push em `develop` abre um para `main`. O SonarCloud roda em pushes e PRs de `develop`. Commits seguem `tipo(área): descrição`, ex.: `feat(eventos): marcar presença na lista`.
+Push em branch `tipo/nome` abre sozinho um PR para `develop` (tipos: `feature/`, `feat/`, `fix/`, `bugfix/`, `hotfix/`, `refactor/`, `perf/`, `test/`, `docs/`, `style/`, `build/`, `ci/`, `chore/`, `revert/`; lista em `auto-pr-dev.yml`); push em `develop` abre um para `main`. O SonarCloud roda em pushes e PRs de `develop`. Commits seguem `tipo(área): descrição`, ex.: `feat(eventos): marcar presença na lista`.
 
 ## Arquitetura
 
@@ -58,7 +60,7 @@ O app guarda dados reais sem outra cópia além do backup, então nenhuma migra�
 1. Suba `VERSAO_BANCO` em `AppDatabase.kt`.
 2. Escreva a migração em `Migracoes.kt` e inclua em `MIGRACOES`. Recriação destrutiva só existe para as versões 1 a 10.
 3. Versione o esquema gerado em `app/schemas` e confira o SQL da migração com ele.
-4. Cubra em `MigracoesTest`.
+4. Cubra em `MigracoesBancoRealTest`, que migra um banco SQLite de verdade com dados (Robolectric, roda na JVM e no CI). Inclua as tabelas e colunas novas nas linhas de teste e um caso partindo da versão anterior. `MigracoesTest` confere só os comandos enviados.
 5. Atualize o backup (abaixo).
 
 ### Backup
@@ -69,4 +71,4 @@ O `.zip` tem um CSV por tabela, com os ids originais, e um `manifest.json`. Tabe
 - `DadosBackup`: inclusive `consistente()`, que remove referências quebradas.
 - `BackupDao`: `lerTudo()` e `substituirTudo()`, que restaura tudo numa transação, na ordem das chaves estrangeiras.
 
-`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. Zip sem manifest é o formato antigo (`BackupLegado`, lido por `lerBackupLegado`), ainda aceito na importação.
+`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. A ida e volta com banco real está em `BackupBancoRealTest`. Zip sem manifest é o formato antigo (`BackupLegado`, lido por `lerBackupLegado`), ainda aceito na importação.

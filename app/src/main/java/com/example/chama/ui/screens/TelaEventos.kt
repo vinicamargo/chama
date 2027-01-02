@@ -72,7 +72,8 @@ fun TelaGestaoEventos(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { criando = true },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                // O Material esconde o texto do botão dos leitores de tela; o nome vai no ícone
+                icon = { Icon(Icons.Default.Add, contentDescription = "Novo evento") },
                 text = { Text("Novo evento") }
             )
         }
