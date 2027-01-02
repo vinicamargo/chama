@@ -9,12 +9,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 
-/** RG, restrição alimentar e necessidades especiais. */
+/**
+ * RG, restrição alimentar e necessidades especiais, conforme o evento pede (ver [pedeRg] e [temCozinha]).
+ * O que fica escondido não é apagado: continua na ficha da pessoa.
+ */
 @Composable
-internal fun CamposSaude(form: FormularioFicha, onAlterar: (FormularioFicha) -> Unit) {
-    CampoTexto("RG", form.rg, { onAlterar(form.copy(rg = it)) }, KeyboardType.Text, KeyboardCapitalization.Characters)
-    CampoTexto("Restrição alimentar", form.restricaoAlimentar, { onAlterar(form.copy(restricaoAlimentar = it)) })
-    CampoTexto("Necessidades especiais", form.necessidadesEspeciais, { onAlterar(form.copy(necessidadesEspeciais = it)) })
+internal fun CamposSaude(
+    form: FormularioFicha,
+    onAlterar: (FormularioFicha) -> Unit,
+    comRg: Boolean = true,
+    comCuidados: Boolean = true
+) {
+    if (comRg) {
+        CampoTexto("RG", form.rg, { onAlterar(form.copy(rg = it)) }, KeyboardType.Text, KeyboardCapitalization.Characters)
+    }
+    if (comCuidados) {
+        CampoTexto("Restrição alimentar", form.restricaoAlimentar, { onAlterar(form.copy(restricaoAlimentar = it)) })
+        CampoTexto("Necessidades especiais", form.necessidadesEspeciais, { onAlterar(form.copy(necessidadesEspeciais = it)) })
+    }
 }
 
 @Composable

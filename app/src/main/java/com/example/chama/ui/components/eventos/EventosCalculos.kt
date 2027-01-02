@@ -53,3 +53,6 @@ fun contagemInscritos(tipo: TipoEvento, quantidade: Int): String {
 
 /** Restrições e necessidades só são acompanhadas onde há cozinha; romaria não tem. */
 fun temCozinha(tipo: TipoEvento): Boolean = tipo != TipoEvento.ROMARIA
+
+/** RG só é pedido onde há lista de passageiros; retiro não tem. */
+fun pedeRg(tipo: TipoEvento): Boolean = tipo != TipoEvento.RETIRO

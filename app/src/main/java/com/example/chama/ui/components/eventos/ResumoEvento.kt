@@ -158,6 +158,7 @@ fun ResumoEvento(
             ListaEvento.entries
                 .filter { it != ListaEvento.PAGAMENTOS || financeiro != null }
                 .filter { it != ListaEvento.COZINHA || cozinha }
+                .filter { it != ListaEvento.PASSAGEIROS || pedeRg(evento.tipo) }
                 .forEach { lista ->
                     OutlinedButton(
                         onClick = { if (lista.dadosSensiveis) confirmando = lista else compartilhar(lista) },
@@ -175,7 +176,11 @@ fun ResumoEvento(
             onDismissRequest = { confirmando = null },
             title = { Text(lista.rotulo) },
             text = {
-                val dados = if (romaria) "RG" else "RG/saúde"
+                val dados = when {
+                    romaria -> "RG"
+                    !pedeRg(evento.tipo) -> "saúde"
+                    else -> "RG/saúde"
+                }
                 Text("Esta lista tem dados pessoais ($dados) de menores. Compartilhe só com quem precisa.")
             },
             confirmButton = {

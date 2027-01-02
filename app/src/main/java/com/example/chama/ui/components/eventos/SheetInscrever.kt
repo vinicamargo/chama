@@ -155,7 +155,9 @@ fun SheetInscrever(
                     marcados = marcados + (TipoParticipante.EXTERNO to id)
                 }
             },
-            onFechar = { criandoExterno = false }
+            onFechar = { criandoExterno = false },
+            comRg = pedeRg(evento.tipo),
+            comCuidados = temCozinha(evento.tipo)
         )
     }
 }

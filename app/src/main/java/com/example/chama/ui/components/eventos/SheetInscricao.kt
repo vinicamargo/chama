@@ -65,7 +65,7 @@ fun SheetInscricao(
             CampoTexto("Nome", ficha.nome, { ficha = ficha.copy(nome = it) }, capitalizacao = KeyboardCapitalization.Words)
             CampoTexto("Celular", ficha.celular, { ficha = ficha.copy(celular = it) }, KeyboardType.Phone)
         }
-        CamposSaude(ficha) { ficha = it }
+        CamposSaude(ficha, { ficha = it }, comRg = pedeRg(evento.tipo), comCuidados = temCozinha(evento.tipo))
         if (tipo == TipoParticipante.CRISMANDO) {
             val contato = participante.contatoEmergencia
             Column {

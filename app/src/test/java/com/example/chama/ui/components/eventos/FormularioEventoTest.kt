@@ -115,4 +115,11 @@ class FormularioEventoTest {
         assertEquals(null, evento.lugaresPorOnibus)
         assertEquals(true, form.comTipo(TipoEvento.OUTRO).temOnibus)
     }
+
+    @Test
+    fun pedeRg_soOndeHaListaDePassageiros() {
+        assertEquals(false, pedeRg(TipoEvento.RETIRO))
+        assertEquals(true, pedeRg(TipoEvento.ROMARIA))
+        assertEquals(true, pedeRg(TipoEvento.OUTRO))
+    }
 }

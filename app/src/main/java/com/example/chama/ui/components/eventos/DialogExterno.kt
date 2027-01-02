@@ -23,7 +23,13 @@ import com.example.chama.ui.components.financeiro.nomeRepetido
 
 /** Cadastro de um externo novo, que fica disponível para os próximos eventos. */
 @Composable
-fun DialogExterno(outrosNomes: List<String>, onSalvar: (Externo) -> Unit, onFechar: () -> Unit) {
+fun DialogExterno(
+    outrosNomes: List<String>,
+    onSalvar: (Externo) -> Unit,
+    onFechar: () -> Unit,
+    comRg: Boolean = true,
+    comCuidados: Boolean = true
+) {
     var form by remember { mutableStateOf(FormularioFicha()) }
 
     AlertDialog(
@@ -44,7 +50,7 @@ fun DialogExterno(outrosNomes: List<String>, onSalvar: (Externo) -> Unit, onFech
                     )
                 }
                 CampoTexto("Celular", form.celular, { form = form.copy(celular = it) }, KeyboardType.Phone)
-                CamposSaude(form) { form = it }
+                CamposSaude(form, { form = it }, comRg = comRg, comCuidados = comCuidados)
                 CamposContatoEmergencia(form) { form = it }
             }
         },
