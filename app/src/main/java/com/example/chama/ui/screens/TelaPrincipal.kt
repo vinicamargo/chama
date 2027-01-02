@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
@@ -53,6 +54,7 @@ fun TelaPrincipal(
     viewModel: MainViewModel,
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
+    onIrParaFinanceiro: () -> Unit,
     onIrParaRifas: () -> Unit,
     onIrParaGestaoEventos: () -> Unit,
     onIrParaConfiguracoes: () -> Unit
@@ -153,25 +155,33 @@ fun TelaPrincipal(
                     )
                 }
 
-                // Linha 2: Rifas e Eventos
+                // Linha 2: Financeiro, Rifas e Eventos (compactos, três na linha)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CardMenuInicial(
+                        titulo = "Financeiro",
+                        icone = Icons.Default.AccountBalanceWallet,
+                        onClick = onIrParaFinanceiro,
+                        modifier = Modifier.weight(1f),
+                        compacto = true
+                    )
+
+                    CardMenuInicial(
                         titulo = "Rifas",
-                        subtitulo = "Blocos e acertos",
                         icone = Icons.Default.ConfirmationNumber,
                         onClick = onIrParaRifas,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
 
                     CardMenuInicial(
                         titulo = "Eventos",
-                        subtitulo = "Retiros e passeios",
                         icone = Icons.Default.Event,
                         onClick = onIrParaGestaoEventos,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
                 }
             }

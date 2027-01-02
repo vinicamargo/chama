@@ -2,6 +2,12 @@ package com.example.chama.data
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.chama.data.entity.CATEGORIAS_INICIAIS
+import com.example.chama.data.entity.CONTAS_INICIAIS
+import com.example.chama.data.entity.CategoriaAntiga
+import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.data.entity.UsoCategoria
+import com.example.chama.data.entity.reorganizarCategoriasPorCaixa
 
 /**
  * 11 → 12: cria a tabela de colaboradores e liga cada vendedor do tipo COLABORADOR a um
@@ -84,5 +90,114 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
                 "`bloco` INTEGER NOT NULL, `vendedorId` INTEGER NOT NULL, `data` TEXT NOT NULL, " +
                 "PRIMARY KEY(`bloco`))"
         )
+    }
+}
+
+/** v16: financeiro (contas, caixas, categorias e movimentações), já com as contas e categorias iniciais. */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `contas_financeiras` (" +
+                "`contaId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `ativa` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `caixas` (" +
+                "`caixaId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, " +
+                "`metaCentavos` INTEGER, `encerrado` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `categorias_financeiras` (" +
+                "`categoriaId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, " +
+                "`tipoPadrao` TEXT, `caixaPadraoId` INTEGER, `ativa` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`caixaPadraoId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_categorias_financeiras_caixaPadraoId` " +
+                "ON `categorias_financeiras` (`caixaPadraoId`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `movimentacoes` (" +
+                "`movimentacaoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `data` TEXT NOT NULL, " +
+                "`tipo` TEXT NOT NULL, `valorCentavos` INTEGER NOT NULL, `contaId` INTEGER NOT NULL, " +
+                "`caixaId` INTEGER, `categoriaId` INTEGER, `descricao` TEXT, `observacao` TEXT, " +
+                "`transferenciaId` TEXT, `canceladaEm` TEXT, `motivoCancelamento` TEXT, `atualizadaEm` TEXT NOT NULL, " +
+                "FOREIGN KEY(`contaId`) REFERENCES `contas_financeiras`(`contaId`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`caixaId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`categoriaId`) REFERENCES `categorias_financeiras`(`categoriaId`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+        )
+        listOf("contaId", "caixaId", "categoriaId", "data").forEach { coluna ->
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_movimentacoes_$coluna` ON `movimentacoes` (`$coluna`)")
+        }
+        inserirContasIniciais(db)
+        // Categorias no formato da v16 (soltas); a migração 16 → 17 as passa para os caixas
+        CATEGORIAS_INICIAIS.forEach { (nome, tipo) ->
+            db.execSQL(
+                "INSERT INTO `categorias_financeiras` (`nome`, `tipoPadrao`, `ativa`) VALUES (?, ?, 1)",
+                arrayOf<Any?>(nome, tipo?.name)
+            )
+        }
+    }
+}
+
+/** Contas iniciais. Roda na migração para a v16 e na criação de um banco novo. */
+fun inserirContasIniciais(db: SupportSQLiteDatabase) {
+    CONTAS_INICIAIS.forEach { nome ->
+        db.execSQL("INSERT INTO `contas_financeiras` (`nome`, `ativa`) VALUES (?, 1)", arrayOf<Any?>(nome))
+    }
+}
+
+/**
+ * v17: origem/destino passa a pertencer a um caixa. Cada categoria é dividida pelos caixas (e tipos)
+ * em que foi usada; ver [reorganizarCategoriasPorCaixa]. Nenhum lançamento é apagado.
+ */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        fun tipo(nome: String?) = TipoMovimentacao.entries.firstOrNull { it.name == nome }
+
+        val antigas = mutableListOf<CategoriaAntiga>()
+        db.query("SELECT `categoriaId`, `nome`, `tipoPadrao`, `caixaPadraoId`, `ativa` FROM `categorias_financeiras`").use { c ->
+            while (c.moveToNext()) {
+                antigas += CategoriaAntiga(
+                    categoriaId = c.getLong(0),
+                    nome = c.getString(1),
+                    tipoPadrao = if (c.isNull(2)) null else tipo(c.getString(2)),
+                    caixaPadraoId = if (c.isNull(3)) null else c.getLong(3),
+                    ativa = c.getInt(4) != 0
+                )
+            }
+        }
+        val usos = mutableListOf<UsoCategoria>()
+        db.query(
+            "SELECT `movimentacaoId`, `categoriaId`, `tipo`, `caixaId` FROM `movimentacoes` WHERE `categoriaId` IS NOT NULL"
+        ).use { c ->
+            while (c.moveToNext()) {
+                val tipoUso = tipo(c.getString(2)) ?: continue
+                usos += UsoCategoria(c.getLong(0), c.getLong(1), tipoUso, if (c.isNull(3)) null else c.getLong(3))
+            }
+        }
+        val reorganizacao = reorganizarCategoriasPorCaixa(antigas, usos)
+
+        // SQLite não troca colunas de tabela existente: recria (chaves estrangeiras desligadas na migração)
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `categorias_financeiras_novo` (" +
+                "`categoriaId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, " +
+                "`tipo` TEXT NOT NULL, `caixaId` INTEGER NOT NULL, `ativa` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`caixaId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        reorganizacao.categorias.forEach { c ->
+            db.execSQL(
+                "INSERT INTO `categorias_financeiras_novo` (`categoriaId`, `nome`, `tipo`, `caixaId`, `ativa`) VALUES (?, ?, ?, ?, ?)",
+                arrayOf<Any?>(c.categoriaId, c.nome, c.tipo.name, c.caixaId, if (c.ativa) 1 else 0)
+            )
+        }
+        db.execSQL("DROP TABLE `categorias_financeiras`")
+        db.execSQL("ALTER TABLE `categorias_financeiras_novo` RENAME TO `categorias_financeiras`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_categorias_financeiras_caixaId` ON `categorias_financeiras` (`caixaId`)")
+        reorganizacao.categoriaDoLancamento.forEach { (movimentacaoId, categoriaId) ->
+            db.execSQL(
+                "UPDATE `movimentacoes` SET `categoriaId` = ? WHERE `movimentacaoId` = ?",
+                arrayOf<Any?>(categoriaId, movimentacaoId)
+            )
+        }
     }
 }

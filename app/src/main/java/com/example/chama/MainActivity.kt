@@ -31,6 +31,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.chama.data.AppDatabase
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.mainViewModelFactory
+import com.example.chama.ui.FinanceiroViewModel
+import com.example.chama.ui.financeiroViewModelFactory
+import com.example.chama.ui.screens.TelaCadastrosFinanceiros
+import com.example.chama.ui.screens.TelaCaixa
+import com.example.chama.ui.screens.TelaFinanceiro
 import com.example.chama.ui.screens.TelaGestaoEventos
 import com.example.chama.ui.screens.TelaListasPresencas
 import com.example.chama.ui.screens.TelaPainelGerencial
@@ -55,6 +60,10 @@ class MainActivity : ComponentActivity() {
     // Obtido do ViewModelStore: a mesma instância sobrevive à rotação da tela
     private val viewModel: MainViewModel by viewModels {
         mainViewModelFactory(AppDatabase.getDatabase(applicationContext))
+    }
+
+    private val financeiroViewModel: FinanceiroViewModel by viewModels {
+        financeiroViewModelFactory(AppDatabase.getDatabase(applicationContext))
     }
 
     // Preferências da tela de Configurações (fora do banco e do backup)
@@ -118,6 +127,7 @@ class MainActivity : ComponentActivity() {
                             TelaPrincipal(
                                 onIrParaLista = { navController.navigate(Tela.ListaPresenca.rota) },
                                 onIrParaPainelGerencial = { navController.navigate(Tela.PainelGerencial.rota) },
+                                onIrParaFinanceiro = { navController.navigate(Tela.Financeiro.rota) },
                                 onIrParaRifas = { navController.navigate(Tela.Rifas.comFiltros()) },
                                 onIrParaGestaoEventos = { navController.navigate(Tela.GestaoEventos.rota) },
                                 onIrParaConfiguracoes = { navController.navigate(Tela.Configuracoes.rota) },
@@ -132,9 +142,6 @@ class MainActivity : ComponentActivity() {
                                 viewModel = viewModel,
                                 crismandoIdInicial = crismandoIdDestino,
                                 limiteFaltasAlerta = limiteFaltasAlerta,
-                                onIrParaRifas = { status, devolucao ->
-                                    navController.navigate(Tela.Rifas.comFiltros(status, devolucao))
-                                },
                                 onVoltar = {
                                     crismandoIdDestino = null
                                     navController.popBackStack()
@@ -161,6 +168,37 @@ class MainActivity : ComponentActivity() {
                             TelaConfiguracoes(
                                 viewModel = viewModel,
                                 preferencias = preferencias,
+                                onVoltar = { navController.popBackStack() }
+                            )
+                        }
+                        composable(Tela.Financeiro.rota) {
+                            TelaFinanceiro(
+                                viewModel = financeiroViewModel,
+                                mainViewModel = viewModel,
+                                onIrParaRifas = { status, devolucao ->
+                                    navController.navigate(Tela.Rifas.comFiltros(status, devolucao))
+                                },
+                                onIrParaCadastros = { navController.navigate(Tela.CadastrosFinanceiros.rota) },
+                                onAbrirCaixa = { navController.navigate(Tela.Caixa.de(it)) },
+                                onVoltar = { navController.popBackStack() }
+                            )
+                        }
+                        composable(Tela.CadastrosFinanceiros.rota) {
+                            TelaCadastrosFinanceiros(
+                                viewModel = financeiroViewModel,
+                                hoje = viewModel.dataDeHoje,
+                                onAbrirCaixa = { navController.navigate(Tela.Caixa.de(it)) },
+                                onVoltar = { navController.popBackStack() }
+                            )
+                        }
+                        composable(
+                            route = Tela.Caixa.rota,
+                            arguments = listOf(navArgument(Tela.Caixa.ARG_CAIXA) { type = NavType.LongType })
+                        ) { entrada ->
+                            TelaCaixa(
+                                viewModel = financeiroViewModel,
+                                caixaId = entrada.arguments?.getLong(Tela.Caixa.ARG_CAIXA) ?: 0L,
+                                hoje = viewModel.dataDeHoje,
                                 onVoltar = { navController.popBackStack() }
                             )
                         }
@@ -192,7 +230,7 @@ sealed class Tela(val rota: String) {
     object Home : Tela("home")
     object ListaPresenca : Tela("listaPresenca")
     object PainelGerencial : Tela("painelGerencial")
-    /** Filtros opcionais na rota, usados pelos atalhos do Painel. */
+    /** Filtros opcionais na rota, usados pelos atalhos da aba Rifas do Financeiro. */
     object Rifas : Tela("rifas?status={status}&devolucao={devolucao}") {
         const val ARG_STATUS = "status"
         const val ARG_DEVOLUCAO = "devolucao"
@@ -207,6 +245,12 @@ sealed class Tela(val rota: String) {
     }
     object GestaoEventos : Tela("gestaoEventos")
     object Configuracoes : Tela("configuracoes")
+    object Financeiro : Tela("financeiro")
+    object CadastrosFinanceiros : Tela("cadastrosFinanceiros")
+    object Caixa : Tela("caixa/{caixaId}") {
+        const val ARG_CAIXA = "caixaId"
+        fun de(caixaId: Long) = "caixa/$caixaId"
+    }
 }
 
 enum class FiltroPresenca {
