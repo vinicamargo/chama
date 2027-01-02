@@ -87,9 +87,15 @@ data class CategoriaFinanceira(
             parentColumns = ["categoriaId"],
             childColumns = ["categoriaId"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = Inscricao::class,
+            parentColumns = ["inscricaoId"],
+            childColumns = ["inscricaoId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("contaId"), Index("caixaId"), Index("categoriaId"), Index("data")]
+    indices = [Index("contaId"), Index("caixaId"), Index("categoriaId"), Index("data"), Index("inscricaoId")]
 )
 data class Movimentacao(
     @PrimaryKey(autoGenerate = true)
@@ -110,7 +116,9 @@ data class Movimentacao(
     val canceladaEm: String? = null,
     val motivoCancelamento: String? = null,
     /** Data e hora da última alteração, ISO. Diz o que ainda não foi enviado à planilha. */
-    val atualizadaEm: String = ""
+    val atualizadaEm: String = "",
+    /** Inscrição em evento que este lançamento paga (ou devolve). */
+    val inscricaoId: Long? = null
 ) {
     val cancelada: Boolean get() = canceladaEm != null
 }
