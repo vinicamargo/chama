@@ -78,6 +78,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import com.example.chama.data.backup.lerCrismandoDoCsv
+import com.example.chama.ui.components.presencas.exportarFichas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,10 +192,8 @@ fun TelaListasPresencas(viewModel: MainViewModel, rifasViewModel: RifasViewModel
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let {
-            viewModel.importarNovoCrismandoCsv(
-                context = context,
-                uri = it,
-                onSucesso = { },
+            viewModel.importarNovoCrismando(
+                ler = { lerCrismandoDoCsv(context, it) },
                 onError = { e ->
                     Toast.makeText(context, e.message ?: "Não foi possível importar o crismando", Toast.LENGTH_LONG).show()
                 }
@@ -276,7 +276,7 @@ fun TelaListasPresencas(viewModel: MainViewModel, rifasViewModel: RifasViewModel
                                     leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                                     onClick = {
                                         menuExpandido = false
-                                        viewModel.exportarFichasPdf(context)
+                                        exportarFichas(viewModel, context)
                                     }
                                 )
                             }

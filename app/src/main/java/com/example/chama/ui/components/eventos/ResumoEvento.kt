@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
@@ -57,7 +56,7 @@ import com.example.chama.ui.theme.sucesso
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import com.example.chama.pdf.compartilharPdf
 
 private enum class ListaEvento(val rotulo: String, val dadosSensiveis: Boolean) {
     PASSAGEIROS("Lista de passageiros", true),
@@ -216,16 +215,6 @@ private fun compartilharTexto(context: Context, titulo: String, texto: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, texto)
-    }
-    context.startActivity(Intent.createChooser(intent, titulo))
-}
-
-private fun compartilharPdf(context: Context, titulo: String, arquivo: File) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", arquivo)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/pdf"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, titulo))
 }

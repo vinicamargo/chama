@@ -1,12 +1,8 @@
 package com.example.chama.ui
 
-import android.content.Context
-import android.content.Intent
 import android.database.sqlite.SQLiteConstraintException
-import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.chama.domain.presencas.FiltroPresenca
@@ -20,7 +16,6 @@ import com.example.chama.data.dao.PresencaDao
 import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.dao.ColaboradorDao
-import com.example.chama.data.backup.Csv
 import com.example.chama.data.dao.PresencaColaboradorDao
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.utils.ModoPresenca
@@ -29,14 +24,8 @@ import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.utils.DateProvider
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
-import com.example.chama.pdf.PdfFichasGenerator
-import com.example.chama.data.backup.INDICE_INICIO_DATAS_CSV
-import com.example.chama.data.backup.blocosDaLinhaCsv
-import com.example.chama.data.backup.crismandoDaLinhaCsv
-import com.example.chama.data.backup.datasDoCabecalhoCsv
+import com.example.chama.data.backup.CrismandoImportado
 import com.example.chama.data.backup.gerarRifas
-import com.example.chama.data.backup.rifasPagasDaLinhaCsv
-import com.example.chama.data.backup.statusDaSiglaCsv
 import com.example.chama.domain.presencas.filtrarPorNomeEPresenca
 import com.example.chama.domain.rifas.RIFAS_POR_BLOCO
 import kotlinx.coroutines.CoroutineDispatcher
@@ -372,30 +361,23 @@ class MainViewModel(
         }
     }
 
-    fun importarNovoCrismandoCsv(
-        context: Context,
-        uri: Uri,
+    /**
+     * Cadastra o crismando devolvido por [ler], com os blocos, os pagamentos e as presenças dele.
+     * [ler] roda no [ioDispatcher]; se devolver null, nada muda.
+     */
+    fun importarNovoCrismando(
+        ler: () -> CrismandoImportado?,
         onSucesso: (Long) -> Unit = {},
         onError: (Exception) -> Unit = {}
     ) {
         viewModelScope.launch(ioDispatcher) {
             var cpfImportado: String? = null
             try {
-                val linhas = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    inputStream.bufferedReader().readLines().filter { it.isNotBlank() }
-                } ?: emptyList()
-
-                if (linhas.size <= 1) return@launch
-
-                val cabecalho = Csv.lerLinha(linhas[0])
-                val colunas = Csv.lerLinha(linhas[1]) // Processa o único registro novo
-
-                val crismando = crismandoDaLinhaCsv(colunas)?.copy(fotoUrl = "") ?: return@launch
-                cpfImportado = crismando.cpf
-                val blocosDoCrismando = blocosDaLinhaCsv(colunas)
+                val importado = ler() ?: return@launch
+                cpfImportado = importado.crismando.cpf
 
                 // Cria as rifas que faltarem até o maior bloco do novo crismando
-                val maiorBlocoNecessario = blocosDoCrismando.maxOrNull() ?: 0
+                val maiorBlocoNecessario = importado.blocos.maxOrNull() ?: 0
                 if (maiorBlocoNecessario > 0) {
                     val maiorRifaAtual = rifaDao.getMaiorNumeroRifa()
                     val totalRifasNecessarias = maiorBlocoNecessario * RIFAS_POR_BLOCO
@@ -404,23 +386,13 @@ class MainViewModel(
                     }
                 }
 
-                val novoId = inserirCrismandoImportado(
-                    crismando,
-                    blocosDoCrismando,
-                    rifasPagasDaLinhaCsv(cabecalho, colunas)
-                )
-
-                val datasCsv = datasDoCabecalhoCsv(cabecalho)
-                val presencasCsv = colunas.drop(INDICE_INICIO_DATAS_CSV)
-                val mapaPresencasImportadas = datasCsv.mapIndexed { i, dataIso ->
-                    dataIso to statusDaSiglaCsv(presencasCsv.getOrNull(i))
-                }.toMap()
+                val novoId = inserirCrismandoImportado(importado.crismando, importado.blocos, importado.rifasPagas)
 
                 val listaPresencasFinal = diasComChamada.value.map { dataIso ->
                     Presenca(
                         crismandoId = novoId,
                         data = dataIso,
-                        status = mapaPresencasImportadas[dataIso] ?: StatusPresenca.FALTA
+                        status = importado.presencas[dataIso] ?: StatusPresenca.FALTA
                     )
                 }
 
@@ -466,30 +438,6 @@ class MainViewModel(
         val pagasDosBlocos = rifasPagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.distinct()
         if (pagasDosBlocos.isNotEmpty()) {
             rifaDao.atualizarPagamentoRifas(pagasDosBlocos, true)
-        }
-    }
-
-    fun exportarFichasPdf(context: Context) {
-        viewModelScope.launch(ioDispatcher) {
-            val crismandos = listaCrismandosOriginal.value.sortedBy { it.nome }
-
-            // Gera o arquivo .pdf físico no cache
-            val pdfFile = PdfFichasGenerator.gerarPdfFichas(context, crismandos)
-
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.provider",
-                pdfFile
-            )
-
-            withContext(Dispatchers.Main) {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf" // ⬅️ Compartilha diretamente como PDF real
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(intent, "Compartilhar Fichas em PDF"))
-            }
         }
     }
 

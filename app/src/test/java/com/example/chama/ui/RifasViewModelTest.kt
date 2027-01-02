@@ -113,6 +113,20 @@ class RifasViewModelTest {
     }
 
     @Test
+    fun obterAcertoRifas_trazOVendedorMesmoSemTelaObservando() = runTest(testDispatcher) {
+        vendedoresFlow.value = listOf(Vendedor(vendedorId = 1L, tipo = TipoVendedor.CRISMANDO))
+        rifasFlow.value = listOf(
+            Rifa(numero = 1, bloco = 1, estaPaga = true, vendedorId = 1L),
+            Rifa(numero = 11, bloco = 2, estaPaga = false, vendedorId = null)
+        )
+
+        val acerto = viewModel.obterAcertoRifas()
+
+        assertEquals(listOf("Lucas Cavalcanti", null), acerto.linhas.map { it.vendedor })
+        assertEquals(1, acerto.rifasPagas)
+    }
+
+    @Test
     fun testListaVendedores_resolveCelularDeCadaTipo() = runTest {
         crismandosFlow.value = listOf(
             Crismando(crismandoId = 1L, nome = "Com Celular", celular = "11911112222", celularResponsavel = "11933334444"),
