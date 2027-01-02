@@ -11,7 +11,7 @@ import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.data.entity.TipoEvento
-import com.example.chama.ui.components.eventos.FormularioEvento
+import com.example.chama.domain.eventos.FormularioEvento
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify

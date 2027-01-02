@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.example.chama.ui.components.financeiro.FormularioTransferencia
-import com.example.chama.ui.components.financeiro.movimentacoesDeEncerramento
+import com.example.chama.domain.financeiro.FormularioTransferencia
+import com.example.chama.domain.financeiro.movimentacoesDeEncerramento
 import java.time.LocalDate
 import java.util.UUID
 import java.time.LocalDateTime

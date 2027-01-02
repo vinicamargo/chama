@@ -29,33 +29,25 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
-
-sealed class TipoSacramentoGrafico(val titulo: String) {
-    object Batismo : TipoSacramentoGrafico("Batismo")
-    object Certidao : TipoSacramentoGrafico("Certidão")
-    object Comunhao : TipoSacramentoGrafico("1ª Comunhão")
-}
+import com.example.chama.domain.painel.TipoSacramentoGrafico
+import com.example.chama.domain.painel.contatoPreferencial
+import com.example.chama.domain.painel.descricaoCertidao
+import com.example.chama.domain.painel.descricaoGraficoFatias
+import com.example.chama.domain.painel.foraDaConta
+import com.example.chama.domain.painel.mensagemCertidao
+import com.example.chama.domain.painel.resumoSacramento
+import androidx.compose.material3.MaterialTheme
+import com.example.chama.ui.theme.DouradoGrafico
 
 private enum class TipoFiltroLista {
     NENHUM, SIM, NAO
-}
-
-/** Texto explicativo da aba Certidão: quem entra na conta e o que é "dispensada". */
-internal fun descricaoCertidao(naoBatizados: Int): String {
-    val foraDaConta = when (naoBatizados) {
-        0 -> ""
-        1 -> " (1 não batizado fica de fora)"
-        else -> " ($naoBatizados não batizados ficam de fora)"
-    }
-    return "Considera apenas os batizados$foraDaConta. " +
-        "Dispensada: batizado na Diocese de Santo André, não precisa entregar a certidão."
 }
 
 @Composable
 fun CardGraficoSacramentos(
     crismandos: List<Crismando>,
     modifier: Modifier = Modifier,
-    corDestaque: Color = Color(0xFF9B8800),
+    corDestaque: Color = DouradoGrafico,
     onCrismandoClick: (Crismando) -> Unit = {},
     // Incrementado pelo alerta do topo: abre a lista de certidões pendentes
     pedidoCertidoesPendentes: Int = 0

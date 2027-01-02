@@ -1,5 +1,6 @@
 package com.example.chama.ui.screens
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
@@ -45,13 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.example.chama.R
-import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.theme.GermaniaOne
 
 @Composable
 fun TelaPrincipal(
-    viewModel: MainViewModel,
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
     onIrParaFinanceiro: () -> Unit,
@@ -61,6 +62,8 @@ fun TelaPrincipal(
 ) {
     val context = LocalContext.current
     val solidRedBackground = Color(0xFF5B0000)
+
+    IconesClarosNaBarraDeStatus()
 
     Box(
         modifier = Modifier
@@ -186,6 +189,18 @@ fun TelaPrincipal(
                 }
             }
         }
+    }
+}
+
+/** O fundo desta tela é escuro também no tema claro. Ao sair, a barra volta a seguir o tema. */
+@Composable
+private fun IconesClarosNaBarraDeStatus() {
+    val janela = LocalActivity.current?.window ?: return
+    DisposableEffect(janela) {
+        val barras = WindowCompat.getInsetsController(janela, janela.decorView)
+        val iconesEscurosAntes = barras.isAppearanceLightStatusBars
+        barras.isAppearanceLightStatusBars = false
+        onDispose { barras.isAppearanceLightStatusBars = iconesEscurosAntes }
     }
 }
 

@@ -13,10 +13,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +35,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +46,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import com.example.chama.FiltroPresenca
+import com.example.chama.domain.presencas.FiltroPresenca
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.animation.AnimatedContent
@@ -66,13 +63,15 @@ import kotlinx.coroutines.launch
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
+import com.example.chama.ui.RifasViewModel
+import com.example.chama.ui.components.crismandos.DetalhesCrismandoContainer
 import com.example.chama.ui.components.presencas.sheet.BottomSheetAlternaPresenca
 import com.example.chama.ui.components.presencas.CardPresencaCrismando
-import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
+import com.example.chama.ui.components.crismandos.dialog.DialogNovoCrismando
 import com.example.chama.ui.components.presencas.FilterSelecaoData
 import com.example.chama.ui.components.presencas.FilterPresencaAndExport
 import com.example.chama.ui.components.presencas.exportarDiarioPresencas
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
@@ -82,17 +81,17 @@ import androidx.compose.material3.HorizontalDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaListasPresencas(viewModel: MainViewModel) {
-    val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsState()
-    val presencas by viewModel.presencasDoDia.collectAsState()
+fun TelaListasPresencas(viewModel: MainViewModel, rifasViewModel: RifasViewModel) {
+    val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsStateWithLifecycle()
+    val presencas by viewModel.presencasDoDia.collectAsStateWithLifecycle()
     val textoBusca by viewModel.filtroNomeSelecionado
     val crismandoSelecionado by viewModel.crismandoSelecionado
-    val dataFiltrada by viewModel.diaSelecionado.collectAsState()
+    val dataFiltrada by viewModel.diaSelecionado.collectAsStateWithLifecycle()
     val modoPresenca by viewModel.modoPresenca
-    val listaColaboradoresFiltrada by viewModel.listaColaboradoresFiltrada.collectAsState()
-    val presencasColaboradores by viewModel.presencasColaboradoresDoDia.collectAsState()
-    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsState().value.size
-    val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
+    val listaColaboradoresFiltrada by viewModel.listaColaboradoresFiltrada.collectAsStateWithLifecycle()
+    val presencasColaboradores by viewModel.presencasColaboradoresDoDia.collectAsStateWithLifecycle()
+    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsStateWithLifecycle().value.size
+    val totalColaboradores = viewModel.listaColaboradores.collectAsStateWithLifecycle().value.size
     val modoColaboradores = modoPresenca == ModoPresenca.COLABORADORES
 
     var menuExpandido by remember { mutableStateOf(false) }
@@ -328,7 +327,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (totalColaboradores == 0) "Nenhum colaborador cadastrado. Use o botão + para cadastrar."
+                                text = if (totalColaboradores == 0) "Nenhum colaborador cadastrado. Use o menu ⋮ para cadastrar."
                                 else "Nenhum colaborador encontrado",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -498,6 +497,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                     DetalhesColaboradorContainer(
                         colaboradorId = id,
                         viewModel = viewModel,
+                        rifasViewModel = rifasViewModel,
                         onFechar = { colaboradorDetalhesId = null }
                     )
                 }
@@ -514,6 +514,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                         crismando = crismando,
                         listaCrismandos = listaCrismandosFiltrada,
                         viewModel = viewModel,
+                        rifasViewModel = rifasViewModel,
                         onFechar = { crismandoDetalhes = null }
                     )
                 }
@@ -533,7 +534,6 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
         if (showNovoCrismandoDialog) {
             DialogNovoCrismando(
-                crismandoParaEditar = null,
                 onSalvar = { novoCrismando, onResultado ->
                     viewModel.registrarCrismando(
                         novoCrismando,

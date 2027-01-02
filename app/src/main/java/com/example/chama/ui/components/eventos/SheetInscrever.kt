@@ -22,10 +22,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,13 @@ import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.financeiro.SeletorOpcao
+import com.example.chama.domain.eventos.PessoaDisponivel
+import com.example.chama.domain.eventos.chaveBusca
+import com.example.chama.domain.eventos.opcoesDeOnibus
+import com.example.chama.domain.eventos.pedeRg
+import com.example.chama.domain.eventos.primeiroOnibusComVaga
+import com.example.chama.domain.eventos.rotulo
+import com.example.chama.domain.eventos.temCozinha
 import kotlinx.coroutines.launch
 
 /**
@@ -65,7 +73,10 @@ fun SheetInscrever(
     var onibus by remember { mutableStateOf(primeiroOnibusComVaga(evento, inscricoes)) }
     var criandoExterno by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val estado = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     val termo = chaveBusca(busca)
     val lista = disponiveis.filter { it.tipo == aba && termo in chaveBusca(it.nome) }

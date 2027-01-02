@@ -28,8 +28,8 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
-import com.example.chama.ui.components.financeiro.ResumoTransferencia
-import com.example.chama.ui.components.financeiro.resumirTransferencia
+import com.example.chama.domain.financeiro.ResumoTransferencia
+import com.example.chama.domain.financeiro.resumirTransferencia
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,7 +46,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,30 +60,31 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.ui.FinanceiroViewModel
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
 import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
 import com.example.chama.ui.components.financeiro.SheetLancamento
-import com.example.chama.ui.components.financeiro.corEntrada
-import com.example.chama.ui.components.financeiro.agruparPorMes
-import com.example.chama.ui.components.financeiro.formatarReais
-import com.example.chama.ui.components.financeiro.rotuloMes
-import com.example.chama.ui.components.financeiro.saldoPorCaixa
-import com.example.chama.ui.components.financeiro.saldoPorCaixaEConta
-import com.example.chama.ui.components.financeiro.saldoPorConta
-import com.example.chama.ui.components.financeiro.totaisFinanceiros
-import com.example.chama.ui.components.financeiro.validas
+import com.example.chama.domain.financeiro.agruparPorMes
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.rotuloMes
+import com.example.chama.domain.financeiro.saldoPorCaixa
+import com.example.chama.domain.financeiro.saldoPorCaixaEConta
+import com.example.chama.domain.financeiro.saldoPorConta
+import com.example.chama.domain.financeiro.totaisFinanceiros
+import com.example.chama.domain.financeiro.validas
 import com.example.chama.ui.components.painel.CardAlerta
 import com.example.chama.ui.components.painel.CardResumoRifasPainel
 import com.example.chama.ui.components.painel.LinhaAlertaPainel
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
-import com.example.chama.ui.components.painel.resumoRifasPainel
-import com.example.chama.ui.components.painel.textoAlertaDevolucao
+import com.example.chama.domain.painel.resumoRifasPainel
+import com.example.chama.domain.painel.textoAlertaDevolucao
+import com.example.chama.domain.rifas.FiltroDevolucao
+import com.example.chama.domain.rifas.StatusBloco
+import com.example.chama.utils.diaMes
+import com.example.chama.utils.diaMesAno
+import com.example.chama.ui.theme.sucesso
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM")
 
 /** Abas do Financeiro; arrastar para o lado também troca. */
 enum class VisaoFinanceiro(val rotulo: String) {
@@ -100,19 +100,19 @@ enum class VisaoFinanceiro(val rotulo: String) {
 @Composable
 fun TelaFinanceiro(
     viewModel: FinanceiroViewModel,
-    mainViewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit,
     onIrParaCadastros: () -> Unit,
     onAbrirCaixa: (Long) -> Unit,
     onVoltar: () -> Unit
 ) {
-    val movimentacoes by viewModel.movimentacoes.collectAsState()
-    val contas by viewModel.contas.collectAsState()
-    val caixas by viewModel.caixas.collectAsState()
-    val categorias by viewModel.categorias.collectAsState()
-    val listaRifas by mainViewModel.listaRifas.collectAsState()
-    val blocosDevolvidos by mainViewModel.blocosDevolvidos.collectAsState()
-    val hoje = mainViewModel.dataDeHoje
+    val movimentacoes by viewModel.movimentacoes.collectAsStateWithLifecycle()
+    val contas by viewModel.contas.collectAsStateWithLifecycle()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val categorias by viewModel.categorias.collectAsStateWithLifecycle()
+    val listaRifas by rifasViewModel.listaRifas.collectAsStateWithLifecycle()
+    val blocosDevolvidos by rifasViewModel.blocosDevolvidos.collectAsStateWithLifecycle()
+    val hoje = rifasViewModel.dataDeHoje
 
     val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }
     val saldosPorCaixa = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
@@ -291,7 +291,7 @@ private fun DialogTransferencia(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(formatarReais(resumo.valorCentavos), style = MaterialTheme.typography.titleLarge)
                 Text(resumo.trajeto)
-                Text(LocalDate.parse(primeira.data).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                Text(diaMesAno(primeira.data))
                 primeira.observacao?.let { Text(it) }
                 if (primeira.cancelada) {
                     Text("Excluída: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
@@ -388,7 +388,7 @@ private fun AbaMovimentacoes(
                     m = m,
                     titulo = m.categoriaId?.let { nomeCategoria[it] } ?: m.descricao ?: m.tipo.rotulo,
                     detalhe = listOfNotNull(
-                        LocalDate.parse(m.data).format(FORMATO_DIA),
+                        diaMes(m.data),
                         nomeConta[m.contaId],
                         m.caixaId?.let { nomeCaixa[it] }
                     ).joinToString(" · "),
@@ -467,7 +467,7 @@ private fun LinhaTransferencia(m: Movimentacao, resumo: ResumoTransferencia, onC
         supportingContent = {
             Text(
                 if (m.cancelada) "Excluída: ${m.motivoCancelamento.orEmpty()}"
-                else LocalDate.parse(m.data).format(FORMATO_DIA) + " · " + resumo.trajeto,
+                else diaMes(m.data) + " · " + resumo.trajeto,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -491,7 +491,7 @@ private fun LinhaLancamento(m: Movimentacao, titulo: String, detalhe: String, on
     val decoracao = if (m.cancelada) TextDecoration.LineThrough else null
     val corValor = when {
         m.cancelada -> MaterialTheme.colorScheme.onSurfaceVariant
-        entrada -> corEntrada()
+        entrada -> MaterialTheme.colorScheme.sucesso
         else -> MaterialTheme.colorScheme.error
     }
     ListItem(

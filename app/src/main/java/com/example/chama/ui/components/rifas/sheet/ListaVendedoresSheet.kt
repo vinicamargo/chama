@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,17 +27,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.model.PessoaVendedora
-import com.example.chama.ui.MainViewModel
+import com.example.chama.ui.RifasViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ListaVendedoresSheet(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     bloco: Int,
     onVendedorSelecionado: (Long?) -> Unit
 ){
 
-    val vendedores by viewModel.listaVendedoresFiltrados.collectAsState()
-    val textoBusca by viewModel.filtroNomeSelecionado
+    val vendedores by viewModel.listaVendedoresFiltrados.collectAsStateWithLifecycle()
+    val textoBusca by viewModel.buscaVendedor
 
     var showDialog by remember { mutableStateOf(false) }
     var vendedorSelecionadoParaConfirmar by remember { mutableStateOf<PessoaVendedora?>(null) }
@@ -59,12 +59,12 @@ fun ListaVendedoresSheet(
 
         OutlinedTextField(
             value = textoBusca,
-            onValueChange = { viewModel.alterarFiltroNome(it) },
+            onValueChange = { viewModel.alterarBuscaVendedor(it) },
             label = { Text("Filtrar por nome") },
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
                 if (textoBusca.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.alterarFiltroNome("") }) {
+                    IconButton(onClick = { viewModel.alterarBuscaVendedor("") }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Limpar campo"

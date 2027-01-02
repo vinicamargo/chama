@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import com.example.chama.domain.painel.descricaoGraficoFatias
 
 /** Fatia do gráfico: rótulo, quantidade e cor. */
 typealias FatiaGrafico = Triple<String, Int, Color>

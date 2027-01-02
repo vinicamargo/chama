@@ -7,8 +7,8 @@ import com.example.chama.data.entity.TipoMovimentacao
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verifyOrder
-import com.example.chama.ui.components.financeiro.FormularioTransferencia
-import com.example.chama.ui.components.financeiro.TipoTransferencia
+import com.example.chama.domain.financeiro.FormularioTransferencia
+import com.example.chama.domain.financeiro.TipoTransferencia
 import java.time.LocalDate
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers

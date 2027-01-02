@@ -1,64 +1,32 @@
 package com.example.chama.ui.screens
 
 import android.widget.Toast
-import com.example.chama.ui.VinculoBlocoResult
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.chama.utils.removerAcentos
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.AssignmentReturned
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import kotlin.math.roundToInt
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.MoreVert
@@ -67,48 +35,47 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Rifa
-import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.common.BotaoExpandirFiltros
-import com.example.chama.ui.components.common.CampoBuscaCompacto
-import com.example.chama.ui.components.common.TituloFiltro
-import com.example.chama.ui.components.common.DropdownFiltroCompacto
+import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
 import com.example.chama.ui.components.rifas.DialogInserirBlocosEmLote
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
-import com.example.chama.ui.components.rifas.PRECO_RIFA
-import com.example.chama.ui.components.rifas.RIFAS_POR_BLOCO
-import com.example.chama.ui.components.rifas.formatarReais
 import com.example.chama.ui.components.rifas.sheet.ListaVendedoresSheet
 import com.example.chama.ui.components.rifas.sheet.MenuSheet
-import com.example.chama.utils.TipoVendedor
+import com.example.chama.domain.rifas.FiltroDevolucao
+import com.example.chama.domain.rifas.StatusBloco
+import com.example.chama.domain.rifas.blocoAtendeDevolucao
+import com.example.chama.domain.rifas.blocoCorrespondeBusca
+import com.example.chama.domain.rifas.mensagemFalhaVinculo
+import com.example.chama.domain.rifas.statusDoBloco
+import com.example.chama.ui.components.rifas.BlocoGridItem
+import com.example.chama.ui.components.rifas.DialogNovoVendedorExterno
+import com.example.chama.ui.components.rifas.EstadoVazioRifas
+import com.example.chama.ui.components.rifas.FiltrosRifas
+import com.example.chama.ui.components.rifas.ResumoRifas
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaRifas(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     // Vindos do Painel: abre a grade já filtrada
     filtroStatusInicial: StatusBloco? = null,
     filtroDevolucaoInicial: FiltroDevolucao? = null
 ) {
-    val listaRifas by viewModel.listaRifas.collectAsState()
-    val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
-    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
+    val listaRifas by viewModel.listaRifas.collectAsStateWithLifecycle()
+    val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsStateWithLifecycle()
+    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsStateWithLifecycle()
     val rifaSelecionada by viewModel.rifaSelecionada
 
     val context = LocalContext.current
@@ -166,8 +133,12 @@ fun TelaRifas(
         }
     }
 
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
+    val sheetState = androidx.compose.material3.rememberBottomSheetState(
+        initialValue = androidx.compose.material3.SheetValue.Hidden,
+        enabledValues = setOf(
+            androidx.compose.material3.SheetValue.Hidden,
+            androidx.compose.material3.SheetValue.Expanded
+        )
     )
 
     Scaffold(
@@ -350,7 +321,7 @@ fun TelaRifas(
             DialogNovoVendedorExterno(
                 onDismiss = { showNovoVendedorDialog = false },
                 onSalvar = { nome, celular ->
-                    viewModel.registrarVendedor(nome, TipoVendedor.EXTERNO, celular)
+                    viewModel.registrarVendedorExterno(nome, celular)
                     showNovoVendedorDialog = false
                 }
             )
@@ -360,7 +331,7 @@ fun TelaRifas(
             ModalBottomSheet(onDismissRequest = {
                 showAcoesSheet = false
                 conteudoSheet = TipoConteudoSheet.ACOES
-                viewModel.alterarFiltroNome("")
+                viewModel.alterarBuscaVendedor("")
                 viewModel.selecionarRifa(null)
             }) {
                 when (conteudoSheet) {
@@ -401,7 +372,7 @@ fun TelaRifas(
                                     viewModel.selecionarRifa(null)
                                     conteudoSheet = TipoConteudoSheet.ACOES
                                     showAcoesSheet = false
-                                    viewModel.alterarFiltroNome("")
+                                    viewModel.alterarBuscaVendedor("")
                                 }
                             )
                         }
@@ -449,446 +420,4 @@ fun TelaRifas(
             }
         }
     }
-}
-
-enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
-
-/**
- * Filtro de devolução física, separado do filtro de pagamento ([StatusBloco]) e combinado com ele:
- * um bloco pode ser "Pago" e estar "A devolver" ao mesmo tempo.
- */
-enum class FiltroDevolucao(val rotulo: String) {
-    A_DEVOLVER("A devolver"),
-    DEVOLVIDOS("Devolvidos")
-}
-
-/** Bloco livre (sem vendedor) não entra em nenhum filtro de devolução. */
-fun blocoAtendeDevolucao(filtro: FiltroDevolucao?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
-    val comVendedor = rifas.any { it.vendedorId != null }
-    return when (filtro) {
-        null -> true
-        FiltroDevolucao.A_DEVOLVER -> comVendedor && !devolvido
-        FiltroDevolucao.DEVOLVIDOS -> comVendedor && devolvido
-    }
-}
-
-private fun rotuloPlural(status: StatusBloco?): String = when (status) {
-    null -> "Todos"
-    StatusBloco.LIVRE -> "Livres"
-    StatusBloco.PENDENTE -> "Pendentes"
-    StatusBloco.PARCIAL -> "Parciais"
-    StatusBloco.PAGO -> "Pagos"
-}
-
-/** Texto do aviso quando a troca de vendedor do bloco falha; null quando deu certo. */
-internal fun mensagemFalhaVinculo(resultado: VinculoBlocoResult): String? = when (resultado) {
-    VinculoBlocoResult.Sucesso -> null
-    is VinculoBlocoResult.BlocoOcupado -> "Bloco em posse de ${resultado.nomeResponsavel}"
-    is VinculoBlocoResult.BlocoInexistente -> "Bloco inexistente (último bloco: ${resultado.ultimoBloco})"
-    is VinculoBlocoResult.ErroGenerico -> "Não foi possível alterar o vendedor: ${resultado.mensagem}"
-}
-
-fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
-    val pagas = rifas.count { it.estaPaga }
-    return when {
-        rifas.isNotEmpty() && pagas == rifas.size -> StatusBloco.PAGO
-        pagas > 0 -> StatusBloco.PARCIAL
-        rifas.any { it.vendedorId != null } -> StatusBloco.PENDENTE
-        else -> StatusBloco.LIVRE
-    }
-}
-
-private val VerdePago = Color(0xFF2E7D32)
-// Mel âmbar: escuro o bastante para texto branco em negrito (contraste ~3,9:1)
-private val MelPendente = Color(0x72B07414)
-
-/** Âmbar para texto solto: claro no tema escuro, escuro no tema claro (contraste). */
-@Composable
-private fun corTextoPendente(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFE6B04F) else Color(0xFF9A6B00)
-
-// Verde mais claro: parte do bloco já foi paga
-private val VerdeParcial = Color(0x8C2E7D32)
-
-/** Cores de fundo e de conteúdo de cada status (o livre é o mais discreto). */
-@Composable
-internal fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (status) {
-    StatusBloco.PAGO -> VerdePago to Color.White
-    StatusBloco.PARCIAL -> VerdeParcial to Color.White
-    StatusBloco.PENDENTE -> MelPendente to Color.White
-    StatusBloco.LIVRE -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-internal fun rotuloDoStatus(status: StatusBloco): String = when (status) {
-    StatusBloco.PAGO -> "pago"
-    StatusBloco.PARCIAL -> "parcial"
-    StatusBloco.PENDENTE -> "pendente"
-    StatusBloco.LIVRE -> "livre"
-}
-
-/** Totais + progresso de pagamento + valores (calculados por rifa, aceitando pagamento parcial). */
-@Composable
-fun ResumoRifas(totalBlocos: Int, totalRifas: Int, rifasPagas: Int, rifasAReceber: Int) {
-    val total = totalBlocos
-    val progresso = if (totalRifas > 0) rifasPagas.toFloat() / totalRifas else 0f
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = "$total blocos",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${(progresso * 100).roundToInt()}% pagos",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        LinearProgressIndicator(
-            progress = { progresso },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-            color = VerdePago,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            drawStopIndicator = {}
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${formatarReais(rifasPagas * PRECO_RIFA)} arrecadados",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = VerdePago
-            )
-            Text(
-                text = "${formatarReais(rifasAReceber * PRECO_RIFA)} a receber",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = corTextoPendente()
-            )
-        }
-
-    }
-}
-
-/** Busca por nome do vendedor (sem acentos), número do bloco ou número de uma rifa do bloco. */
-fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boolean {
-    val termo = busca.trim()
-    if (termo.isEmpty()) return true
-
-    termo.toIntOrNull()?.let { numero ->
-        val inicio = (bloco - 1) * RIFAS_POR_BLOCO + 1
-        return numero == bloco || numero in inicio until inicio + RIFAS_POR_BLOCO
-    }
-
-    return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
-}
-
-/**
- * Só a busca fica sempre visível; a seta abre os filtros de pagamento e de devolução,
- * lado a lado. Os dois são independentes e se combinam.
- */
-@Composable
-fun FiltrosRifas(
-    total: Int,
-    contagem: Map<StatusBloco, Int>,
-    filtroStatus: StatusBloco?,
-    onFiltroStatus: (StatusBloco?) -> Unit,
-    totalDevolucao: Int,
-    contagemDevolucao: Map<FiltroDevolucao, Int>,
-    filtroDevolucao: FiltroDevolucao?,
-    onFiltroDevolucao: (FiltroDevolucao?) -> Unit,
-    busca: String,
-    onBusca: (String) -> Unit
-) {
-    // Chegando com filtro (ex.: atalho do Painel), o painel de filtros já abre
-    var filtrosAbertos by rememberSaveable { mutableStateOf(filtroStatus != null || filtroDevolucao != null) }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CampoBuscaCompacto(busca = busca, onBusca = onBusca, modifier = Modifier.weight(1f))
-
-            BotaoExpandirFiltros(
-                aberto = filtrosAbertos,
-                filtroAtivo = filtroStatus != null || filtroDevolucao != null,
-                onClick = { filtrosAbertos = !filtrosAbertos }
-            )
-        }
-
-        AnimatedVisibility(visible = filtrosAbertos) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    TituloFiltro("Pagamento")
-                    DropdownFiltroCompacto(
-                        opcoes = listOf(null, StatusBloco.LIVRE, StatusBloco.PENDENTE, StatusBloco.PARCIAL, StatusBloco.PAGO),
-                        selecionado = filtroStatus,
-                        rotulo = ::rotuloPlural,
-                        contagem = { status -> status?.let { contagem[it] ?: 0 } ?: total },
-                        onSelecionar = onFiltroStatus,
-                        modifier = Modifier.fillMaxWidth(),
-                        preencherLargura = true
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    TituloFiltro("Devolução")
-                    DropdownFiltroCompacto(
-                        opcoes = listOf(null) + FiltroDevolucao.entries,
-                        selecionado = filtroDevolucao,
-                        rotulo = { it?.rotulo ?: "Todos" },
-                        contagem = { filtro -> filtro?.let { contagemDevolucao[it] ?: 0 } ?: totalDevolucao },
-                        onSelecionar = onFiltroDevolucao,
-                        modifier = Modifier.fillMaxWidth(),
-                        preencherLargura = true
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun BlocoGridItem(
-    blocoNum: Int,
-    rifas: List<Rifa>,
-    nomeVendedor: String?,
-    isSelecionado: Boolean,
-    onClick: () -> Unit,
-    devolvido: Boolean = false
-) {
-    val status = statusDoBloco(rifas)
-    val (containerColor, contentColor) = coresDoStatus(status)
-    val primeiroNome = nomeVendedor?.trim()?.substringBefore(" ")?.ifBlank { null }
-
-    val inicio = (blocoNum - 1) * 10 + 1
-    val fim = inicio + 9
-
-    val descricao = buildString {
-        append("Bloco $blocoNum, rifas $inicio a $fim, ${rotuloDoStatus(status)}")
-        if (status == StatusBloco.PARCIAL) append(", ${rifas.count { it.estaPaga }} de ${rifas.size} pagas")
-        nomeVendedor?.let { append(", vendedor $it") }
-        if (devolvido) append(", devolvido")
-    }
-
-    Card(
-        modifier = Modifier
-            .aspectRatio(1.1f)
-            .combinedClickable(onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = descricao },
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        border = when {
-            isSelecionado -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
-            status == StatusBloco.LIVRE -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            else -> null
-        },
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (status == StatusBloco.LIVRE) 0.dp else 2.dp
-        )
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (devolvido) {
-                Icon(
-                    imageVector = Icons.Default.AssignmentReturned,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(4.dp)
-                        .size(12.dp)
-                )
-            }
-            if (status == StatusBloco.PARCIAL) {
-                Text(
-                    text = "${rifas.count { it.estaPaga }}/${rifas.size}",
-                    fontSize = 9.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(horizontal = 4.dp, vertical = 3.dp)
-                )
-            }
-            if (status == StatusBloco.PAGO) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(12.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 3.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "$blocoNum",
-                    fontSize = 20.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor
-                )
-                Text(
-                    text = "$inicio-$fim",
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = contentColor.copy(alpha = 0.8f),
-                    textAlign = TextAlign.Center
-                )
-                if (primeiroNome != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = primeiroNome,
-                        fontSize = 11.sp,
-                        lineHeight = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = contentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun EstadoVazioRifas(onGerarPrimeirasRifas: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.ConfirmationNumber,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Nenhuma rifa cadastrada",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Você pode gerar os primeiros blocos de rifas para a turma agora.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(
-            onClick = onGerarPrimeirasRifas,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Gerar Rifas Iniciais")
-        }
-    }
-}
-
-/**
- * Cadastro de vendedor externo (quem não é crismando nem colaborador): nome e celular opcional.
- * Crismandos e colaboradores já viram vendedores automaticamente.
- */
-@Composable
-private fun DialogNovoVendedorExterno(
-    onDismiss: () -> Unit,
-    onSalvar: (nome: String, celular: String?) -> Unit
-) {
-    var nome by remember { mutableStateOf("") }
-    var celular by remember { mutableStateOf("") }
-    val celularInvalido = celular.isNotEmpty() && celular.length !in 10..11
-    val podeSalvar = nome.isNotBlank() && !celularInvalido
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Novo vendedor externo") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Para quem não é crismando nem colaborador (esses já aparecem como vendedores).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = nome,
-                    onValueChange = { nome = it },
-                    label = { Text("Nome completo") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                OutlinedTextField(
-                    value = celular,
-                    onValueChange = { celular = it.filter(Char::isDigit).take(11) },
-                    label = { Text("Celular (opcional)") },
-                    placeholder = { Text("DDD + número") },
-                    singleLine = true,
-                    isError = celularInvalido,
-                    supportingText = if (celularInvalido) {
-                        { Text("Informe DDD + número (10 ou 11 dígitos)") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSalvar(nome.trim(), celular.ifBlank { null }) },
-                enabled = podeSalvar
-            ) {
-                Text("Salvar", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        }
-    )
 }

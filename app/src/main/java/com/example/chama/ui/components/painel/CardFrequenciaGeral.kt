@@ -58,18 +58,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Presenca
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.example.chama.domain.painel.PontoFrequencia
+import com.example.chama.domain.painel.descricaoGraficoBarras
+import com.example.chama.domain.painel.frequenciaDoEncontro
+import com.example.chama.domain.painel.pontosFrequencia
+import com.example.chama.utils.diaMesAno
+import com.example.chama.ui.theme.sucesso
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-
-data class PontoFrequencia(
-    val dataIso: String,
-    val dataFormatada: String,
-    val porcentagem: Float,
-    val quantidadePresentes: Int
-)
 
 @Composable
 fun CardFrequenciaGeral(
@@ -86,8 +82,6 @@ fun CardFrequenciaGeral(
 
     val dataAtiva = dataSelecionadaGrafico ?: dataSelecionadaDropdown
     val filtroSuperiorHabilitado = dataSelecionadaGrafico == null
-
-    val formatterCompleto = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("pt", "BR")) }
 
     val metricasDia = remember(dataAtiva, todasPresencas, totalCrismandos) {
         if (dataAtiva == null) null
@@ -108,7 +102,7 @@ fun CardFrequenciaGeral(
     }
 
     val porcentagemExibida = metricasDia?.third ?: porcentagemGeral
-    val corStatus = if (porcentagemExibida >= 75f) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+    val corStatus = if (porcentagemExibida >= 75f) MaterialTheme.colorScheme.sucesso else MaterialTheme.colorScheme.error
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -161,7 +155,7 @@ fun CardFrequenciaGeral(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = dataAtiva?.let {
-                                        runCatching { LocalDate.parse(it).format(formatterCompleto) }.getOrDefault(it)
+                                        diaMesAno(it)
                                     } ?: "Geral",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -196,9 +190,7 @@ fun CardFrequenciaGeral(
 
                                 // Do mais recente ao mais antigo (datas ISO ordenam como texto)
                                 encontrosDisponiveis.sortedDescending().forEach { dataStr ->
-                                    val textoFormatado = runCatching {
-                                        LocalDate.parse(dataStr).format(formatterCompleto)
-                                    }.getOrDefault(dataStr)
+                                    val textoFormatado = diaMesAno(dataStr)
 
                                     DropdownMenuItem(
                                         text = {
@@ -274,7 +266,7 @@ fun CardFrequenciaGeral(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
-                                        tint = Color(0xFF2E7D32)
+                                        tint = MaterialTheme.colorScheme.sucesso
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
@@ -287,7 +279,7 @@ fun CardFrequenciaGeral(
                                     text = "${dia.first}",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E7D32)
+                                    color = MaterialTheme.colorScheme.sucesso
                                 )
                             }
 
