@@ -25,6 +25,7 @@ Módulo único `:app`, flavors `dev` e `prod`. No dia a dia, use a variante `dev
 - As dependências são travadas em `app/gradle.lockfile`. Ao mudar uma, atualize com `./gradlew :app:dependencies --write-locks`.
 - `local.properties` (fora do git) também aceita `MOCK_HOJE_DEV=aaaa-mm-dd`, que simula a data de hoje no flavor `dev`, e as quatro chaves `RELEASE_*` da assinatura de release.
 - O flavor `dev` tem `applicationId` com sufixo `.dev` e banco próprio (`chama_dev.db`), então convive com o `prod` no mesmo aparelho.
+- A versão do app é definida só em `app/build.gradle.kts`, e a tag `vX.Y.Z` tem que bater com ela. O passo a passo está em "Lançar uma versão", no README.
 
 ## Fluxo de branches
 

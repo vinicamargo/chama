@@ -45,6 +45,7 @@ android {
         applicationId = "com.example.chama"
         minSdk = 29
         targetSdk = 36
+        // Única definição da versão do app. Como lançar: seção "Lançar uma versão" do README
         versionCode = 2
         versionName = "1.1.0"
 
