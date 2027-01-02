@@ -58,7 +58,7 @@ O app guarda dados reais sem outra cópia além do backup, então nenhuma migra�
 1. Suba `VERSAO_BANCO` em `AppDatabase.kt`.
 2. Escreva a migração em `Migracoes.kt` e inclua em `MIGRACOES`. Recriação destrutiva só existe para as versões 1 a 10.
 3. Versione o esquema gerado em `app/schemas` e confira o SQL da migração com ele.
-4. Cubra em `MigracoesTest`.
+4. Cubra em `MigracoesBancoRealTest`, que migra um banco SQLite de verdade com dados (Robolectric, roda na JVM e no CI). Inclua as tabelas e colunas novas nas linhas de teste e um caso partindo da versão anterior. `MigracoesTest` confere só os comandos enviados.
 5. Atualize o backup (abaixo).
 
 ### Backup
@@ -69,4 +69,4 @@ O `.zip` tem um CSV por tabela, com os ids originais, e um `manifest.json`. Tabe
 - `DadosBackup`: inclusive `consistente()`, que remove referências quebradas.
 - `BackupDao`: `lerTudo()` e `substituirTudo()`, que restaura tudo numa transação, na ordem das chaves estrangeiras.
 
-`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. Zip sem manifest é o formato antigo (`BackupLegado`, lido por `lerBackupLegado`), ainda aceito na importação.
+`financeiro` e `eventos` nulos em `DadosBackup` significam que a origem não tem esses dados, e a restauração mantém os atuais. A ida e volta com banco real está em `BackupBancoRealTest`. Zip sem manifest é o formato antigo (`BackupLegado`, lido por `lerBackupLegado`), ainda aceito na importação.

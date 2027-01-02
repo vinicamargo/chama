@@ -147,6 +147,8 @@ dependencies {
     testImplementation(libs.androidx.test.core.ktx)
     testImplementation(libs.androidx.junit.ktx)
     testImplementation(libs.androidx.work.testing)
+    // Banco SQLite de verdade nos testes da JVM (migrações e backup)
+    testImplementation(libs.robolectric)
 
     // Testes instrumentados
     androidTestImplementation(platform(libs.androidx.compose.bom))
