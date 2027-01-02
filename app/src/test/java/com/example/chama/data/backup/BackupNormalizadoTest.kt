@@ -215,8 +215,8 @@ class BackupNormalizadoTest {
         contas = listOf(ContaFinanceira(1L, "Nubank"), ContaFinanceira(2L, "Espécie", ativa = false)),
         caixas = listOf(Caixa(1L, "Aparecida", metaCentavos = 720_000L), Caixa(2L, "Retiro", encerrado = true)),
         categorias = listOf(
-            CategoriaFinanceira(1L, "Venda doces", TipoMovimentacao.ENTRADA, caixaPadraoId = 1L),
-            CategoriaFinanceira(2L, "Reembolso")
+            CategoriaFinanceira(1L, "Venda doces", TipoMovimentacao.ENTRADA, caixaId = 1L),
+            CategoriaFinanceira(2L, "Ônibus", TipoMovimentacao.SAIDA, caixaId = 2L, ativa = false)
         ),
         movimentacoes = listOf(
             Movimentacao(
@@ -253,16 +253,37 @@ class BackupNormalizadoTest {
     @Test
     fun financeiroConsistente_removeReferenciasQuebradas() {
         val quebrado = financeiro.copy(
-            caixas = emptyList(),
-            categorias = financeiro.categorias.take(1),
+            caixas = financeiro.caixas.take(1),
             movimentacoes = financeiro.movimentacoes + Movimentacao(
                 movimentacaoId = 7L, data = "2026-03-04", tipo = TipoMovimentacao.ENTRADA, valorCentavos = 100L, contaId = 99L
             )
         ).consistente()
 
-        assertNull(quebrado.categorias.single().caixaPadraoId)
+        // A categoria do caixa que sumiu vai junto
+        assertEquals(listOf(1L), quebrado.categorias.map { it.categoriaId })
         assertEquals(listOf(5L, 6L), quebrado.movimentacoes.map { it.movimentacaoId })
-        assertNull(quebrado.movimentacoes.first().caixaId)
+        assertEquals(1L, quebrado.movimentacoes.first().caixaId)
         assertEquals(1L, quebrado.movimentacoes.first().categoriaId)
+    }
+
+    @Test
+    fun backupDoFinanceiroV16_separaAsCategoriasPorCaixa() {
+        // Até o banco v16 a categoria era solta, com tipo e caixa só como sugestão
+        val arquivos = gerar(dados.copy(financeiro = financeiro)).toMutableMap()
+        arquivos[BackupNormalizado.CATEGORIAS_FINANCEIRAS] =
+            "categoriaId,nome,tipoPadrao,caixaPadraoId,ativa\r\n" +
+                "1,Venda doces,,,true\r\n" +
+                "2,Ônibus,SAIDA,2,true\r\n"
+
+        val lido = BackupNormalizado.lerArquivos(arquivos).financeiro!!
+
+        assertEquals(
+            listOf(
+                CategoriaFinanceira(1L, "Venda doces", TipoMovimentacao.ENTRADA, caixaId = 1L),
+                CategoriaFinanceira(2L, "Ônibus", TipoMovimentacao.SAIDA, caixaId = 2L)
+            ),
+            lido.categorias
+        )
+        assertEquals(1L, lido.movimentacoes.first { it.movimentacaoId == 5L }.categoriaId)
     }
 }

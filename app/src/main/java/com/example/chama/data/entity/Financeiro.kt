@@ -34,8 +34,8 @@ data class Caixa(
 )
 
 /**
- * Origem ou destino do dinheiro (ex: Venda doces, Ônibus). Editável pelo usuário.
- * [tipoPadrao] e [caixaPadraoId] só preenchem o formulário: cada lançamento guarda os seus.
+ * Origem (de entradas) ou destino (de saídas) do dinheiro dentro de um caixa, ex: "Venda doces" na
+ * Aparecida, "Ônibus" no retiro. Cada caixa tem as suas; inativa some do formulário, mas fica no histórico.
  */
 @Entity(
     tableName = "categorias_financeiras",
@@ -43,18 +43,19 @@ data class Caixa(
         ForeignKey(
             entity = Caixa::class,
             parentColumns = ["caixaId"],
-            childColumns = ["caixaPadraoId"],
-            onDelete = ForeignKey.SET_NULL
+            childColumns = ["caixaId"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("caixaPadraoId")]
+    indices = [Index("caixaId")]
 )
 data class CategoriaFinanceira(
     @PrimaryKey(autoGenerate = true)
     val categoriaId: Long = 0,
     val nome: String,
-    val tipoPadrao: TipoMovimentacao? = null,
-    val caixaPadraoId: Long? = null,
+    /** ENTRADA: é uma origem; SAIDA: é um destino. */
+    val tipo: TipoMovimentacao,
+    val caixaId: Long,
     val ativa: Boolean = true
 )
 
@@ -117,7 +118,7 @@ data class Movimentacao(
 /** Contas criadas com o banco; dá para renomear depois. */
 val CONTAS_INICIAIS = listOf("Nubank", "Espécie")
 
-/** Categorias criadas com o banco, a partir da planilha; o caixa padrão fica para o usuário definir. */
+/** Categorias que a migração 15 → 16 criava (antes de pertencerem a um caixa). Banco novo não tem mais. */
 val CATEGORIAS_INICIAIS: List<Pair<String, TipoMovimentacao?>> = listOf(
     "Inscrição retiro" to TipoMovimentacao.ENTRADA,
     "Reembolso" to null,

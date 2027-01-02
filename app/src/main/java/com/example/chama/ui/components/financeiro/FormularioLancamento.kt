@@ -24,16 +24,21 @@ data class FormularioLancamento(
         valorTexto.isBlank() -> "Informe o valor"
         valorCentavos == null -> "Valor inválido"
         contaId == null -> "Escolha a conta"
+        caixaId == null -> "Escolha o caixa"
         data.isAfter(hoje) -> "A data não pode ser no futuro"
         else -> null
     }
 
-    /** Preenche tipo e caixa pela categoria escolhida, sem apagar o que já foi escolhido à mão. */
-    fun comCategoria(categoria: CategoriaFinanceira?): FormularioLancamento = copy(
-        categoriaId = categoria?.categoriaId,
-        tipo = categoria?.tipoPadrao ?: tipo,
-        caixaId = categoria?.caixaPadraoId ?: caixaId
-    )
+    /** Origem/destino é do caixa e do tipo: trocar um deles limpa a escolha. */
+    fun comCaixa(novoCaixaId: Long?): FormularioLancamento =
+        if (novoCaixaId == caixaId) this else copy(caixaId = novoCaixaId, categoriaId = null)
+
+    fun comTipo(novoTipo: TipoMovimentacao): FormularioLancamento =
+        if (novoTipo == tipo) this else copy(tipo = novoTipo, categoriaId = null)
+
+    /** Origens (entradas) ou destinos (saídas) ativos do caixa escolhido, mais a que o lançamento já usa. */
+    fun opcoesDeCategoria(categorias: List<CategoriaFinanceira>): List<CategoriaFinanceira> =
+        categorias.filter { it.caixaId == caixaId && it.tipo == tipo && (it.ativa || it.categoriaId == categoriaId) }
 
     /** Movimentação pronta para salvar, ou nula se houver [erro]. Mantém cancelamento e transferência da original. */
     fun paraMovimentacao(hoje: LocalDate, original: Movimentacao? = null): Movimentacao? {

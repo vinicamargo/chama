@@ -11,7 +11,9 @@ import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Movimentacao
+import com.example.chama.data.entity.TipoMovimentacao
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +98,12 @@ class FinanceiroViewModel(
         val limpa = categoria.copy(nome = categoria.nome.trim())
         if (limpa.categoriaId == 0L) dao.inserirCategoria(limpa) else dao.atualizarCategoria(limpa)
     }
+
+    /** Cria uma origem/destino no caixa e devolve o id (usado no formulário de lançamento). */
+    suspend fun adicionarCategoria(nome: String, tipo: TipoMovimentacao, caixaId: Long): Long =
+        withContext(ioDispatcher) {
+            dao.inserirCategoria(CategoriaFinanceira(nome = nome.trim(), tipo = tipo, caixaId = caixaId))
+        }
 
     private fun emSegundoPlano(bloco: () -> Unit) {
         viewModelScope.launch(ioDispatcher) { bloco() }

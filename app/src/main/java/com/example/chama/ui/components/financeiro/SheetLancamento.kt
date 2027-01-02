@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -41,7 +43,8 @@ import com.example.chama.data.entity.TipoMovimentacao
 import java.time.LocalDate
 
 /**
- * Formulário de lançamento novo ([original] nulo) ou edição.
+ * Formulário de lançamento novo ([original] nulo) ou edição. A ordem é conta → caixa → origem/destino,
+ * que lista só as do caixa escolhido (e permite criar uma nova ali mesmo).
  * Só oferece contas, caixas e categorias ativos, mais os que o lançamento já usa.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +57,8 @@ fun SheetLancamento(
     categorias: List<CategoriaFinanceira>,
     onSalvar: (Movimentacao) -> Unit,
     onSalvarTransferencia: (FormularioTransferencia) -> Unit,
+    /** Cria a origem/destino no caixa e devolve o id, para já deixá-la escolhida. */
+    onAdicionarCategoria: suspend (nome: String, tipo: TipoMovimentacao, caixaId: Long) -> Long,
     onCancelarLancamento: (motivo: String) -> Unit,
     onFechar: () -> Unit
 ) {
@@ -67,6 +72,8 @@ fun SheetLancamento(
     var transferindo by remember { mutableStateOf(false) }
     var tentouSalvar by remember { mutableStateOf(false) }
     var pedindoMotivo by remember { mutableStateOf(false) }
+    var adicionandoCategoria by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val erro = form.erro(hoje)
     val estadoSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -100,7 +107,7 @@ fun SheetLancamento(
                         selected = !transferindo && form.tipo == tipo,
                         onClick = {
                             transferindo = false
-                            form = form.copy(tipo = tipo)
+                            form = form.comTipo(tipo)
                         },
                         shape = SegmentedButtonDefaults.itemShape(i, quantidadeOpcoes)
                     ) { Text(tipo.rotulo) }
@@ -141,16 +148,6 @@ fun SheetLancamento(
 
             CampoData(rotulo = "Data", data = form.data, ate = hoje, onAlterar = { form = form.copy(data = it) })
 
-            val opcoesCategoria = listOf<Pair<Long?, String>>(null to "Sem categoria") + categorias
-                .filter { it.ativa || it.categoriaId == form.categoriaId }
-                .map { it.categoriaId to it.nome }
-            SeletorOpcao(
-                rotulo = "Origem / destino",
-                opcoes = opcoesCategoria,
-                selecionado = form.categoriaId,
-                onSelecionar = { id -> form = form.comCategoria(categorias.firstOrNull { it.categoriaId == id }) }
-            )
-
             SeletorOpcao(
                 rotulo = "Conta",
                 opcoes = contas.filter { it.ativa || it.contaId == form.contaId }.map { it.contaId to it.nome },
@@ -161,12 +158,27 @@ fun SheetLancamento(
 
             SeletorOpcao(
                 rotulo = "Caixa",
-                opcoes = listOf<Pair<Long?, String>>(null to "Sem caixa") + caixas
-                    .filter { !it.encerrado || it.caixaId == form.caixaId }
-                    .map { it.caixaId to it.nome },
+                opcoes = caixas.filter { !it.encerrado || it.caixaId == form.caixaId }.map { it.caixaId to it.nome },
                 selecionado = form.caixaId,
-                onSelecionar = { form = form.copy(caixaId = it) }
+                onSelecionar = { form = form.comCaixa(it) },
+                erro = tentouSalvar && form.caixaId == null
             )
+
+            // Origem (entrada) ou destino (saída): só as do caixa escolhido
+            val ehEntrada = form.tipo == TipoMovimentacao.ENTRADA
+            val rotuloCategoria = if (ehEntrada) "Origem" else "Destino"
+            if (form.caixaId != null) {
+                SeletorOpcao(
+                    rotulo = rotuloCategoria,
+                    opcoes = listOf<Pair<Long?, String>>(null to "Não informar") +
+                        form.opcoesDeCategoria(categorias).map { it.categoriaId to it.nome } +
+                        (ADICIONAR_CATEGORIA to if (ehEntrada) "+ Adicionar nova origem" else "+ Adicionar novo destino"),
+                    selecionado = form.categoriaId,
+                    onSelecionar = { id ->
+                        if (id == ADICIONAR_CATEGORIA) adicionandoCategoria = true else form = form.copy(categoriaId = id)
+                    }
+                )
+            }
 
             OutlinedTextField(
                 value = form.descricao,
@@ -207,6 +219,24 @@ fun SheetLancamento(
         }
     }
 
+    if (adicionandoCategoria) {
+        val caixaId = form.caixaId
+        val tipo = form.tipo
+        if (caixaId != null) DialogCategoria(
+            categoria = CategoriaFinanceira(nome = "", tipo = tipo, caixaId = caixaId),
+            outrosNomes = categorias.filter { it.caixaId == caixaId && it.tipo == tipo }.map { it.nome },
+            onSalvar = { nova ->
+                adicionandoCategoria = false
+                scope.launch {
+                    val id = onAdicionarCategoria(nova.nome, tipo, caixaId)
+                    // Só escolhe se o usuário não trocou de caixa ou de tipo enquanto isso
+                    if (form.caixaId == caixaId && form.tipo == tipo) form = form.copy(categoriaId = id)
+                }
+            },
+            onFechar = { adicionandoCategoria = false }
+        )
+    }
+
     if (pedindoMotivo) {
         DialogMotivoCancelamento(
             onConfirmar = { motivo ->
@@ -245,3 +275,6 @@ internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: (
         dismissButton = { TextButton(onClick = onFechar) { Text("Voltar") } }
     )
 }
+
+/** Opção especial do seletor de origem/destino que abre o diálogo de criação. */
+private const val ADICIONAR_CATEGORIA = -1L

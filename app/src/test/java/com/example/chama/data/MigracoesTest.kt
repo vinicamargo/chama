@@ -129,6 +129,51 @@ class MigracoesTest {
         }
     }
 
+    /** Cursor com linhas de valores por coluna (Long, String, Int ou nulo). */
+    private fun cursorDeLinhas(vararg linhas: List<Any?>): Cursor {
+        val cursor = mockk<Cursor>(relaxed = true)
+        var posicao = -1
+        every { cursor.moveToNext() } answers { posicao++; posicao < linhas.size }
+        every { cursor.isNull(any()) } answers { linhas[posicao][firstArg<Int>()] == null }
+        every { cursor.getLong(any()) } answers { (linhas[posicao][firstArg<Int>()] as Number).toLong() }
+        every { cursor.getInt(any()) } answers { (linhas[posicao][firstArg<Int>()] as Number).toInt() }
+        every { cursor.getString(any()) } answers { linhas[posicao][firstArg<Int>()] as String? }
+        return cursor
+    }
+
+    @Test
+    fun migracao16Para17_recriaCategoriasPorCaixaEAjustaOsLancamentos() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+        every { db.query(match<String> { "FROM `categorias_financeiras`" in it }) } returns cursorDeLinhas(
+            listOf(1L, "Venda doces", null, null, 1),
+            listOf(2L, "Ônibus", "SAIDA", 7L, 0)
+        )
+        // "Venda doces" usada em dois caixas: o segundo ganha id novo (3)
+        every { db.query(match<String> { "FROM `movimentacoes`" in it }) } returns cursorDeLinhas(
+            listOf(10L, 1L, "ENTRADA", 5L),
+            listOf(11L, 1L, "ENTRADA", 6L)
+        )
+
+        MIGRATION_16_17.migrate(db)
+
+        assertEquals(16, MIGRATION_16_17.startVersion)
+        assertEquals(17, MIGRATION_16_17.endVersion)
+        verifyOrder {
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `categorias_financeiras_novo`") && "ON DELETE CASCADE" in it })
+            db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
+                match<Array<Any?>> { it.contentEquals(arrayOf(1L, "Venda doces", "ENTRADA", 5L, 1)) })
+            db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
+                match<Array<Any?>> { it.contentEquals(arrayOf(3L, "Venda doces", "ENTRADA", 6L, 1)) })
+            db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
+                match<Array<Any?>> { it.contentEquals(arrayOf(2L, "Ônibus", "SAIDA", 7L, 0)) })
+            db.execSQL("DROP TABLE `categorias_financeiras`")
+            db.execSQL("ALTER TABLE `categorias_financeiras_novo` RENAME TO `categorias_financeiras`")
+            db.execSQL(match { it.startsWith("CREATE INDEX IF NOT EXISTS `index_categorias_financeiras_caixaId`") })
+            db.execSQL(match { it.startsWith("UPDATE `movimentacoes`") }, match<Array<Any?>> { it.contentEquals(arrayOf(3L, 11L)) })
+        }
+        verify(exactly = 1) { db.execSQL(match { it.startsWith("UPDATE `movimentacoes`") }, any()) }
+    }
+
     @Test
     fun migracoes_cobremDa11AteAVersaoAtualSemBuracos() {
         // Esquecer uma migração não apaga mais o banco (o Room lança erro): este teste pega antes

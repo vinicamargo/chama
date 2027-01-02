@@ -1,5 +1,6 @@
 package com.example.chama.ui.components.financeiro
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +77,7 @@ fun CardCaixasFinanceiro(
     caixas: List<Caixa>,
     saldos: Map<Long?, Long>,
     onGerenciar: () -> Unit,
+    onAbrirCaixa: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var mostrarEncerrados by rememberSaveable { mutableStateOf(false) }
@@ -98,8 +100,13 @@ fun CardCaixasFinanceiro(
             visiveis.forEachIndexed { i, caixa ->
                 if (i > 0) DivisorSuave()
                 val saldo = saldos[caixa.caixaId] ?: 0L
-                LinhaValor(if (caixa.encerrado) "${caixa.nome} (encerrado)" else caixa.nome, saldo)
-                progressoMeta(caixa, saldo)?.let { BarraMeta(caixa.nome, it) }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clickable(onClickLabel = "Abrir caixa") { onAbrirCaixa(caixa.caixaId) }
+                ) {
+                    LinhaValor(if (caixa.encerrado) "${caixa.nome} (encerrado)" else caixa.nome, saldo)
+                    progressoMeta(caixa, saldo)?.let { BarraMeta(caixa.nome, it) }
+                }
             }
             if (semCaixa != 0L) {
                 if (visiveis.isNotEmpty()) DivisorSuave()

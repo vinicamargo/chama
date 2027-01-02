@@ -26,41 +26,46 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Caixa
-import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.ui.FinanceiroViewModel
 import com.example.chama.ui.components.financeiro.DialogCaixa
-import com.example.chama.ui.components.financeiro.DialogCategoria
 import com.example.chama.ui.components.financeiro.DialogConta
 import com.example.chama.ui.components.financeiro.formatarReais
 import com.example.chama.ui.components.financeiro.saldoPorCaixa
 import java.time.LocalDate
 
-/** Cadastros do financeiro. Nada é excluído: caixa é encerrado, conta e categoria são desativadas. */
+/**
+ * Caixas e contas. Nada é excluído: caixa é encerrado, conta é desativada.
+ * Tocar num caixa abre a tela dele, onde ficam as origens e os destinos.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, onVoltar: () -> Unit) {
+fun TelaCadastrosFinanceiros(
+    viewModel: FinanceiroViewModel,
+    hoje: LocalDate,
+    onAbrirCaixa: (Long) -> Unit,
+    onVoltar: () -> Unit
+) {
     val caixas by viewModel.caixas.collectAsState()
-    val categorias by viewModel.categorias.collectAsState()
     val contas by viewModel.contas.collectAsState()
     val movimentacoes by viewModel.movimentacoes.collectAsState()
     val saldos = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
-    val nomeCaixa = remember(caixas) { caixas.associate { it.caixaId to it.nome } }
 
     var caixaEmEdicao by remember { mutableStateOf<Caixa?>(null) }
-    var categoriaEmEdicao by remember { mutableStateOf<CategoriaFinanceira?>(null) }
+    var mostrarEncerrados by rememberSaveable { mutableStateOf(false) }
     var contaEmEdicao by remember { mutableStateOf<ContaFinanceira?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Caixas, categorias e contas", fontWeight = FontWeight.Bold) },
+                title = { Text("Caixas e contas", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onVoltar) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
@@ -77,11 +82,11 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, on
             item {
                 TituloComAdicionar(
                     titulo = "Caixas",
-                    descricao = "Para que o dinheiro serve: retiro, viagem, espórtula…",
+                    descricao = "Para que o dinheiro serve: retiro, viagem, espórtula… Toque para ver as origens e destinos.",
                     onAdicionar = { caixaEmEdicao = Caixa(nome = "") }
                 )
             }
-            items(caixas, key = { "caixa-${it.caixaId}" }) { caixa ->
+            items(caixas.filter { mostrarEncerrados || !it.encerrado }, key = { "caixa-${it.caixaId}" }) { caixa ->
                 ItemCadastro(
                     titulo = caixa.nome,
                     detalhe = listOfNotNull(
@@ -90,28 +95,18 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, on
                         "Encerrado".takeIf { caixa.encerrado }
                     ).joinToString(" · ").ifEmpty { null },
                     apagado = caixa.encerrado,
-                    onClick = { caixaEmEdicao = caixa }
+                    onClick = { onAbrirCaixa(caixa.caixaId) }
                 )
             }
-
-            item {
-                TituloComAdicionar(
-                    titulo = "Origem / destino",
-                    descricao = "De onde vem ou para onde vai: venda de doces, ônibus… Pode preencher tipo e caixa sozinha.",
-                    onAdicionar = { categoriaEmEdicao = CategoriaFinanceira(nome = "") }
-                )
-            }
-            items(categorias, key = { "categoria-${it.categoriaId}" }) { categoria ->
-                ItemCadastro(
-                    titulo = categoria.nome,
-                    detalhe = listOfNotNull(
-                        categoria.tipoPadrao?.rotulo,
-                        categoria.caixaPadraoId?.let { nomeCaixa[it] },
-                        "Inativa".takeIf { !categoria.ativa }
-                    ).joinToString(" · ").ifEmpty { null },
-                    apagado = !categoria.ativa,
-                    onClick = { categoriaEmEdicao = categoria }
-                )
+            if (caixas.any { it.encerrado }) {
+                item {
+                    TextButton(
+                        onClick = { mostrarEncerrados = !mostrarEncerrados },
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        Text(if (mostrarEncerrados) "Esconder caixas encerrados" else "Mostrar caixas encerrados")
+                    }
+                }
             }
 
             item {
@@ -145,18 +140,6 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, on
             onFechar = { caixaEmEdicao = null }
         )
     }
-    categoriaEmEdicao?.let { categoria ->
-        DialogCategoria(
-            categoria = categoria,
-            outrosNomes = categorias.filter { it.categoriaId != categoria.categoriaId }.map { it.nome },
-            caixas = caixas,
-            onSalvar = {
-                viewModel.salvarCategoria(it)
-                categoriaEmEdicao = null
-            },
-            onFechar = { categoriaEmEdicao = null }
-        )
-    }
     contaEmEdicao?.let { conta ->
         DialogConta(
             conta = conta,
@@ -171,7 +154,7 @@ fun TelaCadastrosFinanceiros(viewModel: FinanceiroViewModel, hoje: LocalDate, on
 }
 
 @Composable
-private fun TituloComAdicionar(titulo: String, descricao: String, onAdicionar: () -> Unit) {
+internal fun TituloComAdicionar(titulo: String, descricao: String, onAdicionar: () -> Unit) {
     HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
     Row(
         modifier = Modifier
@@ -200,7 +183,7 @@ private fun TituloComAdicionar(titulo: String, descricao: String, onAdicionar: (
 }
 
 @Composable
-private fun ItemCadastro(titulo: String, detalhe: String?, apagado: Boolean, onClick: () -> Unit) {
+internal fun ItemCadastro(titulo: String, detalhe: String?, apagado: Boolean, onClick: () -> Unit) {
     val cor = if (apagado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     ListItem(
         headlineContent = { Text(titulo, color = cor) },

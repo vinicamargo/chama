@@ -99,6 +99,7 @@ fun TelaFinanceiro(
     mainViewModel: MainViewModel,
     onIrParaRifas: (StatusBloco?, FiltroDevolucao?) -> Unit,
     onIrParaCadastros: () -> Unit,
+    onAbrirCaixa: (Long) -> Unit,
     onVoltar: () -> Unit
 ) {
     val movimentacoes by viewModel.movimentacoes.collectAsState()
@@ -138,7 +139,7 @@ fun TelaFinanceiro(
                     }
                     DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
                         DropdownMenuItem(
-                            text = { Text("Caixas, categorias e contas") },
+                            text = { Text("Caixas e contas") },
                             onClick = {
                                 menuAberto = false
                                 onIrParaCadastros()
@@ -187,7 +188,12 @@ fun TelaFinanceiro(
                         nomeCategoria = remember(categorias) { categorias.associate { it.categoriaId to it.nome } },
                         cabecalho = {
                             CardSaldoFinanceiro(contas = contas, saldos = saldosPorConta, totais = totais)
-                            CardCaixasFinanceiro(caixas = caixas, saldos = saldosPorCaixa, onGerenciar = onIrParaCadastros)
+                            CardCaixasFinanceiro(
+                                caixas = caixas,
+                                saldos = saldosPorCaixa,
+                                onGerenciar = onIrParaCadastros,
+                                onAbrirCaixa = onAbrirCaixa
+                            )
                         },
                         onEditar = { emEdicao = it },
                         onAbrirTransferencia = { transferenciaAberta = it }
@@ -249,6 +255,7 @@ fun TelaFinanceiro(
                 viewModel.salvarTransferencia(it, hoje)
                 novo = false
             },
+            onAdicionarCategoria = viewModel::adicionarCategoria,
             onCancelarLancamento = { motivo ->
                 original?.let { viewModel.cancelarMovimentacao(it.movimentacaoId, motivo) }
                 emEdicao = null

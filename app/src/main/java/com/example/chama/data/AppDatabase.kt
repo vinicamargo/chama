@@ -30,13 +30,13 @@ import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.Vendedor
 
 /** Versão atual do banco; também vai no manifest.json do backup. */
-const val VERSAO_BANCO = 16
+const val VERSAO_BANCO = 17
 
 /** Versões do banco anteriores às migrações (MIGRATION_11_12 em diante): só elas podem ser recriadas do zero. */
 val VERSOES_SEM_MIGRACAO: IntArray = (1..10).toList().toIntArray()
 
 /** Migrações registradas no banco, da 11 até [VERSAO_BANCO]. Ao subir a versão, inclua a nova aqui. */
-val MIGRACOES: Array<Migration> = arrayOf(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+val MIGRACOES: Array<Migration> = arrayOf(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
 
 @Database(
     entities = [Crismando::class, Presenca::class, Vendedor::class, Rifa::class, Colaborador::class, PresencaColaborador::class, DevolucaoBloco::class,
@@ -72,9 +72,9 @@ abstract class AppDatabase : RoomDatabase() {
                     // Recria o banco só nas versões antigas sem migração (anteriores à 11).
                     // Da 11 em diante, faltar uma migração faz o Room lançar erro em vez de apagar os dados.
                     .fallbackToDestructiveMigrationFrom(*VERSOES_SEM_MIGRACAO)
-                    // Banco novo já nasce com as contas e categorias iniciais (a migração 15 → 16 faz o mesmo)
+                    // Banco novo já nasce com as contas iniciais (a migração 15 → 16 faz o mesmo)
                     .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) = inserirFinanceiroInicial(db)
+                        override fun onCreate(db: SupportSQLiteDatabase) = inserirContasIniciais(db)
                     })
                     .build()
 

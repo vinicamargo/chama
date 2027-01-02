@@ -57,9 +57,11 @@ data class DadosFinanceiros(
     fun consistente(): DadosFinanceiros {
         val idsContas = contas.map { it.contaId }.toSet()
         val idsCaixas = caixas.map { it.caixaId }.toSet()
-        val idsCategorias = categorias.map { it.categoriaId }.toSet()
+        // Categoria é de um caixa: sem o caixa, ela some (e os lançamentos ficam sem categoria)
+        val categoriasValidas = categorias.filter { it.caixaId in idsCaixas }
+        val idsCategorias = categoriasValidas.map { it.categoriaId }.toSet()
         return copy(
-            categorias = categorias.map { if (it.caixaPadraoId != null && it.caixaPadraoId !in idsCaixas) it.copy(caixaPadraoId = null) else it },
+            categorias = categoriasValidas,
             movimentacoes = movimentacoes.filter { it.contaId in idsContas }.map { m ->
                 m.copy(
                     caixaId = m.caixaId?.takeIf { it in idsCaixas },

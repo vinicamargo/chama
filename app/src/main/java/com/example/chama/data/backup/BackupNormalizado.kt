@@ -1,7 +1,10 @@
 package com.example.chama.data.backup
 
 import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaAntiga
 import com.example.chama.data.entity.CategoriaFinanceira
+import com.example.chama.data.entity.UsoCategoria
+import com.example.chama.data.entity.reorganizarCategoriasPorCaixa
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Crismando
@@ -153,9 +156,9 @@ object BackupNormalizado {
                 }
             )
             tabelas[CATEGORIAS_FINANCEIRAS] = csv(
-                listOf("categoriaId", "nome", "tipoPadrao", "caixaPadraoId", "ativa"),
+                listOf("categoriaId", "nome", "tipo", "caixaId", "ativa"),
                 f.categorias.sortedBy { it.categoriaId }.map {
-                    listOf(it.categoriaId.toString(), it.nome, it.tipoPadrao?.name, it.caixaPadraoId?.toString(), it.ativa.toString())
+                    listOf(it.categoriaId.toString(), it.nome, it.tipo.name, it.caixaId.toString(), it.ativa.toString())
                 }
             )
             tabelas[MOVIMENTACOES] = csv(
@@ -253,6 +256,75 @@ object BackupNormalizado {
             return lerCsv(texto)
         }
 
+        // Financeiro (v16+). Categorias no formato da v16 (soltas) passam para os caixas como na migração 16 → 17.
+        val linhasCategorias = tabela(CATEGORIAS_FINANCEIRAS)
+        val financeiro = if (CONTAS_FINANCEIRAS !in arquivos) null else {
+            val movimentacoes = tabela(MOVIMENTACOES).map { m ->
+                Movimentacao(
+                    movimentacaoId = m.long("movimentacaoId"),
+                    data = m.obrigatorio("data"),
+                    tipo = m.tipoMovimentacao("tipo"),
+                    valorCentavos = m.long("valorCentavos"),
+                    contaId = m.long("contaId"),
+                    caixaId = m.texto("caixaId")?.trim()?.toLongOrNull(),
+                    categoriaId = m.texto("categoriaId")?.trim()?.toLongOrNull(),
+                    descricao = m.texto("descricao"),
+                    observacao = m.texto("observacao"),
+                    transferenciaId = m.texto("transferenciaId"),
+                    canceladaEm = m.texto("canceladaEm"),
+                    motivoCancelamento = m.texto("motivoCancelamento"),
+                    atualizadaEm = m.texto("atualizadaEm").orEmpty()
+                )
+            }
+            val formatoNovo = linhasCategorias.isEmpty() || "caixaId" in linhasCategorias.first()
+            val (categorias, movimentacoesFinais) = if (formatoNovo) {
+                linhasCategorias.map { m ->
+                    CategoriaFinanceira(
+                        categoriaId = m.long("categoriaId"),
+                        nome = m.obrigatorio("nome"),
+                        tipo = m.tipoMovimentacao("tipo"),
+                        caixaId = m.long("caixaId"),
+                        ativa = m.booleano("ativa", true)
+                    )
+                } to movimentacoes
+            } else {
+                val reorganizacao = reorganizarCategoriasPorCaixa(
+                    antigas = linhasCategorias.map { m ->
+                        CategoriaAntiga(
+                            categoriaId = m.long("categoriaId"),
+                            nome = m.obrigatorio("nome"),
+                            tipoPadrao = m.texto("tipoPadrao")?.let { t -> TipoMovimentacao.entries.firstOrNull { it.name == t } },
+                            caixaPadraoId = m.texto("caixaPadraoId")?.trim()?.toLongOrNull(),
+                            ativa = m.booleano("ativa", true)
+                        )
+                    },
+                    usos = movimentacoes.mapNotNull { mov ->
+                        mov.categoriaId?.let { UsoCategoria(mov.movimentacaoId, it, mov.tipo, mov.caixaId) }
+                    }
+                )
+                reorganizacao.categorias to movimentacoes.map { mov ->
+                    if (mov.movimentacaoId in reorganizacao.categoriaDoLancamento) {
+                        mov.copy(categoriaId = reorganizacao.categoriaDoLancamento[mov.movimentacaoId])
+                    } else mov
+                }
+            }
+            DadosFinanceiros(
+                contas = tabela(CONTAS_FINANCEIRAS).map { m ->
+                    ContaFinanceira(contaId = m.long("contaId"), nome = m.obrigatorio("nome"), ativa = m.booleano("ativa", true))
+                },
+                caixas = tabela(CAIXAS).map { m ->
+                    Caixa(
+                        caixaId = m.long("caixaId"),
+                        nome = m.obrigatorio("nome"),
+                        metaCentavos = m.texto("metaCentavos")?.trim()?.toLongOrNull(),
+                        encerrado = m.booleano("encerrado", false)
+                    )
+                },
+                categorias = categorias,
+                movimentacoes = movimentacoesFinais
+            )
+        }
+
         val dados = DadosBackup(
             crismandos = tabela(CRISMANDOS).map { m ->
                 Crismando(
@@ -324,48 +396,7 @@ object BackupNormalizado {
                     data = m.obrigatorio("data")
                 )
             },
-            financeiro = if (CONTAS_FINANCEIRAS !in arquivos) null else DadosFinanceiros(
-                contas = tabela(CONTAS_FINANCEIRAS).map { m ->
-                    ContaFinanceira(contaId = m.long("contaId"), nome = m.obrigatorio("nome"), ativa = m.booleano("ativa", true))
-                },
-                caixas = tabela(CAIXAS).map { m ->
-                    Caixa(
-                        caixaId = m.long("caixaId"),
-                        nome = m.obrigatorio("nome"),
-                        metaCentavos = m.texto("metaCentavos")?.trim()?.toLongOrNull(),
-                        encerrado = m.booleano("encerrado", false)
-                    )
-                },
-                categorias = tabela(CATEGORIAS_FINANCEIRAS).map { m ->
-                    CategoriaFinanceira(
-                        categoriaId = m.long("categoriaId"),
-                        nome = m.obrigatorio("nome"),
-                        tipoPadrao = m.texto("tipoPadrao")?.let { t -> TipoMovimentacao.entries.firstOrNull { it.name == t } },
-                        caixaPadraoId = m.texto("caixaPadraoId")?.trim()?.toLongOrNull(),
-                        ativa = m.booleano("ativa", true)
-                    )
-                },
-                movimentacoes = tabela(MOVIMENTACOES).map { m ->
-                    Movimentacao(
-                        movimentacaoId = m.long("movimentacaoId"),
-                        data = m.obrigatorio("data"),
-                        tipo = m.obrigatorio("tipo").let { t ->
-                            TipoMovimentacao.entries.firstOrNull { it.name == t }
-                                ?: throw BackupInvalidoException("Tipo de movimentação inválido: $t")
-                        },
-                        valorCentavos = m.long("valorCentavos"),
-                        contaId = m.long("contaId"),
-                        caixaId = m.texto("caixaId")?.trim()?.toLongOrNull(),
-                        categoriaId = m.texto("categoriaId")?.trim()?.toLongOrNull(),
-                        descricao = m.texto("descricao"),
-                        observacao = m.texto("observacao"),
-                        transferenciaId = m.texto("transferenciaId"),
-                        canceladaEm = m.texto("canceladaEm"),
-                        motivoCancelamento = m.texto("motivoCancelamento"),
-                        atualizadaEm = m.texto("atualizadaEm").orEmpty()
-                    )
-                }
-            )
+            financeiro = financeiro
         )
 
         val lidas = mapOf(
@@ -380,7 +411,7 @@ object BackupNormalizado {
             mapOf(
                 CONTAS_FINANCEIRAS to f.contas.size,
                 CAIXAS to f.caixas.size,
-                CATEGORIAS_FINANCEIRAS to f.categorias.size,
+                CATEGORIAS_FINANCEIRAS to linhasCategorias.size,
                 MOVIMENTACOES to f.movimentacoes.size
             )
         }.orEmpty()
@@ -406,6 +437,11 @@ object BackupNormalizado {
             null -> padrao
             "true", "1", "s", "sim" -> true
             else -> false
+        }
+
+    private fun Map<String, String>.tipoMovimentacao(coluna: String): TipoMovimentacao =
+        obrigatorio(coluna).let { t ->
+            TipoMovimentacao.entries.firstOrNull { it.name == t } ?: throw BackupInvalidoException("Tipo de movimentação inválido: $t")
         }
 
     private fun Map<String, String>.status(): StatusPresenca =

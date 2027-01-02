@@ -15,13 +15,14 @@ import java.time.YearMonth
 class FormularioLancamentoTest {
 
     private val hoje = LocalDate.of(2026, 3, 10)
-    private val valido = FormularioLancamento(data = hoje, valorTexto = "159,75", contaId = 2L)
+    private val valido = FormularioLancamento(data = hoje, valorTexto = "159,75", contaId = 2L, caixaId = 10L)
 
     @Test
     fun erro_apontaOPrimeiroProblema() {
         assertEquals("Informe o valor", valido.copy(valorTexto = " ").erro(hoje))
         assertEquals("Valor inválido", valido.copy(valorTexto = "1,234").erro(hoje))
         assertEquals("Escolha a conta", valido.copy(contaId = null).erro(hoje))
+        assertEquals("Escolha o caixa", valido.copy(caixaId = null).erro(hoje))
         assertEquals("A data não pode ser no futuro", valido.copy(data = hoje.plusDays(1)).erro(hoje))
         assertNull(valido.erro(hoje))
     }
@@ -41,7 +42,7 @@ class FormularioLancamentoTest {
     @Test
     fun edicao_mantemCancelamentoETransferenciaDaOriginal() {
         val original = Movimentacao(
-            movimentacaoId = 7L, data = "2026-03-01", tipo = SAIDA, valorCentavos = 5_000L, contaId = 2L,
+            movimentacaoId = 7L, data = "2026-03-01", tipo = SAIDA, valorCentavos = 5_000L, contaId = 2L, caixaId = 10L,
             transferenciaId = "t1", canceladaEm = "2026-03-02T10:00:00", motivoCancelamento = "Dobrado",
             atualizadaEm = "2026-03-02T10:00:00"
         )
@@ -54,15 +55,30 @@ class FormularioLancamentoTest {
     }
 
     @Test
-    fun comCategoria_preencheSoOQueACategoriaDefine() {
-        val doces = CategoriaFinanceira(3L, "Venda doces", tipoPadrao = ENTRADA, caixaPadraoId = 10L)
-        val reembolso = CategoriaFinanceira(4L, "Reembolso")
-        val base = valido.copy(tipo = SAIDA, caixaId = 20L)
+    fun trocarCaixaOuTipo_limpaAOrigemDestino() {
+        val base = valido.copy(caixaId = 10L, categoriaId = 3L)
 
-        assertEquals(base.copy(categoriaId = 3L, tipo = ENTRADA, caixaId = 10L), base.comCategoria(doces))
-        // Sem padrão: mantém o que foi escolhido à mão
-        assertEquals(base.copy(categoriaId = 4L), base.comCategoria(reembolso))
-        assertEquals(base.copy(categoriaId = null), base.comCategoria(null))
+        assertEquals(base.copy(caixaId = 20L, categoriaId = null), base.comCaixa(20L))
+        assertEquals(base.copy(tipo = SAIDA, categoriaId = null), base.comTipo(SAIDA))
+        // Mesmo caixa / mesmo tipo: nada muda
+        assertEquals(base, base.comCaixa(10L))
+        assertEquals(base, base.comTipo(ENTRADA))
+    }
+
+    @Test
+    fun opcoesDeCategoria_soDoCaixaEDoTipo_ativasOuAEscolhida() {
+        val categorias = listOf(
+            CategoriaFinanceira(1L, "Venda doces", ENTRADA, caixaId = 10L),
+            CategoriaFinanceira(2L, "Ônibus", SAIDA, caixaId = 10L),
+            CategoriaFinanceira(3L, "Venda doces", ENTRADA, caixaId = 20L),
+            CategoriaFinanceira(4L, "Bazar", ENTRADA, caixaId = 10L, ativa = false),
+            CategoriaFinanceira(5L, "Rifa", ENTRADA, caixaId = 10L, ativa = false)
+        )
+
+        val form = valido.copy(caixaId = 10L, categoriaId = 5L)
+
+        assertEquals(listOf(1L, 5L), form.opcoesDeCategoria(categorias).map { it.categoriaId })
+        assertTrue(valido.copy(caixaId = null).opcoesDeCategoria(categorias).isEmpty())
     }
 
     @Test

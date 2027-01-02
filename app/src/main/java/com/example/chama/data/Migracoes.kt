@@ -4,6 +4,10 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.chama.data.entity.CATEGORIAS_INICIAIS
 import com.example.chama.data.entity.CONTAS_INICIAIS
+import com.example.chama.data.entity.CategoriaAntiga
+import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.data.entity.UsoCategoria
+import com.example.chama.data.entity.reorganizarCategoriasPorCaixa
 
 /**
  * 11 → 12: cria a tabela de colaboradores e liga cada vendedor do tipo COLABORADOR a um
@@ -124,19 +128,76 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         listOf("contaId", "caixaId", "categoriaId", "data").forEach { coluna ->
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_movimentacoes_$coluna` ON `movimentacoes` (`$coluna`)")
         }
-        inserirFinanceiroInicial(db)
+        inserirContasIniciais(db)
+        // Categorias no formato da v16 (soltas); a migração 16 → 17 as passa para os caixas
+        CATEGORIAS_INICIAIS.forEach { (nome, tipo) ->
+            db.execSQL(
+                "INSERT INTO `categorias_financeiras` (`nome`, `tipoPadrao`, `ativa`) VALUES (?, ?, 1)",
+                arrayOf<Any?>(nome, tipo?.name)
+            )
+        }
     }
 }
 
-/** Contas e categorias iniciais. Roda na migração para a v16 e na criação de um banco novo. */
-fun inserirFinanceiroInicial(db: SupportSQLiteDatabase) {
+/** Contas iniciais. Roda na migração para a v16 e na criação de um banco novo. */
+fun inserirContasIniciais(db: SupportSQLiteDatabase) {
     CONTAS_INICIAIS.forEach { nome ->
         db.execSQL("INSERT INTO `contas_financeiras` (`nome`, `ativa`) VALUES (?, 1)", arrayOf<Any?>(nome))
     }
-    CATEGORIAS_INICIAIS.forEach { (nome, tipo) ->
+}
+
+/**
+ * v17: origem/destino passa a pertencer a um caixa. Cada categoria é dividida pelos caixas (e tipos)
+ * em que foi usada; ver [reorganizarCategoriasPorCaixa]. Nenhum lançamento é apagado.
+ */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        fun tipo(nome: String?) = TipoMovimentacao.entries.firstOrNull { it.name == nome }
+
+        val antigas = mutableListOf<CategoriaAntiga>()
+        db.query("SELECT `categoriaId`, `nome`, `tipoPadrao`, `caixaPadraoId`, `ativa` FROM `categorias_financeiras`").use { c ->
+            while (c.moveToNext()) {
+                antigas += CategoriaAntiga(
+                    categoriaId = c.getLong(0),
+                    nome = c.getString(1),
+                    tipoPadrao = if (c.isNull(2)) null else tipo(c.getString(2)),
+                    caixaPadraoId = if (c.isNull(3)) null else c.getLong(3),
+                    ativa = c.getInt(4) != 0
+                )
+            }
+        }
+        val usos = mutableListOf<UsoCategoria>()
+        db.query(
+            "SELECT `movimentacaoId`, `categoriaId`, `tipo`, `caixaId` FROM `movimentacoes` WHERE `categoriaId` IS NOT NULL"
+        ).use { c ->
+            while (c.moveToNext()) {
+                val tipoUso = tipo(c.getString(2)) ?: continue
+                usos += UsoCategoria(c.getLong(0), c.getLong(1), tipoUso, if (c.isNull(3)) null else c.getLong(3))
+            }
+        }
+        val reorganizacao = reorganizarCategoriasPorCaixa(antigas, usos)
+
+        // SQLite não troca colunas de tabela existente: recria (chaves estrangeiras desligadas na migração)
         db.execSQL(
-            "INSERT INTO `categorias_financeiras` (`nome`, `tipoPadrao`, `ativa`) VALUES (?, ?, 1)",
-            arrayOf<Any?>(nome, tipo?.name)
+            "CREATE TABLE IF NOT EXISTS `categorias_financeiras_novo` (" +
+                "`categoriaId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, " +
+                "`tipo` TEXT NOT NULL, `caixaId` INTEGER NOT NULL, `ativa` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`caixaId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE CASCADE )"
         )
+        reorganizacao.categorias.forEach { c ->
+            db.execSQL(
+                "INSERT INTO `categorias_financeiras_novo` (`categoriaId`, `nome`, `tipo`, `caixaId`, `ativa`) VALUES (?, ?, ?, ?, ?)",
+                arrayOf<Any?>(c.categoriaId, c.nome, c.tipo.name, c.caixaId, if (c.ativa) 1 else 0)
+            )
+        }
+        db.execSQL("DROP TABLE `categorias_financeiras`")
+        db.execSQL("ALTER TABLE `categorias_financeiras_novo` RENAME TO `categorias_financeiras`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_categorias_financeiras_caixaId` ON `categorias_financeiras` (`caixaId`)")
+        reorganizacao.categoriaDoLancamento.forEach { (movimentacaoId, categoriaId) ->
+            db.execSQL(
+                "UPDATE `movimentacoes` SET `categoriaId` = ? WHERE `movimentacaoId` = ?",
+                arrayOf<Any?>(categoriaId, movimentacaoId)
+            )
+        }
     }
 }

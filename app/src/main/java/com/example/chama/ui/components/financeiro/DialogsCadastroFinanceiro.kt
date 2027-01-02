@@ -123,42 +123,32 @@ fun DialogCaixa(
     }
 }
 
+/** Origem (entrada) ou destino (saída) de um caixa. Tipo e caixa vêm de quem abre o diálogo. */
 @Composable
 fun DialogCategoria(
     categoria: CategoriaFinanceira,
     outrosNomes: List<String>,
-    caixas: List<Caixa>,
     onSalvar: (CategoriaFinanceira) -> Unit,
     onFechar: () -> Unit
 ) {
     var nome by remember { mutableStateOf(categoria.nome) }
-    var tipo by remember { mutableStateOf(categoria.tipoPadrao) }
-    var caixaId by remember { mutableStateOf(categoria.caixaPadraoId) }
     var ativa by remember { mutableStateOf(categoria.ativa) }
     val repetido = nomeRepetido(nome, outrosNomes)
+    val ehOrigem = categoria.tipo == TipoMovimentacao.ENTRADA
+    val titulo = when {
+        categoria.categoriaId != 0L -> if (ehOrigem) "Editar origem" else "Editar destino"
+        else -> if (ehOrigem) "Nova origem" else "Novo destino"
+    }
 
     DialogCadastro(
-        titulo = if (categoria.categoriaId == 0L) "Nova origem / destino" else "Editar origem / destino",
+        titulo = titulo,
         podeSalvar = nome.isNotBlank() && !repetido,
-        onSalvar = { onSalvar(categoria.copy(nome = nome, tipoPadrao = tipo, caixaPadraoId = caixaId, ativa = ativa)) },
+        onSalvar = { onSalvar(categoria.copy(nome = nome.trim(), ativa = ativa)) },
         onFechar = onFechar
     ) {
-        CampoNome(nome, { nome = it }, repetido, placeholder = "Ex: Venda doces, Ônibus")
-        Text("Ao escolher esta opção num lançamento, o app já preenche:")
-        SeletorOpcao(
-            rotulo = "Tipo",
-            opcoes = listOf<Pair<TipoMovimentacao?, String>>(null to "Não preencher") +
-                TipoMovimentacao.entries.map { it to it.rotulo },
-            selecionado = tipo,
-            onSelecionar = { tipo = it }
-        )
-        SeletorOpcao(
-            rotulo = "Caixa",
-            opcoes = listOf<Pair<Long?, String>>(null to "Não preencher") + caixas
-                .filter { !it.encerrado || it.caixaId == caixaId }
-                .map { it.caixaId to it.nome },
-            selecionado = caixaId,
-            onSelecionar = { caixaId = it }
+        CampoNome(
+            nome, { nome = it }, repetido,
+            placeholder = if (ehOrigem) "Ex: Venda doces, Doação" else "Ex: Ônibus, Lanche"
         )
         if (categoria.categoriaId != 0L) {
             LinhaSwitch("Ativa", "Inativa não aparece para novos lançamentos.", ativa) { ativa = it }
