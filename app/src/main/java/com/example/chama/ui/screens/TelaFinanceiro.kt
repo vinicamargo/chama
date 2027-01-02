@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
@@ -387,9 +388,7 @@ private fun AbaMovimentacoes(
                     detalhe = listOfNotNull(
                         LocalDate.parse(m.data).format(FORMATO_DIA),
                         nomeConta[m.contaId],
-                        m.caixaId?.let { nomeCaixa[it] },
-                        m.descricao.takeIf { m.categoriaId != null },
-                        m.observacao
+                        m.caixaId?.let { nomeCaixa[it] }
                     ).joinToString(" · "),
                     onClick = { onEditar(m) }
                 )
@@ -468,7 +467,8 @@ private fun LinhaTransferencia(m: Movimentacao, resumo: ResumoTransferencia, onC
                 if (m.cancelada) "Cancelada: ${m.motivoCancelamento.orEmpty()}"
                 else LocalDate.parse(m.data).format(FORMATO_DIA) + " · " + resumo.trajeto,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         trailingContent = {
@@ -498,7 +498,8 @@ private fun LinhaLancamento(m: Movimentacao, titulo: String, detalhe: String, on
             Text(
                 if (m.cancelada) "Cancelado: ${m.motivoCancelamento.orEmpty()}" else detalhe,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         trailingContent = {
