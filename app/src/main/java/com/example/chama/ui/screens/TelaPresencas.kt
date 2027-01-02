@@ -328,7 +328,7 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (totalColaboradores == 0) "Nenhum colaborador cadastrado. Use o botão + para cadastrar."
+                                text = if (totalColaboradores == 0) "Nenhum colaborador cadastrado. Use o menu ⋮ para cadastrar."
                                 else "Nenhum colaborador encontrado",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
