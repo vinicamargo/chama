@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +62,7 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.StatusBlocoRifa
 import com.example.chama.ui.VinculoBlocoResult
 import com.example.chama.ui.components.common.AvatarInicial
+import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
@@ -328,11 +328,11 @@ fun DetalhesColaborador(
                     )
                     .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 20.dp)
             ) {
-                OutlinedButton(
+                BotaoContorno(
                     onClick = { editando = true },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)
+                    corFundo = MaterialTheme.colorScheme.surface
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))

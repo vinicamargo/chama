@@ -17,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
 
@@ -80,7 +80,7 @@ fun DialogAcoesBloco(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = { showConfirmarPagamento = true },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -95,10 +95,10 @@ fun DialogAcoesBloco(
                         Text(text = "Registrar pagamento", color = Color(0xFF2E7D32))
                     }
 
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = { showConfirmarDesvinculo = true },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        corConteudo = MaterialTheme.colorScheme.error,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))

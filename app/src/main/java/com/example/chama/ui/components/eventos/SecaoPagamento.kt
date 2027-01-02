@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.financeiro.CampoData
 import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
 import com.example.chama.ui.components.financeiro.SeletorOpcao
@@ -94,7 +94,7 @@ fun SecaoPagamento(
     if (impedimento != null) {
         Text(impedimento, style = MaterialTheme.typography.bodySmall)
     } else {
-        OutlinedButton(onClick = { registrando = true }, modifier = Modifier.fillMaxWidth()) {
+        BotaoContorno(onClick = { registrando = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Registrar pagamento")
         }
     }

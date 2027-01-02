@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -49,9 +48,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.chama.ui.components.common.BotaoContorno
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -1039,7 +1038,7 @@ fun DetalhesCrismando(
 
                     if (expandirFrequencia && totalPresentes == 0) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = { showAbonarDialog = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
@@ -1082,7 +1081,7 @@ fun DetalhesCrismando(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (isEditing) {
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = {
                                 if (nome.isNotBlank()) {
                                     val crismandoAtualizado = crismando.copy(
@@ -1121,26 +1120,22 @@ fun DetalhesCrismando(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = corDestaque,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            corFundo = corDestaque,
+                            corConteudo = MaterialTheme.colorScheme.onPrimary
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Salvar")
                         }
 
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = {
                                 isEditing = false
                                 erroCpf = null
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
+                            corFundo = MaterialTheme.colorScheme.surface
                         ) {
                             Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1148,13 +1143,11 @@ fun DetalhesCrismando(
                         }
                     } else {
                         // "Editar" é a ação principal; "Excluir" foi para o menu ⋮ do cabeçalho
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = { isEditing = true },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
+                            corFundo = MaterialTheme.colorScheme.surface
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1197,34 +1190,30 @@ fun DetalhesCrismando(
                             .padding(24.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = {
                                 imagemExpandida = false
                                 showOpcoesFotoDialog = true
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.DarkGray.copy(alpha = 0.6f),
-                                contentColor = Color.White
-                            )
+                            corFundo = Color.DarkGray.copy(alpha = 0.6f),
+                            corConteudo = Color.White
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Trocar")
                         }
 
-                        OutlinedButton(
+                        BotaoContorno(
                             onClick = {
                                 imagemExpandida = false
                                 removerFotoLogica()
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.DarkGray.copy(alpha = 0.6f),
-                                contentColor = Color.Red
-                            )
+                            corFundo = Color.DarkGray.copy(alpha = 0.6f),
+                            corConteudo = Color.Red
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))

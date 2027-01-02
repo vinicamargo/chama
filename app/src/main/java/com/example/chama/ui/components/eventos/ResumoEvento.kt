@@ -18,7 +18,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import androidx.core.content.FileProvider
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
+import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.ui.components.financeiro.formatarReais
 import com.example.chama.utils.PdfPassageirosGenerator
@@ -163,7 +163,7 @@ fun ResumoEvento(
                 .filter { it != ListaEvento.PAGAMENTOS || financeiro != null }
                 .filter { it != ListaEvento.COZINHA || cozinha }
                 .forEach { lista ->
-                    OutlinedButton(
+                    BotaoContorno(
                         onClick = { if (lista.dadosSensiveis) confirmando = lista else compartilhar(lista) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
