@@ -55,10 +55,10 @@ class FinanceiroViewModelTest {
     }
 
     @Test
-    fun cancelarMovimentacao_limpaOMotivo() {
-        viewModel.cancelarMovimentacao(5L, "  lançado em dobro ")
+    fun excluirMovimentacao_excluiNoBanco() {
+        viewModel.excluirMovimentacao(5L)
 
-        verify { dao.cancelarMovimentacao(5L, "lançado em dobro", "2026-03-10T09:00:00") }
+        verify { dao.excluirMovimentacao(5L) }
     }
 
     @Test

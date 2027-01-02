@@ -27,7 +27,7 @@ import java.time.YearMonth
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
+import com.example.chama.ui.components.financeiro.DialogConfirmarExclusao
 import com.example.chama.ui.components.financeiro.ResumoTransferencia
 import com.example.chama.ui.components.financeiro.resumirTransferencia
 import androidx.compose.material3.Button
@@ -93,7 +93,7 @@ enum class VisaoFinanceiro(val rotulo: String) {
 
 /**
  * Área do financeiro: saldos, caixas e o histórico de lançamentos (com o formulário para lançar,
- * editar e cancelar), e o resumo das rifas, que leva à tela de gestão dos blocos.
+ * editar e excluir), e o resumo das rifas, que leva à tela de gestão dos blocos.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -233,8 +233,8 @@ fun TelaFinanceiro(
             grupo = grupo,
             nomeConta = contas.associate { it.contaId to it.nome },
             nomeCaixa = caixas.associate { it.caixaId to it.nome },
-            onCancelar = { motivo ->
-                viewModel.cancelarMovimentacao(grupo.first().movimentacaoId, motivo)
+            onExcluir = {
+                viewModel.excluirMovimentacao(grupo.first().movimentacaoId)
                 transferenciaAberta = null
             },
             onFechar = { transferenciaAberta = null }
@@ -259,8 +259,8 @@ fun TelaFinanceiro(
                 novo = false
             },
             onAdicionarCategoria = viewModel::adicionarCategoria,
-            onCancelarLancamento = { motivo ->
-                original?.let { viewModel.cancelarMovimentacao(it.movimentacaoId, motivo) }
+            onExcluirLancamento = {
+                original?.let { viewModel.excluirMovimentacao(it.movimentacaoId) }
                 emEdicao = null
             },
             onFechar = {
@@ -276,12 +276,12 @@ private fun DialogTransferencia(
     grupo: List<Movimentacao>,
     nomeConta: Map<Long, String>,
     nomeCaixa: Map<Long, String>,
-    onCancelar: (motivo: String) -> Unit,
+    onExcluir: () -> Unit,
     onFechar: () -> Unit
 ) {
     val resumo = resumirTransferencia(grupo, nomeConta, nomeCaixa)
     val primeira = grupo.minBy { it.movimentacaoId }
-    var pedindoMotivo by remember { mutableStateOf(false) }
+    var confirmandoExclusao by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text(resumo.titulo) },
@@ -295,7 +295,7 @@ private fun DialogTransferencia(
                     Text("Cancelada: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
                 } else {
                     Text(
-                        "Transferência não é editada: para corrigir, cancele e lance de novo.",
+                        "Transferência não é editada: para corrigir, exclua e lance de novo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -303,17 +303,20 @@ private fun DialogTransferencia(
             }
         },
         confirmButton = { TextButton(onClick = onFechar) { Text("Fechar") } },
-        dismissButton = if (primeira.cancelada) null else {
-            { TextButton(onClick = { pedindoMotivo = true }) { Text("Cancelar transferência") } }
+        dismissButton = {
+            TextButton(onClick = { confirmandoExclusao = true }) {
+                Text("Excluir", color = MaterialTheme.colorScheme.error)
+            }
         }
     )
-    if (pedindoMotivo) {
-        DialogMotivoCancelamento(
-            onConfirmar = { motivo ->
-                pedindoMotivo = false
-                onCancelar(motivo)
+    if (confirmandoExclusao) {
+        DialogConfirmarExclusao(
+            titulo = "Excluir transferência?",
+            onConfirmar = {
+                confirmandoExclusao = false
+                onExcluir()
             },
-            onFechar = { pedindoMotivo = false }
+            onFechar = { confirmandoExclusao = false }
         )
     }
 }

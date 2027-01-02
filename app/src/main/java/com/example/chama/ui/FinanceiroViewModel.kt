@@ -80,8 +80,8 @@ class FinanceiroViewModel(
         dao.atualizarCaixa(caixa.copy(nome = caixa.nome.trim(), encerrado = true))
     }
 
-    fun cancelarMovimentacao(movimentacaoId: Long, motivo: String) = emSegundoPlano {
-        dao.cancelarMovimentacao(movimentacaoId, motivo.trim(), agora())
+    fun excluirMovimentacao(movimentacaoId: Long) = emSegundoPlano {
+        dao.excluirMovimentacao(movimentacaoId)
     }
 
     fun salvarConta(conta: ContaFinanceira) = emSegundoPlano {

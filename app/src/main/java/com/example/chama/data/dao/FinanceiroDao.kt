@@ -58,17 +58,14 @@ interface FinanceiroDao {
     @Update
     fun atualizarMovimentacao(movimentacao: Movimentacao)
 
-    /** Cancela em vez de apagar: o lançamento continua no histórico. Cancela junto o par da transferência. */
+    /** Exclui o lançamento; numa transferência, exclui junto as outras pernas. */
     @Query("""
-        UPDATE movimentacoes
-        SET canceladaEm = :agora, motivoCancelamento = :motivo, atualizadaEm = :agora
-        WHERE canceladaEm IS NULL AND (
-            movimentacaoId = :movimentacaoId OR transferenciaId = (
-                SELECT transferenciaId FROM movimentacoes WHERE movimentacaoId = :movimentacaoId
-            )
+        DELETE FROM movimentacoes
+        WHERE movimentacaoId = :movimentacaoId OR transferenciaId = (
+            SELECT transferenciaId FROM movimentacoes WHERE movimentacaoId = :movimentacaoId
         )
     """)
-    fun cancelarMovimentacao(movimentacaoId: Long, motivo: String, agora: String)
+    fun excluirMovimentacao(movimentacaoId: Long)
 
     // endregion
 }

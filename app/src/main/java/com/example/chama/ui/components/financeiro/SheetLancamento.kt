@@ -59,7 +59,7 @@ fun SheetLancamento(
     onSalvarTransferencia: (FormularioTransferencia) -> Unit,
     /** Cria a origem/destino no caixa e devolve o id, para já deixá-la escolhida. */
     onAdicionarCategoria: suspend (nome: String, tipo: TipoMovimentacao, caixaId: Long) -> Long,
-    onCancelarLancamento: (motivo: String) -> Unit,
+    onExcluirLancamento: () -> Unit,
     onFechar: () -> Unit
 ) {
     var form by remember(original) {
@@ -68,10 +68,10 @@ fun SheetLancamento(
                 ?: FormularioLancamento(data = hoje, contaId = contas.firstOrNull { it.ativa }?.contaId)
         )
     }
-    // Transferência só em lançamento novo: editar uma exige cancelar e lançar de novo
+    // Transferência só em lançamento novo: editar uma exige excluir e lançar de novo
     var transferindo by remember { mutableStateOf(false) }
     var tentouSalvar by remember { mutableStateOf(false) }
-    var pedindoMotivo by remember { mutableStateOf(false) }
+    var confirmandoExclusao by remember { mutableStateOf(false) }
     var adicionandoCategoria by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val erro = form.erro(hoje)
@@ -203,9 +203,9 @@ fun SheetLancamento(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (original != null && !original.cancelada) {
-                    OutlinedButton(onClick = { pedindoMotivo = true }, modifier = Modifier.weight(1f)) {
-                        Text("Cancelar lançamento")
+                if (original != null) {
+                    OutlinedButton(onClick = { confirmandoExclusao = true }, modifier = Modifier.weight(1f)) {
+                        Text("Excluir")
                     }
                 }
                 Button(
@@ -237,40 +237,26 @@ fun SheetLancamento(
         )
     }
 
-    if (pedindoMotivo) {
-        DialogMotivoCancelamento(
-            onConfirmar = { motivo ->
-                pedindoMotivo = false
-                onCancelarLancamento(motivo)
+    if (confirmandoExclusao) {
+        DialogConfirmarExclusao(
+            titulo = "Excluir lançamento?",
+            onConfirmar = {
+                confirmandoExclusao = false
+                onExcluirLancamento()
             },
-            onFechar = { pedindoMotivo = false }
+            onFechar = { confirmandoExclusao = false }
         )
     }
 }
 
-/** O lançamento não é apagado: fica no histórico, riscado, com o motivo. */
 @Composable
-internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
-    var motivo by remember { mutableStateOf("") }
+internal fun DialogConfirmarExclusao(titulo: String, onConfirmar: () -> Unit, onFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Cancelar lançamento?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Ele sai dos saldos, mas continua no histórico com o motivo, para a prestação de contas.")
-                OutlinedTextField(
-                    value = motivo,
-                    onValueChange = { motivo = it },
-                    label = { Text("Motivo") },
-                    placeholder = { Text("Ex: lançado em dobro") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
+        title = { Text(titulo) },
+        text = { Text("Ele sai dos saldos e do histórico. Não dá para desfazer.") },
         confirmButton = {
-            TextButton(onClick = { onConfirmar(motivo) }, enabled = motivo.isNotBlank()) { Text("Cancelar lançamento") }
+            TextButton(onClick = onConfirmar) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = onFechar) { Text("Voltar") } }
     )
