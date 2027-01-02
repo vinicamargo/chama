@@ -159,7 +159,8 @@ fun TelaFinanceiro(
             if (pagerState.targetPage == VisaoFinanceiro.MOVIMENTACOES.ordinal) {
                 ExtendedFloatingActionButton(
                     onClick = { novo = true },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    // O Material esconde o texto do botão dos leitores de tela; o nome vai no ícone
+                    icon = { Icon(Icons.Default.Add, contentDescription = "Lançar") },
                     text = { Text("Lançar") }
                 )
             }
