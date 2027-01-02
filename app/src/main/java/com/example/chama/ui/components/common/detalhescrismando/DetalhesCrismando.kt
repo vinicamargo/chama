@@ -706,6 +706,7 @@ fun DetalhesCrismando(
                         BotaoContorno(
                             onClick = {
                                 isEditing = false
+                                formulario = FormularioCrismando.de(crismando)
                                 erroCpf = null
                             },
                             modifier = Modifier.weight(1f),
