@@ -58,10 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Presenca
-import com.example.chama.data.entity.StatusPresenca
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 data class PontoFrequencia(
     val dataIso: String,
@@ -86,41 +87,24 @@ fun CardFrequenciaGeral(
     val dataAtiva = dataSelecionadaGrafico ?: dataSelecionadaDropdown
     val filtroSuperiorHabilitado = dataSelecionadaGrafico == null
 
-    val formatterDiaMes = remember { DateTimeFormatter.ofPattern("dd/MM", Locale("pt", "BR")) }
     val formatterCompleto = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("pt", "BR")) }
 
     val metricasDia = remember(dataAtiva, todasPresencas, totalCrismandos) {
         if (dataAtiva == null) null
         else {
-            val presencasDoDia = todasPresencas.filter { it.data == dataAtiva }
-            val presentes = presencasDoDia.count { it.status != StatusPresenca.FALTA }
-            val faltas = (totalCrismandos - presentes).coerceAtLeast(0)
-            val porcentagem = if (totalCrismandos > 0) (presentes.toFloat() / totalCrismandos) * 100f else 0f
-            Triple(presentes, faltas, porcentagem)
+            // Mesma regra do painel todo: Não inscrito fica fora da base do encontro
+            val dia = frequenciaDoEncontro(totalCrismandos, todasPresencas.filter { it.data == dataAtiva }.map { it.status })
+            Triple(dia.presentes, dia.faltas, dia.porcentagem)
         }
     }
 
+    // Mesma função do gráfico da equipe (testada em PainelCalculosTest)
     val ultimos5Encontros = remember(encontrosDisponiveis, todasPresencas, totalCrismandos) {
-        if (encontrosDisponiveis.isEmpty()) emptyList()
-        else {
-            encontrosDisponiveis
-                .takeLast(5)
-                .map { dataStr ->
-                    val presencasDoDia = todasPresencas.filter { it.data == dataStr }
-                    val presentes = presencasDoDia.count { it.status != StatusPresenca.FALTA }
-                    val perc = if (totalCrismandos > 0) (presentes.toFloat() / totalCrismandos) * 100f else 0f
-                    val formatado = runCatching {
-                        LocalDate.parse(dataStr).format(formatterDiaMes)
-                    }.getOrDefault(dataStr)
-
-                    PontoFrequencia(
-                        dataIso = dataStr,
-                        dataFormatada = formatado,
-                        porcentagem = perc,
-                        quantidadePresentes = presentes
-                    )
-                }
-        }
+        pontosFrequencia(
+            totalPessoas = totalCrismandos,
+            statusPorData = todasPresencas.groupBy({ it.data }, { it.status }),
+            encontros = encontrosDisponiveis
+        )
     }
 
     val porcentagemExibida = metricasDia?.third ?: porcentagemGeral
@@ -210,7 +194,8 @@ fun CardFrequenciaGeral(
                                     }
                                 )
 
-                                encontrosDisponiveis.forEach { dataStr ->
+                                // Do mais recente ao mais antigo (datas ISO ordenam como texto)
+                                encontrosDisponiveis.sortedDescending().forEach { dataStr ->
                                     val textoFormatado = runCatching {
                                         LocalDate.parse(dataStr).format(formatterCompleto)
                                     }.getOrDefault(dataStr)
@@ -360,6 +345,7 @@ fun CardFrequenciaGeral(
 
                 GraficoBarrasFrequencia(
                     pontos = ultimos5Encontros,
+                    titulo = "Presença da turma nos últimos encontros",
                     dataSelecionada = dataSelecionadaGrafico,
                     onSelecionarData = { clicada ->
                         dataSelecionadaGrafico = if (dataSelecionadaGrafico == clicada) null else clicada
@@ -382,6 +368,8 @@ fun GraficoBarrasFrequencia(
     pontos: List<PontoFrequencia>,
     dataSelecionada: String? = null,
     onSelecionarData: (String) -> Unit = {},
+    // Os números são desenhados no Canvas; o leitor de tela lê esta descrição
+    titulo: String = "Presença nos últimos encontros",
     modifier: Modifier = Modifier
 ) {
     val corPrimaria = MaterialTheme.colorScheme.primary
@@ -407,6 +395,7 @@ fun GraficoBarrasFrequencia(
     Canvas(
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { contentDescription = descricaoGraficoBarras(titulo, pontos) }
             .pointerInput(pontos) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

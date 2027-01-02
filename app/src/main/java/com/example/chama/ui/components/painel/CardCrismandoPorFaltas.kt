@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
+import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.ui.screens.CrismandoFaltasInfo
 
@@ -53,7 +55,10 @@ import com.example.chama.ui.screens.CrismandoFaltasInfo
 fun CardCrismandosPorFaltas(
     lista: List<CrismandoFaltasInfo>,
     onCrismandoClick: (Crismando) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Incrementado pelo alerta do topo: aplica o filtro "N ou mais faltas"
+    pedidoFiltroAlerta: Int = 0,
+    limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO
 ) {
     var expandido by remember { mutableStateOf(false) }
 
@@ -61,6 +66,14 @@ fun CardCrismandosPorFaltas(
     var faltasSelecionadas by remember { mutableStateOf<Int?>(null) }
     // Define se inclui os que têm mais faltas (>= vs ==)
     var incluirMaiores by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pedidoFiltroAlerta) {
+        if (pedidoFiltroAlerta > 0) {
+            faltasSelecionadas = limiteFaltasAlerta
+            incluirMaiores = true
+            expandido = true
+        }
+    }
 
     // Aplica o filtro de faltas
     val listaFiltradaFaltosos = remember(lista, faltasSelecionadas, incluirMaiores) {
@@ -264,12 +277,21 @@ fun CardCrismandosPorFaltas(
 
                             Spacer(modifier = Modifier.width(4.dp))
 
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Ver detalhes",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(18.dp)
-                            )
+                            val contato = contatoPreferencial(item.crismando)
+                            if (contato != null) {
+                                BotaoWhatsAppPainel(
+                                    telefone = contato.telefone,
+                                    mensagem = mensagemFaltas(item.crismando.nome, item.totalFaltas, contato.doResponsavel),
+                                    descricao = "WhatsApp sobre as faltas de ${item.crismando.nome}"
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Ver detalhes",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
 
                         if (index < listaExibida.lastIndex) {

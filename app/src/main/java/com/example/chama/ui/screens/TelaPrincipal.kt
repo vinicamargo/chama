@@ -1,10 +1,5 @@
 package com.example.chama.ui.screens
 
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,19 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
@@ -53,122 +45,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
-import androidx.lifecycle.viewModelScope
 import com.example.chama.R
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.theme.GermaniaOne
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Composable
 fun TelaPrincipal(
     viewModel: MainViewModel,
     onIrParaLista: () -> Unit,
     onIrParaPainelGerencial: () -> Unit,
+    onIrParaFinanceiro: () -> Unit,
     onIrParaRifas: () -> Unit,
-    onIrParaGestaoEventos: () -> Unit
+    onIrParaGestaoEventos: () -> Unit,
+    onIrParaConfiguracoes: () -> Unit
 ) {
     val context = LocalContext.current
     val solidRedBackground = Color(0xFF5B0000)
-
-    val scope = rememberCoroutineScope()
-    // Arquivo escolhido aguardando confirmação (e o resumo lido do manifest, se houver)
-    var backupPendente by remember { mutableStateOf<Pair<Uri, String?>?>(null) }
-
-    val zipPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let {
-            scope.launch { backupPendente = it to viewModel.resumoDoBackup(context, it) }
-        }
-    }
-
-    backupPendente?.let { (uri, resumo) ->
-        AlertDialog(
-            onDismissRequest = { backupPendente = null },
-            title = { Text("Importar backup?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (resumo != null) Text(resumo)
-                    Text(
-                        "Todos os dados atuais do aparelho (crismandos, presenças, colaboradores e rifas) " +
-                            "serão substituídos pelos do backup. Isso não pode ser desfeito.",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    backupPendente = null
-                    viewModel.importarBackupZip(context, uri) { _, mensagem ->
-                        Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
-                    }
-                }) { Text("Substituir dados") }
-            },
-            dismissButton = {
-                TextButton(onClick = { backupPendente = null }) { Text("Cancelar") }
-            }
-        )
-    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(solidRedBackground)
     ) {
-        // Ações de Backup no Topo
-        Row(
+        // Configurações (backup, alertas do Painel...)
+        IconButton(
+            onClick = onIrParaConfiguracoes,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 40.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(top = 40.dp, end = 16.dp)
         ) {
-            IconButton(
-                onClick = {
-                    zipPickerLauncher.launch(
-                        arrayOf(
-                            "application/zip",
-                            "application/x-zip-compressed",
-                            "application/octet-stream",
-                            "*/*"
-                        )
-                    )
-                }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FileDownload,
-                    contentDescription = "Importar Backup ZIP",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    viewModel.viewModelScope.launch(Dispatchers.IO) {
-                        val zipFile = viewModel.exportarBackupCompletoZip(context)
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.provider",
-                            zipFile
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/zip"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Compartilhar Backup Geral (.zip)"))
-                    }
-                }
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                    contentDescription = "Exportar Backup ZIP",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Configurações",
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(26.dp)
+            )
         }
 
         // Conteúdo central
@@ -244,25 +155,33 @@ fun TelaPrincipal(
                     )
                 }
 
-                // Linha 2: Rifas e Eventos
+                // Linha 2: Financeiro, Rifas e Eventos (compactos, três na linha)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CardMenuInicial(
+                        titulo = "Financeiro",
+                        icone = Icons.Default.AccountBalanceWallet,
+                        onClick = onIrParaFinanceiro,
+                        modifier = Modifier.weight(1f),
+                        compacto = true
+                    )
+
+                    CardMenuInicial(
                         titulo = "Rifas",
-                        subtitulo = "Blocos e acertos",
                         icone = Icons.Default.ConfirmationNumber,
                         onClick = onIrParaRifas,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
 
                     CardMenuInicial(
                         titulo = "Eventos",
-                        subtitulo = "Retiros e passeios",
                         icone = Icons.Default.Event,
                         onClick = onIrParaGestaoEventos,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        compacto = true
                     )
                 }
             }

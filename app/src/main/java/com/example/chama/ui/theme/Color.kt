@@ -19,6 +19,10 @@ val DouradoOnTertiary = Color(0xFFFFFFFF)
 val DouradoTertiaryContainer = Color(0xFFFCDFA6)
 val DouradoOnTertiaryContainer = Color(0xFF261A00)
 
+// Entradas do financeiro (verde legível sobre o fundo claro e o escuro)
+val VerdeEntrada = Color(0xFF2E7D32)
+val VerdeEntradaDark = Color(0xFF81C784)
+
 // Tema escuro
 val VinhoPrimaryDark = Color(0xFFFF9793)
 val VinhoOnPrimaryDark = Color(0xFF690005)
