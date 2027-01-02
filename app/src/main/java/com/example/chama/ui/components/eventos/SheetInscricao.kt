@@ -45,7 +45,9 @@ fun SheetInscricao(
     inscricoes: List<Inscricao>,
     onSalvar: (ficha: FormularioFicha?, inscricao: Inscricao?) -> Unit,
     onRemover: () -> Unit,
-    onFechar: () -> Unit
+    onFechar: () -> Unit,
+    /** Bloco dos pagamentos ([SecaoPagamento]). */
+    pagamento: @Composable () -> Unit
 ) {
     val original = participante.inscricao
     val tipo = original.tipo
@@ -77,7 +79,7 @@ fun SheetInscricao(
             CamposContatoEmergencia(ficha) { ficha = it }
         }
 
-        // Etapa 4: os pagamentos desta inscrição entram aqui
+        pagamento()
 
         HorizontalDivider()
         TituloBloco("Neste evento", null)
@@ -136,7 +138,7 @@ fun SheetInscricao(
         AlertDialog(
             onDismissRequest = { removendo = false },
             title = { Text("Remover inscrição?") },
-            text = { Text("Use só para inscrição feita por engano. Se a pessoa desistiu, marque \"Desistiu\".") },
+            text = { Text("Use só para inscrição feita por engano. Se a pessoa desistiu, marque \"Desistiu\". Pagamentos já registrados continuam no caixa, sem o vínculo.") },
             confirmButton = { TextButton(onClick = onRemover) { Text("Remover") } },
             dismissButton = { TextButton(onClick = { removendo = false }) { Text("Voltar") } }
         )

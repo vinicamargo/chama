@@ -104,19 +104,23 @@ data class FiltroInscritos(
     /** Nulo mostra todos; [SEM_ONIBUS] só quem não tem. */
     val onibus: Int? = null,
     /** Mostra os desistentes no lugar de quem vai. */
-    val desistentes: Boolean = false
+    val desistentes: Boolean = false,
+    val pagamentoPendente: Boolean = false
 )
 
 fun filtrarParticipantes(
     participantes: List<Participante>,
     filtro: FiltroInscritos,
-    quantidadeOnibus: Int
+    quantidadeOnibus: Int,
+    /** Inscrições que ainda devem; nulo quando o evento não cobra, e o filtro não se aplica. */
+    pendentes: Set<Long>? = null
 ): List<Participante> {
     val busca = chaveBusca(filtro.busca)
     return participantes.filter {
         it.inscricao.desistiu == filtro.desistentes &&
             (busca.isEmpty() || busca in chaveBusca(it.nome)) &&
             (!filtro.comRestricao || it.temRestricao) &&
+            (!filtro.pagamentoPendente || pendentes == null || it.inscricao.inscricaoId in pendentes) &&
             (filtro.onibus == null || quantidadeOnibus == 0 ||
                 (onibusDe(it.inscricao, quantidadeOnibus) ?: SEM_ONIBUS) == filtro.onibus)
     }

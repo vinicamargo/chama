@@ -9,24 +9,32 @@ import com.example.chama.data.AppDatabase
 import com.example.chama.data.dao.EventoDao
 import com.example.chama.data.dao.FinanceiroDao
 import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
+import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Inscricao
+import com.example.chama.data.entity.Movimentacao
+import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.TipoParticipante
+import com.example.chama.ui.components.eventos.CATEGORIA_INSCRICOES
 import com.example.chama.ui.components.eventos.FormularioEvento
 import com.example.chama.ui.components.eventos.nomeDoCaixaDoEvento
+import com.example.chama.ui.components.financeiro.validas
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-/** Eventos, externos e inscrições. O financeiro só entra para criar o caixa do evento. */
+/** Eventos, externos e inscrições. O financeiro entra no caixa do evento e nos pagamentos. */
 class EventosViewModel(
     private val dao: EventoDao,
     private val financeiroDao: FinanceiroDao,
@@ -42,6 +50,17 @@ class EventosViewModel(
 
     /** De todos os eventos. */
     val inscricoes: StateFlow<List<Inscricao>> = dao.getTodasInscricoes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Lançamentos válidos ligados a alguma inscrição. */
+    val pagamentos: StateFlow<List<Movimentacao>> = financeiroDao.getMovimentacoes()
+        .map { lista -> lista.validas().filter { it.inscricaoId != null } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val contas: StateFlow<List<ContaFinanceira>> = financeiroDao.getContas()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val caixas: StateFlow<List<Caixa>> = financeiroDao.getCaixas()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /**
@@ -86,6 +105,53 @@ class EventosViewModel(
         withContext(ioDispatcher) { dao.inserirExterno(externo) }
 
     fun atualizarExterno(externo: Externo) = emSegundoPlano { dao.atualizarExterno(externo) }
+
+    /**
+     * Entrada no caixa do evento, na origem "Inscrições" (criada se faltar). Evento sem caixa
+     * não recebe pagamento.
+     */
+    fun registrarPagamento(
+        inscricao: Inscricao,
+        evento: Evento,
+        nomePessoa: String,
+        valorCentavos: Long,
+        data: LocalDate,
+        contaId: Long,
+        observacao: String
+    ) {
+        val caixaId = evento.caixaId ?: return
+        if (valorCentavos <= 0) return
+        viewModelScope.launch(ioDispatcher) {
+            val categoriaId = financeiroDao.getCategorias().first()
+                .find {
+                    it.caixaId == caixaId && it.tipo == TipoMovimentacao.ENTRADA &&
+                        it.nome.trim().equals(CATEGORIA_INSCRICOES, ignoreCase = true)
+                }?.categoriaId
+                ?: financeiroDao.inserirCategoria(
+                    CategoriaFinanceira(nome = CATEGORIA_INSCRICOES, tipo = TipoMovimentacao.ENTRADA, caixaId = caixaId)
+                )
+            financeiroDao.inserirMovimentacoes(
+                listOf(
+                    Movimentacao(
+                        data = data.toString(),
+                        tipo = TipoMovimentacao.ENTRADA,
+                        valorCentavos = valorCentavos,
+                        contaId = contaId,
+                        caixaId = caixaId,
+                        categoriaId = categoriaId,
+                        descricao = "Inscrição – $nomePessoa",
+                        observacao = observacao.trim().ifEmpty { null },
+                        atualizadaEm = agora(),
+                        inscricaoId = inscricao.inscricaoId
+                    )
+                )
+            )
+        }
+    }
+
+    /** O mesmo "excluir" do financeiro: o lançamento fica no histórico, cancelado, com o motivo. */
+    fun excluirPagamento(movimentacaoId: Long, motivo: String) =
+        emSegundoPlano { financeiroDao.cancelarMovimentacao(movimentacaoId, motivo.trim(), agora()) }
 
     private fun emSegundoPlano(bloco: () -> Unit) {
         viewModelScope.launch(ioDispatcher) { bloco() }

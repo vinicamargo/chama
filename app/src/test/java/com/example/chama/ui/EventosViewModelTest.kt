@@ -3,9 +3,12 @@ package com.example.chama.ui
 import com.example.chama.data.dao.EventoDao
 import com.example.chama.data.dao.FinanceiroDao
 import com.example.chama.data.entity.Caixa
+import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Inscricao
+import com.example.chama.data.entity.Movimentacao
+import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.ui.components.eventos.FormularioEvento
@@ -38,6 +41,8 @@ class EventosViewModelTest {
         Dispatchers.setMain(dispatcher)
         every { financeiroDao.getCaixas() } returns flowOf(emptyList())
         every { financeiroDao.inserirCaixa(any()) } returns 7L
+        every { financeiroDao.getCategorias() } returns flowOf(emptyList())
+        every { financeiroDao.inserirCategoria(any()) } returns 20L
         viewModel = EventosViewModel(dao, financeiroDao, ioDispatcher = dispatcher, agora = { "2026-03-10T09:00:00" })
     }
 
@@ -122,5 +127,70 @@ class EventosViewModelTest {
         verify { dao.atualizarEvento(evento.copy(encerrado = true)) }
         verify { dao.atualizarEvento(evento) }
         verify(exactly = 0) { financeiroDao.atualizarCaixa(any()) }
+    }
+
+    private val inscricao = Inscricao(inscricaoId = 5L, eventoId = 3L, tipo = TipoParticipante.EXTERNO, externoId = 1L)
+    private val comCaixa = evento.copy(valorCentavos = 5000L, caixaId = 7L)
+    private val origem = CategoriaFinanceira(
+        categoriaId = 9L, nome = "inscrições", tipo = TipoMovimentacao.ENTRADA, caixaId = 7L
+    )
+    private val pagamento = Movimentacao(
+        data = "2026-03-09",
+        tipo = TipoMovimentacao.ENTRADA,
+        valorCentavos = 2000L,
+        contaId = 1L,
+        caixaId = 7L,
+        categoriaId = 20L,
+        descricao = "Inscrição – Pessoa Teste",
+        observacao = "Pix",
+        atualizadaEm = "2026-03-10T09:00:00",
+        inscricaoId = 5L
+    )
+
+    private fun registrar(evento: Evento = comCaixa, valor: Long = 2000L) = viewModel.registrarPagamento(
+        inscricao, evento, "Pessoa Teste", valor, LocalDate.of(2026, 3, 9), 1L, " Pix "
+    )
+
+    @Test
+    fun registrarPagamento_criaAOrigemQueFaltaELancaAEntrada() {
+        // Mesmo nome em outro caixa ou como destino não serve
+        every { financeiroDao.getCategorias() } returns flowOf(
+            listOf(origem.copy(caixaId = 8L), origem.copy(tipo = TipoMovimentacao.SAIDA))
+        )
+
+        registrar()
+
+        verify {
+            financeiroDao.inserirCategoria(
+                CategoriaFinanceira(nome = "Inscrições", tipo = TipoMovimentacao.ENTRADA, caixaId = 7L)
+            )
+        }
+        verify { financeiroDao.inserirMovimentacoes(listOf(pagamento)) }
+    }
+
+    @Test
+    fun registrarPagamento_reaproveitaAOrigemExistente() {
+        every { financeiroDao.getCategorias() } returns flowOf(listOf(origem))
+
+        registrar()
+
+        verify(exactly = 0) { financeiroDao.inserirCategoria(any()) }
+        verify { financeiroDao.inserirMovimentacoes(listOf(pagamento.copy(categoriaId = 9L))) }
+    }
+
+    @Test
+    fun registrarPagamento_semCaixaOuSemValorNaoGrava() {
+        registrar(evento = evento)
+        registrar(valor = 0L)
+
+        verify(exactly = 0) { financeiroDao.inserirCategoria(any()) }
+        verify(exactly = 0) { financeiroDao.inserirMovimentacoes(any()) }
+    }
+
+    @Test
+    fun excluirPagamento_cancelaComMotivo() {
+        viewModel.excluirPagamento(4L, " em dobro ")
+
+        verify { financeiroDao.cancelarMovimentacao(4L, "em dobro", "2026-03-10T09:00:00") }
     }
 }

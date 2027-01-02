@@ -14,6 +14,9 @@ fun periodoEvento(evento: Evento): String = listOfNotNull(evento.dataInicio, eve
     .mapNotNull { lerData(it)?.format(FORMATO_DIA) }
     .joinToString(" a ")
 
+/** Ex: "2026-03-10" → "10/03"; data ilegível volta como está. */
+fun diaMes(iso: String): String = lerData(iso)?.format(FORMATO_DIA) ?: iso
+
 /** Os que ainda não foram encerrados, do mais próximo ao mais distante. */
 fun eventosAbertos(eventos: List<Evento>): List<Evento> =
     eventos.filter { !it.encerrado }.sortedBy { it.dataInicio }

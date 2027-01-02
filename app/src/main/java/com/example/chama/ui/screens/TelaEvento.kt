@@ -60,6 +60,10 @@ import com.example.chama.ui.components.eventos.FiltroInscritos
 import com.example.chama.ui.components.eventos.FormularioFicha
 import com.example.chama.ui.components.eventos.Participante
 import com.example.chama.ui.components.eventos.SEM_ONIBUS
+import com.example.chama.ui.components.eventos.SecaoPagamento
+import com.example.chama.ui.components.eventos.SituacaoPagamento
+import com.example.chama.ui.components.eventos.pagamentosDaInscricao
+import com.example.chama.ui.components.eventos.situacoesDePagamento
 import com.example.chama.ui.components.eventos.SheetEvento
 import com.example.chama.ui.components.eventos.SheetInscrever
 import com.example.chama.ui.components.eventos.SheetInscricao
@@ -92,6 +96,9 @@ fun TelaEvento(
     val eventos by viewModel.eventos.collectAsState()
     val todasInscricoes by viewModel.inscricoes.collectAsState()
     val externos by viewModel.externos.collectAsState()
+    val pagamentos by viewModel.pagamentos.collectAsState()
+    val contas by viewModel.contas.collectAsState()
+    val caixas by viewModel.caixas.collectAsState()
     val crismandos by mainViewModel.listaCrismandosOriginal.collectAsState()
     val colaboradores by mainViewModel.listaColaboradores.collectAsState()
 
@@ -99,6 +106,10 @@ fun TelaEvento(
     val inscricoes = remember(todasInscricoes, eventoId) { todasInscricoes.filter { it.eventoId == eventoId } }
     val participantes = remember(inscricoes, crismandos, colaboradores, externos) {
         participantesDoEvento(inscricoes, crismandos, colaboradores, externos)
+    }
+
+    val situacoes = remember(evento, inscricoes, pagamentos) {
+        evento?.let { situacoesDePagamento(it, inscricoes, pagamentos) }.orEmpty()
     }
 
     var editando by rememberSaveable { mutableStateOf(false) }
@@ -175,6 +186,7 @@ fun TelaEvento(
                     VisaoEvento.INSCRITOS -> AbaInscritos(
                         evento = evento,
                         participantes = participantes,
+                        situacoes = situacoes,
                         filtro = filtro,
                         onFiltrar = { filtro = it },
                         onAbrir = { detalheId = it.inscricao.inscricaoId }
@@ -246,7 +258,28 @@ fun TelaEvento(
                 viewModel.excluirInscricao(participante.inscricao.inscricaoId)
                 detalheId = null
             },
-            onFechar = { detalheId = null }
+            onFechar = { detalheId = null },
+            pagamento = {
+                val inscricao = participante.inscricao
+                SecaoPagamento(
+                    situacao = situacoes[inscricao.inscricaoId] ?: SituacaoPagamento(null, 0),
+                    pagamentos = pagamentosDaInscricao(pagamentos, inscricao.inscricaoId),
+                    contas = contas,
+                    hoje = hoje,
+                    impedimento = when {
+                        evento.caixaId == null -> "Defina o valor da inscrição para controlar pagamentos."
+                        caixas.any { it.caixaId == evento.caixaId && it.encerrado } ->
+                            "O caixa do evento está encerrado. Reabra-o no Financeiro para registrar pagamentos."
+                        else -> null
+                    },
+                    onRegistrar = { valor, data, contaId, observacao ->
+                        viewModel.registrarPagamento(
+                            inscricao, evento, participante.nome, valor, data, contaId, observacao
+                        )
+                    },
+                    onExcluir = viewModel::excluirPagamento
+                )
+            }
         )
     }
 }
@@ -275,12 +308,15 @@ private fun salvarFicha(
 private fun AbaInscritos(
     evento: Evento,
     participantes: List<Participante>,
+    situacoes: Map<Long, SituacaoPagamento>,
     filtro: FiltroInscritos,
     onFiltrar: (FiltroInscritos) -> Unit,
     onAbrir: (Participante) -> Unit
 ) {
     val quantidadeOnibus = evento.quantidadeOnibus
-    val lista = filtrarParticipantes(participantes, filtro, quantidadeOnibus)
+    val cobra = evento.valorCentavos != null
+    val pendentes = if (cobra) situacoes.filterValues { it.pendente }.keys else null
+    val lista = filtrarParticipantes(participantes, filtro, quantidadeOnibus, pendentes)
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
         item(key = "filtros") {
@@ -306,6 +342,13 @@ private fun AbaInscritos(
                         onClick = { onFiltrar(filtro.copy(comRestricao = !filtro.comRestricao)) },
                         label = { Text("Com restrição") }
                     )
+                    if (cobra) {
+                        FilterChip(
+                            selected = filtro.pagamentoPendente,
+                            onClick = { onFiltrar(filtro.copy(pagamentoPendente = !filtro.pagamentoPendente)) },
+                            label = { Text("Pagamento pendente") }
+                        )
+                    }
                     if (quantidadeOnibus > 0) {
                         ((1..quantidadeOnibus).toList() + SEM_ONIBUS).forEach { numero ->
                             FilterChip(
@@ -334,7 +377,11 @@ private fun AbaInscritos(
             ListItem(
                 headlineContent = { Text(participante.nome) },
                 supportingContent = {
-                    Text(listOfNotNull(participante.tipoRotulo, onibus?.let { "Ônibus $it" }).joinToString(" · "))
+                    val pagamento = situacoes[participante.inscricao.inscricaoId]?.rotulo
+                    Text(
+                        listOfNotNull(participante.tipoRotulo, onibus?.let { "Ônibus $it" }, pagamento)
+                            .joinToString(" · ")
+                    )
                 },
                 trailingContent = if (participante.temRestricao) {
                     {
