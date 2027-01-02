@@ -456,15 +456,6 @@ private fun AbaInscritos(
         items(lista, key = { it.inscricao.inscricaoId }) { participante ->
             val onibus = onibusDe(participante.inscricao, quantidadeOnibus)
             ListItem(
-                leadingContent = if (participante.inscricao.desistiu) null else {
-                    {
-                        Checkbox(
-                            checked = participante.inscricao.presente,
-                            onCheckedChange = { onMarcarPresenca(participante, it) },
-                            modifier = Modifier.semantics { contentDescription = "Presente: ${participante.nome}" }
-                        )
-                    }
-                },
                 headlineContent = { Text(participante.nome) },
                 supportingContent = {
                     val pagamento = situacoes[participante.inscricao.inscricaoId]?.rotulo
@@ -473,15 +464,25 @@ private fun AbaInscritos(
                             .joinToString(" · ")
                     )
                 },
-                trailingContent = if (participante.temRestricao) {
-                    {
-                        Icon(
-                            Icons.Default.WarningAmber,
-                            contentDescription = "Tem restrição ou necessidade especial",
-                            tint = MaterialTheme.colorScheme.error
-                        )
+                // Ícone de restrição e, na ponta, o checkbox de presença (desistente não tem)
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (participante.temRestricao) {
+                            Icon(
+                                Icons.Default.WarningAmber,
+                                contentDescription = "Tem restrição ou necessidade especial",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        if (!participante.inscricao.desistiu) {
+                            Checkbox(
+                                checked = participante.inscricao.presente,
+                                onCheckedChange = { onMarcarPresenca(participante, it) },
+                                modifier = Modifier.semantics { contentDescription = "Presente: ${participante.nome}" }
+                            )
+                        }
                     }
-                } else null,
+                },
                 modifier = Modifier.clickable { onAbrir(participante) }
             )
         }
