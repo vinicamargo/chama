@@ -9,8 +9,8 @@ import com.example.chama.utils.agendadores.NotificacaoAgendador
 import com.example.chama.workers.AniversarioWorker
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -70,7 +70,7 @@ class NotificacaoAgendadorTest {
     fun `agendar deve usar trabalho periodico unico com KEEP e cancelar o agendamento antigo`() {
         val context: Context = mockk(relaxed = true)
         val workManager: WorkManager = mockk(relaxed = true)
-        mockkStatic(WorkManager::class)
+        mockkObject(WorkManager.Companion)
         try {
             every { WorkManager.getInstance(any()) } returns workManager
 
@@ -90,7 +90,7 @@ class NotificacaoAgendadorTest {
             assertNotEquals(NotificacaoAgendador.WORK_NAME_ANTIGO, NotificacaoAgendador.WORK_NAME)
             assertEquals(TimeUnit.HOURS.toMillis(24), requests.first().workSpec.intervalDuration)
         } finally {
-            unmockkStatic(WorkManager::class)
+            unmockkObject(WorkManager.Companion)
         }
     }
 }
