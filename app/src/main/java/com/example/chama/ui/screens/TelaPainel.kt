@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +36,12 @@ import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
-import com.example.chama.ui.components.painel.calcularFaltasPorCrismando
-import com.example.chama.ui.components.painel.calcularMetricasGerais
-import com.example.chama.ui.components.painel.encontrosAteHoje
-import com.example.chama.ui.components.painel.proximosAniversariantes
+import com.example.chama.ui.RifasViewModel
+import com.example.chama.ui.components.crismandos.DetalhesCrismandoContainer
+import com.example.chama.domain.painel.calcularFaltasPorCrismando
+import com.example.chama.domain.painel.calcularMetricasGerais
+import com.example.chama.domain.painel.encontrosAteHoje
+import com.example.chama.domain.painel.proximosAniversariantes
 import com.example.chama.ui.components.painel.CardCrismandosPorFaltas
 import com.example.chama.ui.components.painel.CardPerfilTurma
 import com.example.chama.ui.components.painel.CardFrequenciaGeral
@@ -51,8 +51,8 @@ import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
 import com.example.chama.ui.components.painel.CardFrequenciaEquipe
 import com.example.chama.ui.components.painel.CardPresencaEquipePorEncontro
-import com.example.chama.ui.components.painel.calcularAlertas
-import com.example.chama.ui.components.painel.calcularFrequenciaEquipe
+import com.example.chama.domain.painel.calcularAlertas
+import com.example.chama.domain.painel.calcularFrequenciaEquipe
 import com.example.chama.ui.components.colaboradores.DetalhesColaboradorContainer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -66,27 +66,24 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Alignment
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
-
-data class CrismandoFaltasInfo(
-    val crismando: Crismando,
-    val totalFaltas: Int,
-    val totalPresentes: Int,
-    val porcentagemPresenca: Float
-)
+import com.example.chama.domain.painel.resumoTituloPainel
+import com.example.chama.ui.theme.DouradoGrafico
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TelaPainelGerencial(
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     crismandoIdInicial: Long? = null,
     limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
     onVoltar: () -> Unit = {}
 ) {
-    val crismandos by viewModel.listaCrismandosOriginal.collectAsState()
-    val todasPresencas by viewModel.todasPresencas.collectAsState()
-    val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val colaboradores by viewModel.listaColaboradores.collectAsState()
-    val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsState()
+    val crismandos by viewModel.listaCrismandosOriginal.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencas.collectAsStateWithLifecycle()
+    val diasComChamada by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val colaboradores by viewModel.listaColaboradores.collectAsStateWithLifecycle()
+    val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsStateWithLifecycle()
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
     var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }
@@ -243,7 +240,7 @@ fun TelaPainelGerencial(
                                 CardGraficoSacramentos(
                                     crismandos = crismandos,
                                     modifier = Modifier.bringIntoViewRequester(requesterSacramentos),
-                                    corDestaque = Color(0xFF9B8800),
+                                    corDestaque = DouradoGrafico,
                                     onCrismandoClick = { crismandoDetalhes = it },
                                     pedidoCertidoesPendentes = pedidoCertidoes
                                 )
@@ -289,6 +286,7 @@ fun TelaPainelGerencial(
                         DetalhesColaboradorContainer(
                             colaboradorId = id,
                             viewModel = viewModel,
+                            rifasViewModel = rifasViewModel,
                             onFechar = { colaboradorDetalhesId = null }
                         )
                     }
@@ -310,6 +308,7 @@ fun TelaPainelGerencial(
                         DetalhesCrismandoContainer(
                             crismando = crismando,
                             viewModel = viewModel,
+                            rifasViewModel = rifasViewModel,
                             onFechar = { crismandoDetalhes = null }
                         )
                     }
@@ -323,11 +322,4 @@ fun TelaPainelGerencial(
 enum class VisaoPainel(val rotulo: String) {
     CRISMANDOS("Crismandos"),
     EQUIPE("Equipe")
-}
-
-/** "32 crismandos · 8 encontros" (singular quando for 1). */
-internal fun resumoTituloPainel(crismandos: Int, encontros: Int): String {
-    val c = if (crismandos == 1) "1 crismando" else "$crismandos crismandos"
-    val e = if (encontros == 1) "1 encontro" else "$encontros encontros"
-    return "$c · $e"
 }

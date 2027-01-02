@@ -9,8 +9,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.chama.BuildConfig
-import com.example.chama.FiltroPresenca
+import com.example.chama.domain.presencas.FiltroPresenca
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.entity.Presenca
@@ -21,33 +20,28 @@ import com.example.chama.data.dao.PresencaDao
 import com.example.chama.data.dao.RifaDao
 import com.example.chama.data.dao.VendedorDao
 import com.example.chama.data.dao.ColaboradorDao
-import com.example.chama.data.dao.BackupDao
-import com.example.chama.data.backup.BackupLegado
-import com.example.chama.data.backup.BackupNormalizado
-import com.example.chama.data.backup.DadosBackup
-import com.example.chama.data.backup.ResumoBackup
-import com.example.chama.data.backup.ServicoBackup
+import com.example.chama.data.backup.Csv
 import com.example.chama.data.dao.PresencaColaboradorDao
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.utils.ModoPresenca
 import com.example.chama.data.entity.Colaborador
-import com.example.chama.data.entity.Rifa
-import com.example.chama.data.entity.DevolucaoBloco
-import com.example.chama.data.entity.devolucoesValidas
 import com.example.chama.data.entity.StatusPresenca
-import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.utils.DateProvider
-import com.example.chama.utils.FileUtils
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
-import com.example.chama.utils.PdfFichasGenerator
-import com.example.chama.utils.PdfAcertoRifasGenerator
-import com.example.chama.ui.components.rifas.montarAcertoRifas
-import com.example.chama.utils.ZipBackupUtils
+import com.example.chama.pdf.PdfFichasGenerator
+import com.example.chama.data.backup.INDICE_INICIO_DATAS_CSV
+import com.example.chama.data.backup.blocosDaLinhaCsv
+import com.example.chama.data.backup.crismandoDaLinhaCsv
+import com.example.chama.data.backup.datasDoCabecalhoCsv
+import com.example.chama.data.backup.gerarRifas
+import com.example.chama.data.backup.rifasPagasDaLinhaCsv
+import com.example.chama.data.backup.statusDaSiglaCsv
+import com.example.chama.domain.presencas.filtrarPorNomeEPresenca
+import com.example.chama.domain.rifas.RIFAS_POR_BLOCO
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,27 +52,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
-import kotlin.random.Random
 
-sealed interface StatusBlocoRifa {
-    data object Vazio : StatusBlocoRifa
-    data object Disponivel : StatusBlocoRifa
-    data class Ocupado(val nomeResponsavel: String, val isMesmoCrismando: Boolean) : StatusBlocoRifa
-    data class Inexistente(val ultimoBloco: Int) : StatusBlocoRifa
-}
-
-sealed interface VinculoBlocoResult {
-    data object Sucesso : VinculoBlocoResult
-    data class BlocoOcupado(val nomeResponsavel: String) : VinculoBlocoResult
-    data class BlocoInexistente(val ultimoBloco: Int) : VinculoBlocoResult
-    data class ErroGenerico(val mensagem: String) : VinculoBlocoResult
-}
-
+/** Crismandos, colaboradores e presenças. Rifas e backup têm os seus próprios ViewModels. */
 class MainViewModel(
     private val crismandoDao: CrismandoDao,
     private val presencaDao: PresencaDao,
@@ -86,7 +64,6 @@ class MainViewModel(
     private val rifaDao: RifaDao,
     private val colaboradorDao: ColaboradorDao,
     private val presencaColaboradorDao: PresencaColaboradorDao,
-    private val backupDao: BackupDao,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
@@ -240,72 +217,6 @@ class MainViewModel(
 
     // endregion
 
-    /** Vendedores resolvidos direto do banco (fluxo frio, serve para leituras pontuais). */
-    private val vendedoresDoBanco: Flow<List<PessoaVendedora>> = combine(
-        vendedorDao.getAllVendedores(),
-        crismandoDao.getAllCrismandos(),
-        colaboradorDao.getAllColaboradores()
-    ) { vendedores, crismandos, colaboradores ->
-        val colaboradorPorId = colaboradores.associateBy { it.colaboradorId }
-        val listaV = vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }.map {
-            val colaborador = it.colaboradorId?.let(colaboradorPorId::get)
-            val nome = colaborador?.nome
-                ?: it.nomeExterno
-                ?: if (it.tipo == TipoVendedor.COLABORADOR) "Colaborador" else "Vendedor Externo"
-            PessoaVendedora(it.vendedorId, nome, it.tipo, celular = colaborador?.celular ?: it.celularExterno)
-        }
-        val listaC = crismandos.map {
-            // Crismando sem celular: a cobrança vai para o responsável
-            val proprio = it.celular?.ifBlank { null }
-            PessoaVendedora(
-                id = it.crismandoId,
-                nome = it.nome,
-                tipo = TipoVendedor.CRISMANDO,
-                celular = proprio ?: it.celularResponsavel?.ifBlank { null },
-                celularDoResponsavel = proprio == null && !it.celularResponsavel.isNullOrBlank()
-            )
-        }
-        (listaV + listaC).sortedBy { it.nome }
-    }
-
-    val listaVendedores: StateFlow<List<PessoaVendedora>> = vendedoresDoBanco
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val listaVendedoresFiltrados: StateFlow<List<PessoaVendedora>> = combine(
-        listaVendedores,
-        snapshotFlow { filtroNomeSelecionado.value }
-    ) { vendedores, busca ->
-        if (busca.isBlank()) {
-            vendedores
-        } else {
-            val buscaLimpa = busca.removerAcentos()
-            vendedores.filter { v ->
-                v.nome.removerAcentos().contains(buscaLimpa, ignoreCase = true)
-            }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val mapaVendedores: StateFlow<Map<Long, PessoaVendedora>> = listaVendedores
-        .map { lista -> lista.associateBy { it.id } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    val mapaNomeVendedores: StateFlow<Map<Long, String>> = listaVendedores
-        .map { lista ->
-            lista.associateBy({ it.id }, { it.nome })
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    val listaRifas: StateFlow<List<Rifa>> = rifaDao.getRifas()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    /** Blocos devolvidos por número, só as devoluções do vendedor atual de cada bloco. */
-    val blocosDevolvidos: StateFlow<Map<Int, DevolucaoBloco>> =
-        combine(rifaDao.getDevolucoes(), listaRifas) { devolucoes, rifas -> devolucoesValidas(devolucoes, rifas) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    var rifaSelecionada = mutableStateOf<Rifa?>(null)
-        private set
-
     /**
      * Cadastra o crismando. CPF repetido não altera o registro existente:
      * nada é salvo e [onErro] recebe a mensagem para o formulário.
@@ -394,28 +305,6 @@ class MainViewModel(
         }
     }
 
-    fun limparDatabase() {
-        presencaDao.deleteAllPresencas()
-        vendedorDao.deletarVendedoresCRISMANDO()
-        crismandoDao.deleteAllCrismandos()
-    }
-
-    fun registrarVendedor(nome: String, tipoVendedor: TipoVendedor, celular: String? = null) {
-        if (tipoVendedor == TipoVendedor.COLABORADOR) {
-            salvarColaborador(Colaborador(nome = nome))
-            return
-        }
-        viewModelScope.launch(ioDispatcher) {
-            val vendedor = Vendedor(
-                vendedorId = Random.nextLong(1, Long.MAX_VALUE),
-                tipo = tipoVendedor,
-                nomeExterno = nome.trim(),
-                celularExterno = NormalizacaoUtils.normalizarTelefone(celular)
-            )
-            vendedorDao.inserirVendedor(vendedor)
-        }
-    }
-
     /** Cria (colaboradorId 0) ou atualiza o colaborador. Um colaborador novo já vira vendedor. */
     fun salvarColaborador(colaborador: Colaborador) {
         val normalizado = colaborador.copy(
@@ -454,127 +343,6 @@ class MainViewModel(
         return novoId
     }
 
-    fun selecionarRifa(rifa: Rifa?) {
-        rifaSelecionada.value = if (rifaSelecionada.value?.numero == rifa?.numero)
-            null else rifa
-    }
-
-    suspend fun checarStatusBloco(bloco: Int, crismandoIdAtual: Long): StatusBlocoRifa = withContext(ioDispatcher) {
-        val ultimoBloco = rifaDao.getMaiorNumeroBloco()
-        if (bloco > ultimoBloco || ultimoBloco == 0) {
-            return@withContext StatusBlocoRifa.Inexistente(ultimoBloco)
-        }
-
-        val dono = rifaDao.buscarDonoDoBloco(bloco)
-        return@withContext when {
-            dono == null -> StatusBlocoRifa.Disponivel
-            dono.vendedorId == crismandoIdAtual -> StatusBlocoRifa.Ocupado(dono.nomeVendedor, isMesmoCrismando = true)
-            else -> StatusBlocoRifa.Ocupado(dono.nomeVendedor, isMesmoCrismando = false)
-        }
-    }
-
-    fun vincularVendedorAoBloco(
-        vendedorId: Long,
-        bloco: Int,
-        onResultado: (VinculoBlocoResult) -> Unit = {}
-    ) {
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                val ultimoBloco = rifaDao.getMaiorNumeroBloco()
-                if (bloco > ultimoBloco || ultimoBloco == 0) {
-                    withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoInexistente(ultimoBloco)) }
-                    return@launch
-                }
-
-                val dono = rifaDao.buscarDonoDoBloco(bloco)
-                when {
-                    dono == null -> {
-                        rifaDao.desfazerDevolucao(bloco) // devolução antiga não vale para o novo vínculo
-                        rifaDao.vincularVendedorAoBloco(vendedorId, bloco)
-                        withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
-                    }
-                    dono.vendedorId == vendedorId -> {
-                        withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoOcupado("este mesmo crismando")) }
-                    }
-                    else -> {
-                        withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoOcupado(dono.nomeVendedor)) }
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.ErroGenerico(e.localizedMessage ?: "Erro ao vincular")) }
-            }
-        }
-    }
-
-    /**
-     * Define ou troca o vendedor do bloco (menu "Alterar vendedor" da tela de Rifas).
-     * Diferente de [vincularVendedorAoBloco], não recusa bloco ocupado: os pagamentos
-     * registrados ficam e só a devolução antiga é apagada. Trocar para o mesmo dono não faz nada.
-     */
-    fun trocarVendedorDoBloco(
-        bloco: Int,
-        novoVendedorId: Long,
-        onResultado: (VinculoBlocoResult) -> Unit = {}
-    ) {
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                val ultimoBloco = rifaDao.getMaiorNumeroBloco()
-                if (bloco > ultimoBloco || ultimoBloco == 0) {
-                    withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.BlocoInexistente(ultimoBloco)) }
-                    return@launch
-                }
-
-                val dono = rifaDao.buscarDonoDoBloco(bloco)
-                if (dono?.vendedorId != novoVendedorId) {
-                    rifaDao.desfazerDevolucao(bloco) // devolução do dono antigo não vale para o novo
-                    rifaDao.vincularVendedorAoBloco(novoVendedorId, bloco)
-                }
-                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.Sucesso) }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { onResultado(VinculoBlocoResult.ErroGenerico(e.localizedMessage ?: "Erro ao trocar vendedor")) }
-            }
-        }
-    }
-
-    fun desvincularVendedorDoBloco(bloco: Int) {
-        viewModelScope.launch(ioDispatcher) {
-            rifaDao.desvincularVendedorDoBloco(bloco)
-            rifaDao.desfazerDevolucao(bloco)
-        }
-    }
-
-    /**
-     * Marca (ou desfaz) a devolução física do bloco, sem mexer nos pagamentos.
-     * Bloco sem vendedor não tem o que devolver.
-     */
-    fun marcarDevolucaoBloco(bloco: Int, devolvido: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            if (!devolvido) {
-                rifaDao.desfazerDevolucao(bloco)
-                return@launch
-            }
-            val vendedorId = listaRifas.value.firstOrNull { it.bloco == bloco && it.vendedorId != null }?.vendedorId
-                ?: return@launch
-            rifaDao.registrarDevolucao(DevolucaoBloco(bloco, vendedorId, dataDeHoje.toString()))
-        }
-    }
-
-    fun alternarPagamentoRifa(rifa: Rifa) {
-        viewModelScope.launch(ioDispatcher) {
-            rifaDao.atualizarPagamentoBloco(rifa.bloco, !rifa.estaPaga)
-        }
-    }
-
-    /** Pagamento por número: [numerosPagos] ficam pagos; as demais rifas do bloco, não pagas. */
-    fun salvarPagamentosBloco(bloco: Int, numerosPagos: Set<Int>) {
-        viewModelScope.launch(ioDispatcher) {
-            val numerosDoBloco = listaRifas.value.filter { it.bloco == bloco }.map { it.numero }
-            val (pagos, naoPagos) = numerosDoBloco.partition { it in numerosPagos }
-            if (pagos.isNotEmpty()) rifaDao.atualizarPagamentoRifas(pagos, true)
-            if (naoPagos.isNotEmpty()) rifaDao.atualizarPagamentoRifas(naoPagos, false)
-        }
-    }
-
     /** Atualiza o crismando. CPF de outro crismando não derruba o app: nada muda e [onErro] recebe a mensagem. */
     fun atualizarCrismando(
         crismando: Crismando,
@@ -604,51 +372,6 @@ class MainViewModel(
         }
     }
 
-    fun gerarBlocosEmLote(quantidadeBlocos: Int) {
-        if (quantidadeBlocos <= 0) return
-        viewModelScope.launch(ioDispatcher) {
-            val ultimoNumero = rifaDao.getMaiorNumeroRifa()
-            val totalRifasParaCriar = quantidadeBlocos * 10
-
-            val novasRifas = (1..totalRifasParaCriar).map { offset ->
-                val num = ultimoNumero + offset
-                val blocoCalculado = ((num - 1) / 10) + 1
-
-                Rifa(
-                    numero = num,
-                    bloco = blocoCalculado,
-                    estaPaga = false,
-                    vendedorId = null
-                )
-            }
-            rifaDao.inserirRifas(novasRifas)
-        }
-    }
-
-    fun excluirUltimosBlocos(
-        quantidadeBlocos: Int,
-        forcar: Boolean = false,
-        onResultado: (sucesso: Boolean, emUso: Int) -> Unit = { _, _ -> }
-    ) {
-        if (quantidadeBlocos <= 0) return
-        viewModelScope.launch(ioDispatcher) {
-            val emUso = rifaDao.contarRifasEmUsoNosUltimosBlocos(quantidadeBlocos)
-
-            if (emUso > 0 && !forcar) {
-                withContext(Dispatchers.Main) {
-                    onResultado(false, emUso)
-                }
-                return@launch
-            }
-
-            rifaDao.excluirUltimosBlocos(quantidadeBlocos)
-            rifaDao.limparDevolucoesInvalidas()
-            withContext(Dispatchers.Main) {
-                onResultado(true, 0)
-            }
-        }
-    }
-
     fun importarNovoCrismandoCsv(
         context: Context,
         uri: Uri,
@@ -664,8 +387,8 @@ class MainViewModel(
 
                 if (linhas.size <= 1) return@launch
 
-                val cabecalho = parseCsvLine(linhas[0])
-                val colunas = parseCsvLine(linhas[1]) // Processa o único registro novo
+                val cabecalho = Csv.lerLinha(linhas[0])
+                val colunas = Csv.lerLinha(linhas[1]) // Processa o único registro novo
 
                 val crismando = crismandoDaLinhaCsv(colunas)?.copy(fotoUrl = "") ?: return@launch
                 cpfImportado = crismando.cpf
@@ -674,7 +397,7 @@ class MainViewModel(
                 // Cria as rifas que faltarem até o maior bloco do novo crismando
                 val maiorBlocoNecessario = blocosDoCrismando.maxOrNull() ?: 0
                 if (maiorBlocoNecessario > 0) {
-                    val maiorRifaAtual = rifaDao.getMaiorNumeroRifa() ?: 0
+                    val maiorRifaAtual = rifaDao.getMaiorNumeroRifa()
                     val totalRifasNecessarias = maiorBlocoNecessario * RIFAS_POR_BLOCO
                     if (totalRifasNecessarias > maiorRifaAtual) {
                         rifaDao.inserirRifas(gerarRifas(maiorRifaAtual + 1, totalRifasNecessarias))
@@ -719,488 +442,6 @@ class MainViewModel(
     }
 
     /**
-     * Resumo do backup escolhido para a confirmação (data e contagens do manifest.json).
-     * Null se não der para ler o arquivo: a tela mostra só o aviso de substituição.
-     */
-    suspend fun resumoDoBackup(context: Context, uri: Uri): String? = withContext(ioDispatcher) {
-        runCatching {
-            val manifest = ZipBackupUtils.lerTextoDoZip(context, uri, BackupNormalizado.MANIFEST)
-            if (manifest == null) ResumoBackup.FORMATO_ANTIGO
-            else ResumoBackup.doManifest(BackupNormalizado.lerManifest(manifest))
-        }.getOrNull()
-    }
-
-    /**
-     * Restaura um backup .zip, substituindo os dados atuais.
-     * Formato novo (com manifest.json): um CSV por tabela, restaurado numa transação única.
-     * Sem manifest: backups antigos (dados.csv + vendedores.csv).
-     */
-    fun importarBackupZip(
-        context: Context,
-        uri: Uri,
-        onConcluido: (sucesso: Boolean, mensagem: String) -> Unit = { _, _ -> }
-    ) {
-        viewModelScope.launch(ioDispatcher) {
-            val resultado = runCatching {
-                val conteudo = ZipBackupUtils.lerZip(context, uri)
-                if (BackupNormalizado.MANIFEST in conteudo.textos) {
-                    // Lê e valida tudo antes de apagar qualquer coisa
-                    val dados = BackupNormalizado.lerArquivos(conteudo.textos, conteudo.fotos)
-                    backupDao.substituirTudo(dados)
-                    "Backup restaurado: ${dados.crismandos.size} crismandos e ${dados.colaboradores.size} colaboradores"
-                } else {
-                    importarBackupLegado(conteudo)
-                }
-            }
-            resultado.exceptionOrNull()?.printStackTrace()
-            val mensagem = resultado.getOrElse { e ->
-                (e as? BackupNormalizado.BackupInvalidoException)?.message ?: "Não foi possível importar o backup"
-            }
-            withContext(Dispatchers.Main) { onConcluido(resultado.isSuccess, mensagem) }
-        }
-    }
-
-    /** Backups gerados antes do formato normalizado: dados.csv (uma linha por crismando) e vendedores.csv. */
-    private fun importarBackupLegado(conteudo: ZipBackupUtils.ConteudoZip): String {
-        val textoDados = conteudo.textos["dados.csv"]
-            ?: conteudo.textos.entries.firstOrNull { it.key.endsWith(".csv") && it.key != ARQUIVO_VENDEDORES_CSV }?.value
-            ?: throw BackupNormalizado.BackupInvalidoException("Arquivo de backup sem dados")
-
-        val fotosRestauradas = conteudo.fotos.entries.associate { (entrada, caminho) ->
-            File(entrada).name.substringBeforeLast(".").removePrefix("perfil_") to caminho
-        }
-
-        val linhas = textoDados.lines().filter { it.isNotBlank() }
-        if (linhas.size <= 1) throw BackupNormalizado.BackupInvalidoException("Arquivo de backup sem dados")
-
-        val cabecalho = parseCsvLine(linhas[0])
-        // Antes de mexer no banco: só a planilha completa do backup manual pode ser lida por posição
-        BackupLegado.validarCabecalho(cabecalho)
-        val datasLista = datasDoCabecalhoCsv(cabecalho)
-        val linhasDados = linhas.drop(1).map { parseCsvLine(it) }
-
-        val vendedoresBackup = conteudo.textos[ARQUIVO_VENDEDORES_CSV]?.let { vendedoresDoCsv(it.lines()) }
-
-        // Crismandos do backup com ids novos (1, 2, 3...); o vendedor do crismando usa o mesmo id
-        val lidos = linhasDados.mapNotNull { colunas ->
-            val lido = crismandoDaLinhaCsv(colunas) ?: return@mapNotNull null
-            val chaveFoto = FileUtils.gerarChaveCrismando(lido.nome, lido.dataNascimento)
-            lido.copy(fotoUrl = fotosRestauradas[chaveFoto] ?: lido.fotoUrl) to colunas
-        }
-            // CPF é único no banco: como no import antigo (REPLACE), fica a última linha de cada CPF
-            .withIndex().reversed().distinctBy { (i, par) -> par.first.cpf ?: "linha_$i" }.reversed()
-            .mapIndexed { i, (_, par) -> par.first.copy(crismandoId = i + 1L) to par.second }
-
-        val dados = montarDadosDoBackupLegado(
-            atual = backupDao.lerTudo(),
-            crismandos = lidos,
-            datasLista = datasLista,
-            temRifasPagas = cabecalho.any { it.trim().removePrefix("\uFEFF") == COLUNA_RIFAS_PAGAS_CSV },
-            vendedoresBackup = vendedoresBackup,
-            rifasPagasDaLinha = { colunas -> rifasPagasDaLinhaCsv(cabecalho, colunas) }
-        )
-
-        // Mesmo caminho do formato novo: apaga e regrava tudo numa transação única
-        backupDao.substituirTudo(dados.consistente())
-        return "Backup antigo restaurado: ${lidos.size} crismandos"
-    }
-
-    /**
-     * Monta o retrato completo do banco a partir do backup antigo, partindo do estado [atual]:
-     * crismandos e presenças vêm do backup; colaboradores e externos só são substituídos se o
-     * backup tiver vendedores.csv; as rifas mantêm os números e passam a ter os donos do backup.
-     */
-    private fun montarDadosDoBackupLegado(
-        atual: DadosBackup,
-        crismandos: List<Pair<Crismando, List<String>>>,
-        datasLista: List<String>,
-        temRifasPagas: Boolean,
-        vendedoresBackup: List<VendedorBackup>?,
-        rifasPagasDaLinha: (List<String>) -> List<Int>
-    ): DadosBackup {
-        val colaboradores: List<Colaborador>
-        val presencasColaboradores: List<PresencaColaborador>
-        val vendedoresMantidos: List<Vendedor>
-        // (vendedorId, blocos, rifas pagas), na ordem em que o import antigo vinculava
-        val vinculos = mutableListOf<Triple<Long, List<Int>, List<Int>>>()
-
-        if (vendedoresBackup != null) {
-            // Backup com colaboradores e externos: substitui os atuais
-            val novosColaboradores = mutableListOf<Colaborador>()
-            val novasPresencas = mutableListOf<PresencaColaborador>()
-            val novosVendedores = mutableListOf<Vendedor>()
-            vendedoresBackup.forEach { backup ->
-                val vendedorId = if (backup.tipo == TipoVendedor.COLABORADOR) {
-                    val colaborador = Colaborador(
-                        colaboradorId = novosColaboradores.size + 1L,
-                        nome = backup.nome,
-                        celular = backup.celular,
-                        email = backup.email
-                    )
-                    novosColaboradores += colaborador
-                    novasPresencas += backup.presencas.map { (data, status) ->
-                        PresencaColaborador(colaborador.colaboradorId, data, status)
-                    }
-                    novosVendedores += Vendedor(colaborador.vendedorId, TipoVendedor.COLABORADOR, colaboradorId = colaborador.colaboradorId)
-                    colaborador.vendedorId
-                } else {
-                    Random.nextLong(1, Long.MAX_VALUE).also { id ->
-                        novosVendedores += Vendedor(
-                            vendedorId = id,
-                            tipo = backup.tipo,
-                            nomeExterno = backup.nome,
-                            celularExterno = NormalizacaoUtils.normalizarTelefone(backup.celular)
-                        )
-                    }
-                }
-                vinculos += Triple(vendedorId, backup.blocos, backup.rifasPagas)
-            }
-            colaboradores = novosColaboradores
-            presencasColaboradores = novasPresencas
-            vendedoresMantidos = novosVendedores
-        } else {
-            colaboradores = atual.colaboradores
-            presencasColaboradores = atual.presencasColaboradores
-            vendedoresMantidos = atual.vendedores.filter { it.tipo != TipoVendedor.CRISMANDO }
-        }
-
-        val presencas = mutableListOf<Presenca>()
-        crismandos.forEach { (crismando, colunas) ->
-            vinculos += Triple(crismando.crismandoId, blocosDaLinhaCsv(colunas), rifasPagasDaLinha(colunas))
-            val presencasColunas = colunas.drop(INDICE_INICIO_DATAS_CSV)
-            presencas += datasLista.mapIndexed { i, dataIso ->
-                Presenca(crismando.crismandoId, dataIso, statusDaSiglaCsv(presencasColunas.getOrNull(i)))
-            }
-        }
-
-        // Rifas atuais sem os donos que saem (os ids novos podem coincidir com os antigos)
-        val idsMantidos = if (vendedoresBackup == null) vendedoresMantidos.map { it.vendedorId }.toSet() else emptySet()
-        val rifas = atual.rifas.associateBy { it.numero }.mapValues { (_, rifa) ->
-            val dono = rifa.vendedorId?.takeIf { it in idsMantidos }
-            // Backup com pagamentos: o estado das rifas passa a ser exatamente o do backup
-            rifa.copy(vendedorId = dono, estaPaga = rifa.estaPaga && !temRifasPagas)
-        }.toMutableMap()
-
-        val maiorBloco = vinculos.maxOfOrNull { it.second.maxOrNull() ?: 0 } ?: 0
-        gerarRifas(1, maiorBloco * RIFAS_POR_BLOCO).forEach { if (it.numero !in rifas) rifas[it.numero] = it }
-
-        val blocosVinculados = mutableSetOf<Int>()
-        vinculos.forEach { (vendedorId, blocos, pagas) ->
-            blocosVinculados += blocos
-            val pagasDosBlocos = pagas.filter { ((it - 1) / RIFAS_POR_BLOCO) + 1 in blocos }.toSet()
-            rifas.entries.forEach { entrada ->
-                val rifa = entrada.value
-                if (rifa.bloco in blocos) {
-                    entrada.setValue(rifa.copy(vendedorId = vendedorId, estaPaga = rifa.estaPaga || rifa.numero in pagasDosBlocos))
-                }
-            }
-        }
-
-        return DadosBackup(
-            crismandos = crismandos.map { it.first },
-            presencas = presencas,
-            colaboradores = colaboradores,
-            presencasColaboradores = presencasColaboradores,
-            vendedores = crismandos.map { Vendedor(it.first.crismandoId, TipoVendedor.CRISMANDO) } + vendedoresMantidos,
-            rifas = rifas.values.sortedBy { it.numero },
-            // Bloco que mudou de dono no import perde a devolução antiga
-            devolucoesBloco = atual.devolucoesBloco.filter { it.bloco !in blocosVinculados }
-        )
-    }
-
-    /** Backup completo no formato normalizado (um CSV por tabela + manifest.json + fotos). */
-    suspend fun exportarBackupCompletoZip(context: Context): File = withContext(ioDispatcher) {
-        ServicoBackup.gerarZip(context, backupDao)
-    }
-
-    /**
-     * Planilha legível (uma linha por crismando, uma coluna por encontro).
-     * Era o dados.csv dos backups antigos; continua útil para consulta.
-     */
-    fun exportarBackupCompletoCSV(): String {
-        val formatter = DateTimeFormatter.ofPattern("dd/MM/yy")
-
-        val crismandos = listaCrismandosOriginal.value
-        val todasPresencas = presencaDao.buscarTodasAsPresencasStatic()
-        val rifas = listaRifas.value
-        val datasIso = diasComChamada.value.sorted()
-        val datasFormatadas = datasIso.map { dataIso ->
-            runCatching { LocalDate.parse(dataIso).format(formatter) }.getOrDefault(dataIso)
-        }
-
-        val mapaPresencas = todasPresencas.associate { presenca ->
-            Pair(presenca.crismandoId, presenca.data) to presenca.status
-        }
-
-        val mapaBlocosPorCrismando = rifas
-            .filter { it.vendedorId != null }
-            .groupBy { it.vendedorId!! }
-            .mapValues { (_, rifasDoVendedor) ->
-                rifasDoVendedor.map { it.bloco }.distinct().sorted()
-            }
-
-        val mapaRifasPagasPorCrismando = rifas
-            .filter { it.vendedorId != null && it.estaPaga }
-            .groupBy { it.vendedorId!! }
-            .mapValues { (_, pagas) -> pagas.map { it.numero }.sorted() }
-
-        val csv = StringBuilder()
-        csv.append("\uFEFF") // BOM UTF-8
-
-        // 22 campos base (índices 0 a 21) + Presenças (índice 22 em diante) + RifasPagas (última coluna).
-        // RifasPagas fica no fim para manter compatibilidade com backups antigos, que não a têm.
-        val colunasCabecalho = listOf(
-            "Nome",                      // 0
-            "FotoUrl",                   // 1
-            "DataNascimento",            // 2
-            "CPF",                       // 3
-            "Celular",                   // 4
-            "CidadeNascimento",          // 5
-            "EstadoNascimento",          // 6
-            "PaisNascimento",            // 7
-            "Endereco",                  // 8
-            "CEP",                       // 9
-            "CidadeAtual",               // 10
-            "NomePai",                   // 11
-            "NomeMae",                   // 12
-            "RelacionamentoResponsavel", // 13
-            "CelularResponsavel",        // 14
-            "IsBatizado",                // 15
-            "BatizadoNaDiocese",         // 16
-            "ParoquiaBatismo",           // 17
-            "CidadeBatismo",             // 18
-            "CertidaoBatismoEntregue",   // 19
-            "TemPrimeiraComunhao",       // 20
-            "BlocosRifa"                 // 21
-        ) + datasFormatadas + COLUNA_RIFAS_PAGAS_CSV
-
-        csv.append(colunasCabecalho.joinToString(",")).append("\n")
-
-        crismandos.forEach { crismando ->
-            val blocosDoCrismando = mapaBlocosPorCrismando[crismando.crismandoId] ?: emptyList()
-            val textoBlocos = if (blocosDoCrismando.isNotEmpty()) {
-                blocosDoCrismando.joinToString(";")
-            } else {
-                ""
-            }
-
-            val dadosCadastrais = listOf(
-                escaparCsv(crismando.nome),
-                escaparCsv(crismando.fotoUrl),
-                escaparCsv(crismando.dataNascimento),
-                escaparCsv(crismando.cpf?.filter { it.isDigit() }),
-                escaparCsv(crismando.celular),
-                escaparCsv(crismando.cidadeNascimento),
-                escaparCsv(crismando.estadoNascimento),
-                escaparCsv(crismando.paisNascimento ?: "Brasil"),
-                escaparCsv(crismando.endereco),
-                escaparCsv(crismando.cep?.filter { it.isDigit() }),
-                escaparCsv(crismando.cidadeAtual ?: "Santo André"),
-                escaparCsv(crismando.nomePai),
-                escaparCsv(crismando.nomeMae),
-                escaparCsv(crismando.relacionamentoResponsavel),
-                escaparCsv(crismando.celularResponsavel),
-                if (crismando.isBatizado) "S" else "N",
-                if (crismando.batizadoNaDiocese) "S" else "N",
-                escaparCsv(crismando.paroquiaBatismo),
-                escaparCsv(crismando.cidadeBatismo),
-                if (crismando.certidaoBatismoEntregue) "S" else "N",
-                if (crismando.temPrimeiraComunhao) "S" else "N",
-                escaparCsv(textoBlocos)
-            )
-
-            val statusPresencas = datasIso.map { dataStr ->
-                val statusEnum = mapaPresencas[Pair(crismando.crismandoId, dataStr)] ?: StatusPresenca.FALTA
-                when (statusEnum) {
-                    StatusPresenca.PRESENTE -> "O"
-                    StatusPresenca.JUSTIFICADO -> "J"
-                    StatusPresenca.NAO_INSCRITO -> "-"
-                    StatusPresenca.FALTA -> "F"
-                }
-            }
-
-            val rifasPagas = mapaRifasPagasPorCrismando[crismando.crismandoId].orEmpty().joinToString(";")
-
-            val linhaCompleta = (dadosCadastrais + statusPresencas + escaparCsv(rifasPagas)).joinToString(",")
-            csv.append(linhaCompleta).append("\n")
-        }
-
-        return csv.toString()
-    }
-
-    /** Sanitiza e escapa uma célula CSV (RFC 4180). */
-    private fun escaparCsv(valor: String?): String {
-        val texto = valor?.trim() ?: ""
-        return if (texto.contains(",") || texto.contains("\"") || texto.contains("\n") || texto.contains(";")) {
-            "\"${texto.replace("\"", "\"\"")}\""
-        } else {
-            texto
-        }
-    }
-
-    /**
-     * Colaboradores e vendedores externos, com blocos e rifas pagas.
-     * Fica num arquivo separado do dados.csv, que é uma linha por crismando.
-     */
-    fun exportarVendedoresCSV(): String {
-        val colaboradores = colaboradorDao.buscarTodosStatic().associateBy { it.colaboradorId }
-        val vendedores = vendedorDao.buscarTodosStatic().filter { it.tipo != TipoVendedor.CRISMANDO }
-        val rifasPorVendedor = listaRifas.value.filter { it.vendedorId != null }.groupBy { it.vendedorId!! }
-        val presencasPorColaborador = presencaColaboradorDao.buscarTodasStatic().groupBy { it.colaboradorId }
-
-        val csv = StringBuilder("\uFEFF")
-        csv.append(
-            listOf("Tipo", "Nome", "Celular", "Email", "BlocosRifa", COLUNA_RIFAS_PAGAS_CSV, COLUNA_PRESENCAS_CSV)
-                .joinToString(",")
-        )
-            .append("\n")
-
-        vendedores.forEach { vendedor ->
-            val colaborador = vendedor.colaboradorId?.let(colaboradores::get)
-            val rifas = rifasPorVendedor[vendedor.vendedorId].orEmpty()
-            val linha = listOf(
-                vendedor.tipo.name,
-                escaparCsv(colaborador?.nome ?: vendedor.nomeExterno),
-                escaparCsv(colaborador?.celular ?: vendedor.celularExterno),
-                escaparCsv(colaborador?.email),
-                escaparCsv(rifas.map { it.bloco }.distinct().sorted().joinToString(";")),
-                escaparCsv(rifas.filter { it.estaPaga }.map { it.numero }.sorted().joinToString(";")),
-                // Presenças por encontro: "2026-03-15:PRESENTE;2026-03-22:FALTA"
-                escaparCsv(
-                    colaborador?.let { presencasPorColaborador[it.colaboradorId] }.orEmpty()
-                        .sortedBy { it.data }
-                        .joinToString(";") { "${it.data}:${it.status.name}" }
-                )
-            )
-            csv.append(linha.joinToString(",")).append("\n")
-        }
-        return csv.toString()
-    }
-
-    private data class VendedorBackup(
-        val tipo: TipoVendedor,
-        val nome: String,
-        val celular: String?,
-        val email: String?,
-        val blocos: List<Int>,
-        val rifasPagas: List<Int>,
-        val presencas: List<Pair<String, StatusPresenca>> = emptyList()
-    )
-
-    private fun vendedoresDoCsv(linhas: List<String>): List<VendedorBackup> {
-        val naoVazias = linhas.filter { it.isNotBlank() }
-        if (naoVazias.size <= 1) return emptyList()
-        val cabecalho = parseCsvLine(naoVazias[0]).map { it.trim().removePrefix("\uFEFF") }
-        fun List<String>.coluna(nome: String) = cabecalho.indexOf(nome).takeIf { it >= 0 }?.let { getOrNull(it)?.trim() }
-        fun numeros(texto: String?) = texto.orEmpty().split(";", ",").mapNotNull { it.trim().toIntOrNull() }
-
-        return naoVazias.drop(1).mapNotNull { linha ->
-            val colunas = parseCsvLine(linha)
-            val tipo = runCatching { TipoVendedor.valueOf(colunas.coluna("Tipo").orEmpty()) }.getOrNull()
-                ?.takeIf { it != TipoVendedor.CRISMANDO } ?: return@mapNotNull null
-            val nome = colunas.coluna("Nome").orEmpty().ifBlank { return@mapNotNull null }
-            VendedorBackup(
-                tipo = tipo,
-                nome = nome,
-                celular = colunas.coluna("Celular")?.ifBlank { null },
-                email = colunas.coluna("Email")?.ifBlank { null },
-                blocos = numeros(colunas.coluna("BlocosRifa")),
-                rifasPagas = numeros(colunas.coluna(COLUNA_RIFAS_PAGAS_CSV)),
-                presencas = presencasDoCsv(colunas.coluna(COLUNA_PRESENCAS_CSV))
-            )
-        }
-    }
-
-    /** "2026-03-15:PRESENTE;2026-03-22:FALTA" → pares (data, status); itens inválidos são ignorados. */
-    private fun presencasDoCsv(texto: String?): List<Pair<String, StatusPresenca>> =
-        texto.orEmpty().split(";").mapNotNull { item ->
-            val data = item.substringBefore(":", "").trim()
-            val status = runCatching { StatusPresenca.valueOf(item.substringAfter(":", "").trim()) }.getOrNull()
-            if (data.isBlank() || status == null || runCatching { LocalDate.parse(data) }.isFailure) null
-            else data to status
-        }
-
-    // region Leitura de CSV (importação de backup e de crismando novo)
-
-    private fun flagCsv(valor: String?, padrao: String): Boolean {
-        val texto = valor?.trim() ?: padrao
-        return texto.equals("S", ignoreCase = true) || texto == "1"
-    }
-
-    /** Monta o crismando a partir das colunas 0–20 do CSV; null se o nome estiver em branco. */
-    private fun crismandoDaLinhaCsv(colunas: List<String>): Crismando? {
-        fun texto(i: Int) = colunas.getOrNull(i)?.trim()?.ifBlank { null }
-        fun digitos(i: Int) = colunas.getOrNull(i)?.filter { it.isDigit() }?.ifBlank { null }
-
-        val nome = NormalizacaoUtils.normalizarNome(colunas.getOrNull(0))
-        if (nome.isBlank()) return null
-
-        return Crismando(
-            crismandoId = 0L,
-            nome = nome,
-            fotoUrl = texto(1),
-            dataNascimento = NormalizacaoUtils.normalizarDataNascimento(colunas.getOrNull(2)),
-            cpf = digitos(3),
-            celular = NormalizacaoUtils.normalizarTelefone(colunas.getOrNull(4)),
-            genero = GeneroUtils.inferirGenero(nomeCompleto = nome),
-            cidadeNascimento = texto(5),
-            estadoNascimento = texto(6),
-            paisNascimento = texto(7) ?: "Brasil",
-            endereco = texto(8),
-            cep = digitos(9),
-            cidadeAtual = texto(10) ?: "Santo André",
-            nomePai = NormalizacaoUtils.normalizarNome(colunas.getOrNull(11)).ifBlank { null },
-            nomeMae = NormalizacaoUtils.normalizarNome(colunas.getOrNull(12)).ifBlank { null },
-            relacionamentoResponsavel = texto(13),
-            celularResponsavel = NormalizacaoUtils.normalizarTelefone(colunas.getOrNull(14)),
-            isBatizado = flagCsv(colunas.getOrNull(15), "S"),
-            batizadoNaDiocese = flagCsv(colunas.getOrNull(16), "S"),
-            paroquiaBatismo = texto(17),
-            cidadeBatismo = texto(18),
-            certidaoBatismoEntregue = flagCsv(colunas.getOrNull(19), "N"),
-            temPrimeiraComunhao = flagCsv(colunas.getOrNull(20), "S")
-        )
-    }
-
-    private fun blocosDaLinhaCsv(colunas: List<String>): List<Int> =
-        colunas.getOrNull(INDICE_BLOCOS_CSV)?.trim().orEmpty()
-            .split(";", ",")
-            .mapNotNull { it.trim().toIntOrNull() }
-
-    /** Números de rifa pagos, lidos da coluna RifasPagas (procurada pelo nome; ausente em backups antigos). */
-    private fun rifasPagasDaLinhaCsv(cabecalho: List<String>, colunas: List<String>): List<Int> {
-        val indice = cabecalho.indexOfFirst { it.trim().removePrefix("\uFEFF") == COLUNA_RIFAS_PAGAS_CSV }
-        if (indice < 0) return emptyList()
-        return colunas.getOrNull(indice)?.trim().orEmpty()
-            .split(";", ",")
-            .mapNotNull { it.trim().toIntOrNull() }
-    }
-
-    private fun datasDoCabecalhoCsv(cabecalho: List<String>): List<String> {
-        val formatter = DateTimeFormatter.ofPattern("dd/MM/yy")
-        return cabecalho.drop(INDICE_INICIO_DATAS_CSV).mapNotNull { dataStr ->
-            runCatching { LocalDate.parse(dataStr.trim(), formatter).toString() }.getOrNull()
-        }
-    }
-
-    private fun statusDaSiglaCsv(valor: String?): StatusPresenca =
-        when (valor?.trim()?.uppercase()) {
-            "O", "P", "•" -> StatusPresenca.PRESENTE
-            "J" -> StatusPresenca.JUSTIFICADO
-            "-" -> StatusPresenca.NAO_INSCRITO
-            else -> StatusPresenca.FALTA
-        }
-
-    private fun gerarRifas(de: Int, ate: Int): List<Rifa> = (de..ate).map { numero ->
-        Rifa(
-            numero = numero,
-            bloco = ((numero - 1) / RIFAS_POR_BLOCO) + 1,
-            estaPaga = false,
-            vendedorId = null
-        )
-    }
-
-    /**
      * Insere o crismando, registra-o como vendedor, vincula os blocos de rifa e marca como pagas
      * as rifas informadas (apenas as que pertencem aos blocos dele).
      */
@@ -1228,27 +469,6 @@ class MainViewModel(
         }
     }
 
-    // endregion
-
-    private fun parseCsvLine(linha: String): List<String> {
-        val colunas = mutableListOf<String>()
-        var dentroDeAspas = false
-        val sb = StringBuilder()
-
-        for (ch in linha) {
-            when {
-                ch == '\"' -> dentroDeAspas = !dentroDeAspas
-                ch == ',' && !dentroDeAspas -> {
-                    colunas.add(sb.toString().trim().removeSurrounding("\""))
-                    sb.clear()
-                }
-                else -> sb.append(ch)
-            }
-        }
-        colunas.add(sb.toString().trim().removeSurrounding("\""))
-        return colunas
-    }
-
     fun exportarFichasPdf(context: Context) {
         viewModelScope.launch(ioDispatcher) {
             val crismandos = listaCrismandosOriginal.value.sortedBy { it.nome }
@@ -1273,28 +493,6 @@ class MainViewModel(
         }
     }
 
-    /** Planilha de acerto das rifas (PDF com caixas de marcação) para imprimir e compartilhar. */
-    fun exportarAcertoRifasPdf(context: Context) {
-        viewModelScope.launch(ioDispatcher) {
-            // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
-            val vendedores = vendedoresDoBanco.first().associateBy { it.id }
-            val rifas = rifaDao.getRifas().first()
-            val devolvidos = devolucoesValidas(rifaDao.getDevolucoes().first(), rifas)
-            val acerto = montarAcertoRifas(rifas, vendedores, devolvidos)
-            val pdfFile = PdfAcertoRifasGenerator.gerarPdf(context, acerto, dataDeHoje)
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
-
-            withContext(Dispatchers.Main) {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(intent, "Compartilhar devolução de blocos"))
-            }
-        }
-    }
-
     fun abonarFaltasRetroativas(crismandoId: Long) {
         viewModelScope.launch(ioDispatcher) {
             val dataLimite = dataDeHoje.toString()
@@ -1305,35 +503,5 @@ class MainViewModel(
                 statusAtual = StatusPresenca.FALTA
             )
         }
-    }
-
-    private companion object {
-        const val RIFAS_POR_BLOCO = 10
-        const val INDICE_BLOCOS_CSV = 21
-        const val INDICE_INICIO_DATAS_CSV = 22
-        const val COLUNA_RIFAS_PAGAS_CSV = "RifasPagas"
-        const val ARQUIVO_VENDEDORES_CSV = "vendedores.csv"
-        const val COLUNA_PRESENCAS_CSV = "Presencas"
-    }
-}
-
-/**
- * Filtro da tela de presenças: nome (sem acento) e situação no encontro.
- * Presente inclui justificados e não inscritos; ausente é só falta.
- */
-fun <T> filtrarPorNomeEPresenca(
-    lista: List<T>,
-    nome: (T) -> String,
-    status: (T) -> StatusPresenca,
-    busca: String,
-    filtro: FiltroPresenca
-): List<T> {
-    val buscaLimpa = busca.removerAcentos()
-    val porNome = if (busca.isBlank()) lista
-    else lista.filter { nome(it).removerAcentos().contains(buscaLimpa, ignoreCase = true) }
-    return when (filtro) {
-        FiltroPresenca.TODOS -> porNome
-        FiltroPresenca.PRESENTES -> porNome.filter { status(it) != StatusPresenca.FALTA }
-        FiltroPresenca.AUSENTES -> porNome.filter { status(it) == StatusPresenca.FALTA }
     }
 }

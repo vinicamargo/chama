@@ -2,13 +2,13 @@ package com.example.chama.data.entity
 
 import org.junit.Assert
 import org.junit.Test
-import java.time.LocalDate
+import com.example.chama.utils.DateProvider
 
 class CrismandoTest {
 
     @Test
     fun idade_deveCobrirTodosOsRamosDeDataNascimento() {
-        val dataDezAnosAtras = LocalDate.now().minusYears(10).toString()
+        val dataDezAnosAtras = DateProvider.dataDeHoje.minusYears(10).toString()
         val crismandoComIdade = Crismando(nome = "Lucas", dataNascimento = dataDezAnosAtras)
         Assert.assertEquals(10, crismandoComIdade.idade)
 

@@ -55,11 +55,11 @@ class MigracoesTest {
         MIGRATION_11_12.migrate(db)
 
         verifyOrder {
-            db.execSQL("INSERT INTO `colaboradores` (`nome`) VALUES (?)", match<Array<Any?>> { it.contentEquals(arrayOf("Ana Souza")) })
-            db.execSQL(match { it.startsWith("UPDATE `vendedores` SET `colaboradorId` = last_insert_rowid()") }, match<Array<Any?>> { it.contentEquals(arrayOf(123456789L)) })
+            db.execSQL("INSERT INTO `colaboradores` (`nome`) VALUES (?)", match<Array<Any?>> { it.contentEquals(arrayOf<Any?>("Ana Souza")) })
+            db.execSQL(match { it.startsWith("UPDATE `vendedores` SET `colaboradorId` = last_insert_rowid()") }, match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(123456789L)) })
             // Nome em branco vira "Colaborador"
-            db.execSQL("INSERT INTO `colaboradores` (`nome`) VALUES (?)", match<Array<Any?>> { it.contentEquals(arrayOf("Colaborador")) })
-            db.execSQL(match { it.startsWith("UPDATE `vendedores`") }, match<Array<Any?>> { it.contentEquals(arrayOf(987L)) })
+            db.execSQL("INSERT INTO `colaboradores` (`nome`) VALUES (?)", match<Array<Any?>> { it.contentEquals(arrayOf<Any?>("Colaborador")) })
+            db.execSQL(match { it.startsWith("UPDATE `vendedores`") }, match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(987L)) })
         }
     }
 
@@ -124,7 +124,7 @@ class MigracoesTest {
         verify {
             db.execSQL(
                 match { it.startsWith("INSERT INTO `categorias_financeiras`") },
-                match<Array<Any?>> { it.contentEquals(arrayOf("Venda doces", "ENTRADA")) }
+                match<Array<Any?>> { it.contentEquals(arrayOf<Any?>("Venda doces", "ENTRADA")) }
             )
         }
     }
@@ -161,15 +161,15 @@ class MigracoesTest {
         verifyOrder {
             db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `categorias_financeiras_novo`") && "ON DELETE CASCADE" in it })
             db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
-                match<Array<Any?>> { it.contentEquals(arrayOf(1L, "Venda doces", "ENTRADA", 5L, 1)) })
+                match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(1L, "Venda doces", "ENTRADA", 5L, 1)) })
             db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
-                match<Array<Any?>> { it.contentEquals(arrayOf(3L, "Venda doces", "ENTRADA", 6L, 1)) })
+                match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(3L, "Venda doces", "ENTRADA", 6L, 1)) })
             db.execSQL(match { it.startsWith("INSERT INTO `categorias_financeiras_novo`") },
-                match<Array<Any?>> { it.contentEquals(arrayOf(2L, "Ônibus", "SAIDA", 7L, 0)) })
+                match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(2L, "Ônibus", "SAIDA", 7L, 0)) })
             db.execSQL("DROP TABLE `categorias_financeiras`")
             db.execSQL("ALTER TABLE `categorias_financeiras_novo` RENAME TO `categorias_financeiras`")
             db.execSQL(match { it.startsWith("CREATE INDEX IF NOT EXISTS `index_categorias_financeiras_caixaId`") })
-            db.execSQL(match { it.startsWith("UPDATE `movimentacoes`") }, match<Array<Any?>> { it.contentEquals(arrayOf(3L, 11L)) })
+            db.execSQL(match { it.startsWith("UPDATE `movimentacoes`") }, match<Array<Any?>> { it.contentEquals(arrayOf<Any?>(3L, 11L)) })
         }
         verify(exactly = 1) { db.execSQL(match { it.startsWith("UPDATE `movimentacoes`") }, any()) }
     }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.chama.domain.eventos.FormularioFicha
 
 /**
  * RG, restrição alimentar e necessidades especiais, conforme o evento pede (ver [pedeRg] e [temCozinha]).

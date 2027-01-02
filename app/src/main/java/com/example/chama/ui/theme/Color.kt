@@ -19,9 +19,21 @@ val DouradoOnTertiary = Color(0xFFFFFFFF)
 val DouradoTertiaryContainer = Color(0xFFFCDFA6)
 val DouradoOnTertiaryContainer = Color(0xFF261A00)
 
-// Entradas do financeiro (verde legível sobre o fundo claro e o escuro)
-val VerdeEntrada = Color(0xFF2E7D32)
-val VerdeEntradaDark = Color(0xFF81C784)
+// Significado: para texto e ícone sobre o fundo da tela use colorScheme.sucesso e colorScheme.atencao
+// (CoresSemanticas.kt), que trocam de tom no tema escuro. Estas, fixas, servem de fundo com texto branco.
+val VerdeSucesso = Color(0xFF2E7D32)
+val VerdeSucessoDark = Color(0xFF81C784)
+val AmbarAtencao = Color(0xFF9A6B00)
+val AmbarAtencaoDark = Color(0xFFE6B04F)
+val LaranjaPendencia = Color(0xFFED6C02)
+
+// Botões de presença (texto branco)
+val VerdePresenca = Color(0xFF1B5E20)
+val VermelhoFalta = Color(0xFFB71C1C)
+val AmareloJustificada = Color(0xFFF57F17)
+
+val VerdeWhatsApp = Color(0xFF25D366)
+val DouradoGrafico = Color(0xFF9B8800)
 
 // Tema escuro
 val VinhoPrimaryDark = Color(0xFFFF9793)

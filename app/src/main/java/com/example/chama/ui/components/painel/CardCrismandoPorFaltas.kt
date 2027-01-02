@@ -49,7 +49,9 @@ import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
 import com.example.chama.data.PreferenciasApp
 import com.example.chama.data.entity.Crismando
-import com.example.chama.ui.screens.CrismandoFaltasInfo
+import com.example.chama.domain.painel.CrismandoFaltasInfo
+import com.example.chama.domain.painel.contatoPreferencial
+import com.example.chama.domain.painel.mensagemFaltas
 
 @Composable
 fun CardCrismandosPorFaltas(

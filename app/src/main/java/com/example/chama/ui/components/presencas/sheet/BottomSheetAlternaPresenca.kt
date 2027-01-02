@@ -14,14 +14,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.ui.components.common.BotaoContorno
+import com.example.chama.ui.theme.AmareloJustificada
+import com.example.chama.ui.theme.LaranjaPendencia
+import com.example.chama.ui.theme.VerdePresenca
+import com.example.chama.ui.theme.VermelhoFalta
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun BottomSheetAlternaPresenca(
@@ -40,10 +45,10 @@ fun BottomSheetAlternaPresenca(
     modifier: Modifier = Modifier
 ) {
     val corStatus = when (statusAtual) {
-        StatusPresenca.PRESENTE -> Color(0xFF2E7D32)
-        StatusPresenca.JUSTIFICADO -> Color(0xFFE65100)
-        StatusPresenca.NAO_INSCRITO -> Color(0xFF616161)
-        StatusPresenca.FALTA -> Color(0xFFC62828)
+        StatusPresenca.PRESENTE -> MaterialTheme.colorScheme.sucesso
+        StatusPresenca.JUSTIFICADO -> LaranjaPendencia
+        StatusPresenca.NAO_INSCRITO -> MaterialTheme.colorScheme.onSurfaceVariant
+        StatusPresenca.FALTA -> MaterialTheme.colorScheme.error
     }
 
     Card(
@@ -90,7 +95,7 @@ fun BottomSheetAlternaPresenca(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB71C1C),
+                            containerColor = VermelhoFalta,
                             contentColor = Color.White
                         )
                     ) {
@@ -105,7 +110,7 @@ fun BottomSheetAlternaPresenca(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1B5E20),
+                            containerColor = VerdePresenca,
                             contentColor = Color.White
                         )
                     ) {
@@ -120,18 +125,18 @@ fun BottomSheetAlternaPresenca(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF57F17),
+                                containerColor = AmareloJustificada,
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                             Text("Registrar Falta Justificada")
                         }
                     }
                 }
 
-                OutlinedButton(
+                BotaoContorno(
                     onClick = onCancelar,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)

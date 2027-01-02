@@ -19,35 +19,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.model.PessoaVendedora
-import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.rifas.PRECO_RIFA
-import com.example.chama.ui.components.rifas.formatarReais
-import com.example.chama.ui.components.rifas.mensagemCobranca
+import com.example.chama.ui.RifasViewModel
+import com.example.chama.domain.rifas.PRECO_RIFA
+import com.example.chama.domain.rifas.formatarReais
+import com.example.chama.domain.rifas.mensagemCobranca
 import com.example.chama.utils.ContatoUtils
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val VerdeWhatsApp = Color(0xFF25D366)
-private val VerdeAcertado = Color(0xFF2E7D32)
-
-private fun formatarData(iso: String): String =
-    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrDefault(iso)
+import com.example.chama.utils.diaMesAno
+import com.example.chama.ui.theme.VerdeWhatsApp
+import com.example.chama.ui.theme.sucesso
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun MenuSheet(
-    viewModel: MainViewModel,
+    viewModel: RifasViewModel,
     onAlterarVendedor: () -> Unit,
     onRemoverVendedor: () -> Unit,
     onAlternarIsPago: () -> Unit,
@@ -58,8 +52,8 @@ fun MenuSheet(
     onAlternarDevolucao: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val mapaVendedores by viewModel.mapaVendedores.collectAsState()
-    val todasRifas by viewModel.listaRifas.collectAsState()
+    val mapaVendedores by viewModel.mapaVendedores.collectAsStateWithLifecycle()
+    val todasRifas by viewModel.listaRifas.collectAsStateWithLifecycle()
 
     val vendedor = rifaSelecionada.vendedorId?.let(mapaVendedores::get)
     // Pendências de todos os blocos do vendedor, não só deste
@@ -88,7 +82,7 @@ fun MenuSheet(
                 Text(
                     text = "Acertado: pago e devolvido",
                     style = MaterialTheme.typography.labelLarge,
-                    color = VerdeAcertado,
+                    color = MaterialTheme.colorScheme.sucesso,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -140,7 +134,7 @@ fun MenuSheet(
 
             MenuSheetItem(
                 titulo = if (devolvidoEm == null) "Marcar como devolvido" else "Desfazer devolução",
-                subtitulo = devolvidoEm?.let { "Devolvido em ${formatarData(it)}" }
+                subtitulo = devolvidoEm?.let { "Devolvido em ${diaMesAno(it)}" }
                     ?: "O bloco voltou para a coordenação (não muda os pagamentos)",
                 onClick = onAlternarDevolucao
             )

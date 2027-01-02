@@ -9,12 +9,13 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -30,7 +31,7 @@ import androidx.compose.ui.Modifier
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import com.example.chama.utils.diaMesAno
 
 /** Campo de escolha numa lista fechada. [opcoes] traz o valor e o texto mostrado. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,7 +55,7 @@ fun <T> SeletorOpcao(
             label = { Text(rotulo) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = aberto) },
             modifier = Modifier
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth()
         )
         ExposedDropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
@@ -70,8 +71,6 @@ fun <T> SeletorOpcao(
         }
     }
 }
-
-private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** Data escolhida no calendário (toque no campo). Datas depois de [ate] ficam bloqueadas. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +89,7 @@ fun CampoData(
     }
 
     OutlinedTextField(
-        value = data.format(FORMATO_DATA),
+        value = data.diaMesAno(),
         onValueChange = {},
         readOnly = true,
         singleLine = true,

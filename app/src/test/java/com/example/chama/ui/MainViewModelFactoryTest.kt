@@ -45,7 +45,6 @@ class MainViewModelFactoryTest {
             database.rifaDao()
             database.colaboradorDao()
             database.presencaColaboradorDao()
-            database.backupDao()
         }
     }
 

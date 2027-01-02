@@ -20,14 +20,12 @@ val temAssinaturaRelease = listOf(
     localProperties.getProperty("RELEASE_KEY_PASSWORD")
 ).all { !it.isNullOrBlank() }
 
-val roomVersion = providers.gradleProperty("roomVersion").get()
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("com.google.devtools.ksp") version "2.3.6"
+    alias(libs.plugins.ksp)
     id("jacoco")
-    id("org.sonarqube")
+    alias(libs.plugins.sonarqube)
 }
 
 // Esquemas do Room versionados no git, para escrever e conferir migrações
@@ -37,14 +35,17 @@ ksp {
 
 android {
     namespace = "com.example.chama"
-    compileSdk = 36
+    // Exigido pelas bibliotecas; quem ativa os comportamentos novos do Android é o targetSdk
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.example.chama"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         // Feature de foto dos crismandos (avatar, câmera/galeria, zoom).
         // Desligada nesta turma; mude para "true" para reativar.
@@ -112,47 +113,56 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime.ktx)
+
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation("androidx.compose.material3:material3:1.3.1")
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:${roomVersion}")
-    ksp("androidx.room:room-compiler:$roomVersion")
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
-    implementation("androidx.navigation:navigation-compose:2.8.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
-    implementation("androidx.compose.material:material-icons-extended:1.7.0")
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.coil.compose)
+    implementation(libs.image.cropper)
 
-    implementation("io.coil-kt:coil-compose:2.6.0")
-    implementation("com.vanniktech:android-image-cropper:4.6.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.core:core-splashscreen:1.0.1")
+    // Testes unitários (JVM)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.junit.ktx)
+    testImplementation(libs.androidx.work.testing)
 
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
-
-    // Testes Unitários Locais (JVM)
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
-    testImplementation("io.mockk:mockk:1.13.10")
-    testImplementation("androidx.test:core-ktx:1.6.1")
-    testImplementation("androidx.test.ext:junit-ktx:1.2.1")
-    testImplementation("androidx.work:work-testing:2.9.1")
+    // Testes instrumentados
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }
 
+// Em ui/components, só os arquivos com @Composable ficam fora da cobertura: os demais são
+// regras em Kotlin puro (cálculos, formulários) e têm testes unitários.
+val arquivosComposable: List<String> = fileTree("src/main/java/com/example/chama/ui/components") {
+    include("**/*.kt")
+}.filter { "@Composable" in it.readText() }.map { it.nameWithoutExtension }.sorted()
+
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 tasks.register<JacocoReport>("jacocoCombinedReport") {
@@ -179,14 +189,13 @@ tasks.register<JacocoReport>("jacocoCombinedReport") {
         "**/*_ViewBinding*",
         "**/ui/screens/**",
         "**/ui/theme/**",
-        "**/ui/components/**",
         "**/MainActivity*.*",
         "**/ChamaApplication*.*",
         "**/PdfPresencaGenerator*.*",
         "**/PdfFichasGenerator*.*",
         "**/PdfAcertoRifasGenerator*.*",
         "**/PdfPassageirosGenerator*.*"
-    )
+    ) + arquivosComposable.map { "**/ui/components/**/${it}Kt*.class" }
 
     val buildDir = project.layout.buildDirectory.get().asFile
 
@@ -229,6 +238,8 @@ sonar {
         property("sonar.organization", "vinicamargo")
         property("sonar.host.url", "https://sonarcloud.io")
         property("sonar.sourceEncoding", "UTF-8")
+        // Imagens binárias em res/ não são código; sem isso o Sonar tenta lê-las como UTF-8.
+        property("sonar.exclusions", "**/*.png,**/*.webp,**/*.jpg,**/*.jpeg,**/*.gif")
 
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
@@ -241,11 +252,10 @@ sonar {
 
         property(
             "sonar.coverage.exclusions",
-            listOf(
+            (listOf(
                 "**/MainActivity*.*",
                 "**/ChamaApplication*.*",
                 "**/theme/**",
-                "**/components/**",
                 "**/ui/screens/**",
                 "**/navigation/**",
                 "**/PdfPresencaGenerator*.*",
@@ -255,7 +265,7 @@ sonar {
                 "**/NotificacaoAgendador*.*",
                 "**/BackupAgendador*.*",
                 "**/BackupWorker*.*"
-            ).joinToString(",")
+            ) + arquivosComposable.map { "**/ui/components/**/$it.kt" }).joinToString(",")
         )
     }
 }

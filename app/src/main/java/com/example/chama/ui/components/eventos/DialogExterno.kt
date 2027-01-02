@@ -19,7 +19,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Externo
-import com.example.chama.ui.components.financeiro.nomeRepetido
+import com.example.chama.domain.financeiro.nomeRepetido
+import com.example.chama.domain.eventos.FormularioFicha
 
 /** Cadastro de um externo novo, que fica disponível para os próximos eventos. */
 @Composable

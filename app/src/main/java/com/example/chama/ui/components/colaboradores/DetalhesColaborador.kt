@@ -37,13 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,31 +58,36 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.StatusBlocoRifa
-import com.example.chama.ui.VinculoBlocoResult
+import com.example.chama.ui.RifasViewModel
+import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.ui.components.common.AvatarInicial
-import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
+import com.example.chama.ui.components.common.BotaoContorno
+import com.example.chama.ui.components.crismandos.BlocoItemUI
+import com.example.chama.ui.components.crismandos.dialog.DialogAcoesBloco
+import com.example.chama.ui.components.crismandos.dialog.DialogVincularBloco
+import com.example.chama.ui.components.crismandos.section.SecaoFrequencia
+import com.example.chama.ui.components.crismandos.section.SecaoRifasVinculadas
 import com.example.chama.utils.ContatoUtils
+import com.example.chama.domain.pessoas.formatarCelular
+import com.example.chama.ui.theme.VerdeWhatsApp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
-private val VerdeWhatsApp = Color(0xFF25D366)
 
 /** Liga os detalhes do colaborador ao ViewModel (dados sempre atualizados após editar). */
 @Composable
 fun DetalhesColaboradorContainer(
     colaboradorId: Long,
     viewModel: MainViewModel,
+    rifasViewModel: RifasViewModel,
     onFechar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colaboradores by viewModel.listaColaboradores.collectAsState()
-    val listaRifas by viewModel.listaRifas.collectAsState()
-    val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val todasPresencas by viewModel.todasPresencasColaboradores.collectAsState()
+    val colaboradores by viewModel.listaColaboradores.collectAsStateWithLifecycle()
+    val listaRifas by rifasViewModel.listaRifas.collectAsStateWithLifecycle()
+    val diasComChamada by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencasColaboradores.collectAsStateWithLifecycle()
 
     val colaborador = colaboradores.firstOrNull { it.colaboradorId == colaboradorId }
     // Excluído (ou ainda carregando a lista): não há o que mostrar
@@ -128,9 +131,9 @@ fun DetalhesColaboradorContainer(
             viewModel.excluirColaborador(colaborador)
             onFechar()
         },
-        onVerificarBloco = { bloco -> viewModel.checarStatusBloco(bloco, colaborador.vendedorId) },
+        onVerificarBloco = { bloco -> rifasViewModel.checarStatusBloco(bloco, colaborador.vendedorId) },
         onVincularBloco = { vendedorId, bloco, onErro, onSucesso ->
-            viewModel.vincularVendedorAoBloco(vendedorId, bloco) { resultado ->
+            rifasViewModel.vincularVendedorAoBloco(vendedorId, bloco) { resultado ->
                 when (resultado) {
                     is VinculoBlocoResult.Sucesso -> onSucesso()
                     is VinculoBlocoResult.BlocoOcupado -> onErro("Bloco em posse de ${resultado.nomeResponsavel}")
@@ -142,8 +145,8 @@ fun DetalhesColaboradorContainer(
                 }
             }
         },
-        onDesvincularBloco = { viewModel.desvincularVendedorDoBloco(it) },
-        onSalvarPagamentosBloco = { bloco, pagos -> viewModel.salvarPagamentosBloco(bloco, pagos) },
+        onDesvincularBloco = { rifasViewModel.desvincularVendedorDoBloco(it) },
+        onSalvarPagamentosBloco = { bloco, pagos -> rifasViewModel.salvarPagamentosBloco(bloco, pagos) },
         modifier = modifier
     )
 }
@@ -328,11 +331,11 @@ fun DetalhesColaborador(
                     )
                     .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 20.dp)
             ) {
-                OutlinedButton(
+                BotaoContorno(
                     onClick = { editando = true },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)
+                    corFundo = MaterialTheme.colorScheme.surface
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))

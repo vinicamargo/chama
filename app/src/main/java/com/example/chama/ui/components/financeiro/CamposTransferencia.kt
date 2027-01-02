@@ -25,6 +25,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.ContaFinanceira
+import com.example.chama.domain.financeiro.FormularioTransferencia
+import com.example.chama.domain.financeiro.TipoTransferencia
+import com.example.chama.domain.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.formatarReais
 import java.time.LocalDate
 
 /**

@@ -77,7 +77,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(*MIGRACOES)
                     // Recria o banco só nas versões antigas sem migração (anteriores à 11).
                     // Da 11 em diante, faltar uma migração faz o Room lançar erro em vez de apagar os dados.
-                    .fallbackToDestructiveMigrationFrom(*VERSOES_SEM_MIGRACAO)
+                    .fallbackToDestructiveMigrationFrom(dropAllTables = false, *VERSOES_SEM_MIGRACAO)
                     // Banco novo já nasce com as contas iniciais (a migração 15 → 16 faz o mesmo)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) = inserirContasIniciais(db)

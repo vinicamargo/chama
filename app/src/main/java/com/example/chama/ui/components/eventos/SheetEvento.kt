@@ -20,9 +20,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,14 +40,18 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.ui.components.financeiro.CampoData
 import com.example.chama.ui.components.financeiro.SeletorOpcao
-import com.example.chama.ui.components.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.completarCentavos
+import com.example.chama.domain.eventos.FormularioEvento
 import java.time.LocalDate
 
 /** Sheet na altura toda, com título e rolagem: a base dos formulários de eventos. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SheetFormulario(titulo: String, onFechar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val estado = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estado, modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier

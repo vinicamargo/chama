@@ -15,19 +15,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.chama.ui.components.common.BotaoContorno
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,6 +42,9 @@ import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.domain.financeiro.FormularioLancamento
+import com.example.chama.domain.financeiro.FormularioTransferencia
+import com.example.chama.domain.financeiro.completarCentavos
 import java.time.LocalDate
 
 /**
@@ -78,7 +82,10 @@ fun SheetLancamento(
     var adicionandoCategoria by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val erro = form.erro(hoje)
-    val estadoSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val estadoSheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     // Sempre na altura toda: não pula de tamanho ao trocar entre entrada, saída e transferência
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estadoSheet, modifier = Modifier.fillMaxHeight()) {
@@ -209,7 +216,7 @@ fun SheetLancamento(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (original != null && !original.cancelada) {
-                    OutlinedButton(onClick = { pedindoMotivo = true }, modifier = Modifier.weight(1f)) {
+                    BotaoContorno(onClick = { pedindoMotivo = true }, modifier = Modifier.weight(1f)) {
                         Text("Excluir")
                     }
                 }

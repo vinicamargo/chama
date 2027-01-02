@@ -19,8 +19,7 @@ fun mainViewModelFactory(database: AppDatabase): ViewModelProvider.Factory = vie
             database.vendedorDao(),
             database.rifaDao(),
             database.colaboradorDao(),
-            database.presencaColaboradorDao(),
-            database.backupDao()
+            database.presencaColaboradorDao()
         )
     }
 }

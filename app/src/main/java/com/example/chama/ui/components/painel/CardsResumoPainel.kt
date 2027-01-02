@@ -37,12 +37,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.PresencaColaborador
-import com.example.chama.ui.components.rifas.formatarReais
-import com.example.chama.ui.screens.FiltroDevolucao
-import com.example.chama.ui.screens.StatusBloco
+import com.example.chama.domain.rifas.formatarReais
+import com.example.chama.domain.rifas.FiltroDevolucao
+import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.utils.ContatoUtils
+import com.example.chama.domain.painel.AlertasPainel
+import com.example.chama.domain.painel.FrequenciaEquipe
+import com.example.chama.domain.painel.ResumoRifasPainel
+import com.example.chama.domain.painel.pontosPresencaEquipe
+import com.example.chama.ui.theme.VerdeWhatsApp
 
-private val VerdeWhatsApp = Color(0xFF25D366)
 
 /** Atalho de WhatsApp com a mensagem já escrita (listas do Painel). */
 @Composable

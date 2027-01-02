@@ -40,12 +40,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
+import com.example.chama.domain.painel.agruparPorFaixaEtaria
 import java.time.LocalDate
-
-data class CrismandoComIdade(
-    val crismando: Crismando,
-    val idadeExata: Int
-)
 
 /** Gráfico por faixa etária (aba do card Perfil da Turma). */
 @Composable

@@ -43,7 +43,6 @@ import com.example.chama.ui.components.common.CampoBuscaCompacto
 import com.example.chama.ui.components.common.BotaoExpandirFiltros
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,26 +57,27 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.EventosViewModel
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.eventos.FiltroInscritos
-import com.example.chama.ui.components.eventos.FiltroPresencaEvento
-import com.example.chama.ui.components.eventos.FormularioFicha
+import com.example.chama.domain.eventos.FiltroInscritos
+import com.example.chama.domain.eventos.FiltroPresencaEvento
+import com.example.chama.domain.eventos.FormularioFicha
 import com.example.chama.ui.components.eventos.ResumoEvento
-import com.example.chama.ui.components.eventos.resumoFinanceiroEvento
-import com.example.chama.ui.components.eventos.Participante
-import com.example.chama.ui.components.eventos.SEM_ONIBUS
+import com.example.chama.domain.eventos.resumoFinanceiroEvento
+import com.example.chama.domain.eventos.Participante
+import com.example.chama.domain.eventos.SEM_ONIBUS
 import com.example.chama.ui.components.eventos.SecaoPagamento
-import com.example.chama.ui.components.eventos.SituacaoPagamento
-import com.example.chama.ui.components.eventos.pagamentosDaInscricao
-import com.example.chama.ui.components.eventos.situacoesDePagamento
+import com.example.chama.domain.eventos.SituacaoPagamento
+import com.example.chama.domain.eventos.pagamentosDaInscricao
+import com.example.chama.domain.eventos.situacoesDePagamento
 import com.example.chama.ui.components.eventos.SheetEvento
 import com.example.chama.ui.components.eventos.SheetInscrever
 import com.example.chama.ui.components.eventos.SheetInscricao
-import com.example.chama.ui.components.eventos.filtrarParticipantes
-import com.example.chama.ui.components.eventos.onibusDe
-import com.example.chama.ui.components.eventos.participantesDoEvento
-import com.example.chama.ui.components.eventos.pessoasNaoInscritas
-import com.example.chama.ui.components.eventos.rotuloInscritos
-import com.example.chama.ui.components.eventos.temCozinha
+import com.example.chama.domain.eventos.filtrarParticipantes
+import com.example.chama.domain.eventos.onibusDe
+import com.example.chama.domain.eventos.participantesDoEvento
+import com.example.chama.domain.eventos.pessoasNaoInscritas
+import com.example.chama.domain.eventos.rotuloInscritos
+import com.example.chama.domain.eventos.temCozinha
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -97,14 +97,14 @@ fun TelaEvento(
     hoje: LocalDate,
     onVoltar: () -> Unit
 ) {
-    val eventos by viewModel.eventos.collectAsState()
-    val todasInscricoes by viewModel.inscricoes.collectAsState()
-    val externos by viewModel.externos.collectAsState()
-    val pagamentos by viewModel.pagamentos.collectAsState()
-    val contas by viewModel.contas.collectAsState()
-    val caixas by viewModel.caixas.collectAsState()
-    val crismandos by mainViewModel.listaCrismandosOriginal.collectAsState()
-    val colaboradores by mainViewModel.listaColaboradores.collectAsState()
+    val eventos by viewModel.eventos.collectAsStateWithLifecycle()
+    val todasInscricoes by viewModel.inscricoes.collectAsStateWithLifecycle()
+    val externos by viewModel.externos.collectAsStateWithLifecycle()
+    val pagamentos by viewModel.pagamentos.collectAsStateWithLifecycle()
+    val contas by viewModel.contas.collectAsStateWithLifecycle()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val crismandos by mainViewModel.listaCrismandosOriginal.collectAsStateWithLifecycle()
+    val colaboradores by mainViewModel.listaColaboradores.collectAsStateWithLifecycle()
 
     val evento = eventos.find { it.eventoId == eventoId }
     val inscricoes = remember(todasInscricoes, eventoId) { todasInscricoes.filter { it.eventoId == eventoId } }

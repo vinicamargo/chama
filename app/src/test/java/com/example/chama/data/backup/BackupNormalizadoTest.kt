@@ -402,7 +402,7 @@ class BackupNormalizadoTest {
 
         // Fica a do crismando existente (sem a repetida) e a do externo; o colaborador não existe
         assertEquals(listOf(1L, 3L), quebrado.eventos!!.inscricoes.map { it.inscricaoId })
-        assertTrue(quebrado.eventos!!.eventos.all { it.caixaId == null })
+        assertTrue(quebrado.eventos.eventos.all { it.caixaId == null })
         assertEquals(listOf(1L, null), quebrado.financeiro!!.movimentacoes.map { it.inscricaoId })
     }
 

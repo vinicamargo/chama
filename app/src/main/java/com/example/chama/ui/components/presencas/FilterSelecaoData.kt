@@ -27,7 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,28 +43,18 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.chama.data.entity.Presenca
-import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.domain.presencas.ResumoEncontro
+import com.example.chama.domain.presencas.resumoDoEncontro
+import com.example.chama.utils.diaMes
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val LocalePtBr = Locale("pt", "BR")
+private val LocalePtBr = Locale.forLanguageTag("pt-BR")
 private val FormatoBarra = DateTimeFormatter.ofPattern("EEE, dd 'de' MMMM", LocalePtBr)
 private val FormatoLista = DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", LocalePtBr)
-private val FormatoCurto = DateTimeFormatter.ofPattern("dd/MM", LocalePtBr)
-
-/** Presentes e inscritos de um encontro (quem não estava inscrito não entra na conta). */
-data class ResumoEncontro(val presentes: Int, val inscritos: Int)
-
-fun resumoDoEncontro(presencas: List<Presenca>): ResumoEncontro {
-    val inscritos = presencas.filter { it.status != StatusPresenca.NAO_INSCRITO }
-    return ResumoEncontro(
-        presentes = inscritos.count { it.status == StatusPresenca.PRESENTE },
-        inscritos = inscritos.size
-    )
-}
 
 /**
  * Barra de encontro: setas para o anterior/seguinte e toque na data para a lista completa
@@ -76,9 +65,9 @@ fun FilterSelecaoData(
     viewModel: MainViewModel,
     modifier: Modifier
 ) {
-    val diasDeCrismaStrings by viewModel.diasComChamada.collectAsState(initial = emptyList())
-    val diaSelecionadoString by viewModel.diaSelecionado.collectAsState()
-    val todasPresencas by viewModel.todasPresencas.collectAsState()
+    val diasDeCrismaStrings by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val diaSelecionadoString by viewModel.diaSelecionado.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencas.collectAsStateWithLifecycle()
 
     // Encontros até hoje, do mais antigo para o mais recente
     val encontros = remember(diasDeCrismaStrings, viewModel.dataDeHoje) {
@@ -207,7 +196,7 @@ fun FilterSelecaoData(
                 TextButton(onClick = { irPara(maisRecente) }) {
                     Icon(Icons.Default.Update, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Ir para o mais recente (${maisRecente.format(FormatoCurto)})")
+                    Text("Ir para o mais recente (${maisRecente.diaMes()})")
                 }
             }
         }
