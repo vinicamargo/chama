@@ -9,12 +9,15 @@ import android.graphics.pdf.PdfDocument
 import androidx.core.graphics.toColorInt
 import com.example.chama.data.entity.Evento
 import com.example.chama.ui.components.eventos.Participante
-import com.example.chama.ui.components.eventos.passageirosPorOnibus
+import com.example.chama.ui.components.eventos.tabelasDePassageiros
 import com.example.chama.ui.components.eventos.periodoEvento
 import java.io.File
 import java.io.FileOutputStream
 
-/** Lista de passageiros para imprimir: só nome e RG, com cada ônibus começando numa folha nova. */
+/**
+ * Lista de passageiros para imprimir: só nome e RG, com cada ônibus começando numa folha nova.
+ * Cada ônibus tem uma linha por lugar; as que sobram saem em branco para completar à mão.
+ */
 object PdfPassageirosGenerator {
 
     private const val PAGE_WIDTH = 595 // A4 retrato
@@ -35,7 +38,8 @@ object PdfPassageirosGenerator {
     private val ZEBRA = "#EFEFEF".toColorInt()
     private val BORDA = "#697276".toColorInt()
 
-    private class Folha(val titulo: String?, val total: Int, val primeiroNumero: Int, val passageiros: List<Participante>)
+    /** [passageiros] nulo é linha em branco. */
+    private class Folha(val titulo: String?, val total: Int, val primeiroNumero: Int, val passageiros: List<Participante?>)
 
     fun gerarPdf(context: Context, evento: Evento, participantes: List<Participante>): File {
         val pdf = PdfDocument()
@@ -44,9 +48,10 @@ object PdfPassageirosGenerator {
 
         val topoTabela = MARGIN + ALTURA_TOPO
         val linhasPorFolha = ((PAGE_HEIGHT - topoTabela - HEADER_HEIGHT - MARGIN) / ROW_HEIGHT).toInt()
-        val folhas = passageirosPorOnibus(evento, participantes).flatMap { (titulo, lista) ->
-            lista.chunked(linhasPorFolha).mapIndexed { indice, parte ->
-                Folha(titulo, lista.size, indice * linhasPorFolha + 1, parte)
+        val folhas = tabelasDePassageiros(evento, participantes).flatMap { tabela ->
+            val linhas: List<Participante?> = tabela.passageiros + List(tabela.linhas - tabela.passageiros.size) { null }
+            linhas.chunked(linhasPorFolha).mapIndexed { indice, parte ->
+                Folha(tabela.titulo, tabela.passageiros.size, indice * linhasPorFolha + 1, parte)
             }
         }.ifEmpty { listOf(Folha(null, 0, 1, emptyList())) }
 
@@ -89,8 +94,8 @@ object PdfPassageirosGenerator {
             linha(
                 canvas, paint, textPaint, topo + HEADER_HEIGHT + i * ROW_HEIGHT, ROW_HEIGHT,
                 if (i % 2 == 1) ZEBRA else Color.WHITE, Color.BLACK,
-                (folha.primeiroNumero + i).toString(), passageiro.nome,
-                passageiro.rg?.trim()?.ifEmpty { null } ?: "Não informado", false,
+                (folha.primeiroNumero + i).toString(), passageiro?.nome.orEmpty(),
+                if (passageiro == null) "" else passageiro.rg?.trim()?.ifEmpty { null } ?: "Não informado", false,
             )
         }
     }

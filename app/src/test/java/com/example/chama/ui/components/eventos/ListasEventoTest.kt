@@ -123,4 +123,23 @@ class ListasEventoTest {
         assertEquals(listOf("Ônibus 2" to listOf("Ana")), nomes(evento, participantes.take(1)))
         assertEquals(listOf(null to listOf("Ana")), nomes(evento.copy(quantidadeOnibus = 0), participantes.take(1)))
     }
+
+    @Test
+    fun tabelasDePassageiros_todoOnibusSaiComUmaLinhaPorLugar() {
+        val comLugares = evento.copy(lugaresPorOnibus = 48)
+
+        val tabelas = tabelasDePassageiros(comLugares, participantes.take(1))
+
+        // Ônibus 1 vazio também sai; "Sem ônibus" vazio não
+        assertEquals(listOf("Ônibus 1", "Ônibus 2"), tabelas.map { it.titulo })
+        assertEquals(listOf(48, 48), tabelas.map { it.linhas })
+        assertEquals(listOf(0, 1), tabelas.map { it.passageiros.size })
+
+        val semLugares = tabelasDePassageiros(evento.copy(lugaresPorOnibus = null), participantes)
+        assertEquals(semLugares.map { it.passageiros.size }, semLugares.map { it.linhas })
+        assertEquals("Sem ônibus", semLugares.last().titulo)
+
+        val semOnibus = tabelasDePassageiros(evento.copy(quantidadeOnibus = 0), participantes.take(1)).single()
+        assertEquals(TabelaPassageiros(null, semOnibus.passageiros, 1), semOnibus)
+    }
 }

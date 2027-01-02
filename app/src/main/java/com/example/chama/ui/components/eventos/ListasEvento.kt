@@ -52,6 +52,28 @@ fun passageirosPorOnibus(evento: Evento, participantes: List<Participante>): Lis
     return grupos.filter { it.second.isNotEmpty() }
 }
 
+/** Uma tabela do PDF de passageiros: quem vai nela e quantas linhas ela tem (as que sobram vão em branco). */
+data class TabelaPassageiros(val titulo: String?, val passageiros: List<Participante>, val linhas: Int)
+
+/**
+ * Tabelas para imprimir: cada ônibus sai sempre, com uma linha por lugar mesmo que não esteja cheio,
+ * para poder completar à mão. "Sem ônibus" só sai se tiver alguém; evento sem ônibus sai numa tabela só.
+ */
+fun tabelasDePassageiros(evento: Evento, participantes: List<Participante>): List<TabelaPassageiros> {
+    val grupos = passageirosPorOnibus(evento, participantes).toMap()
+    if (evento.quantidadeOnibus == 0) {
+        val todos = grupos[null].orEmpty()
+        return listOf(TabelaPassageiros(null, todos, todos.size))
+    }
+    val onibus = (1..evento.quantidadeOnibus).map { numero ->
+        val titulo = "Ônibus $numero"
+        val lista = grupos[titulo].orEmpty()
+        TabelaPassageiros(titulo, lista, maxOf(evento.lugaresPorOnibus ?: 0, lista.size))
+    }
+    val semOnibus = grupos["Sem ônibus"]?.let { TabelaPassageiros("Sem ônibus", it, it.size) }
+    return onibus + listOfNotNull(semOnibus)
+}
+
 /** Por ônibus, numerada a partir de 1 em cada um. Evento sem ônibus sai numa lista só. */
 fun listaPassageiros(evento: Evento, participantes: List<Participante>): String {
     val passageiros = vao(participantes)
