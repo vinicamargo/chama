@@ -196,7 +196,6 @@ fun TelaFinanceiro(
                             CardCaixasFinanceiro(
                                 caixas = caixas,
                                 saldos = saldosPorCaixa,
-                                onGerenciar = onIrParaCadastros,
                                 onAbrirCaixa = onAbrirCaixa
                             )
                         },

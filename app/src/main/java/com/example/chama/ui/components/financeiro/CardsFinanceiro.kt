@@ -11,12 +11,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,24 +69,19 @@ fun CardSaldoFinanceiro(
     }
 }
 
-/** Saldo de cada caixa e o progresso das metas. Encerrados ficam escondidos até pedir para mostrar. */
+/** Saldo de cada caixa aberto e o progresso das metas. Encerrados só aparecem em Caixas e contas. */
 @Composable
 fun CardCaixasFinanceiro(
     caixas: List<Caixa>,
     saldos: Map<Long?, Long>,
-    onGerenciar: () -> Unit,
     onAbrirCaixa: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var mostrarEncerrados by rememberSaveable { mutableStateOf(false) }
-    val temEncerrados = caixas.any { it.encerrado }
-    val visiveis = caixas.filter { mostrarEncerrados || !it.encerrado }
+    val visiveis = caixas.filter { !it.encerrado }
     val semCaixa = saldos[null] ?: 0L
 
     CardPainelGrafico(modifier = modifier) {
-        CabecalhoCard("Caixas") {
-            TextButton(onClick = onGerenciar) { Text("Gerenciar") }
-        }
+        CabecalhoCard("Caixas") {}
         if (visiveis.isEmpty() && semCaixa == 0L) {
             Text(
                 "Nenhum caixa ainda. Crie caixas para separar o dinheiro por finalidade (retiro, viagem, espórtula…).",
@@ -107,18 +97,13 @@ fun CardCaixasFinanceiro(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.clickable(onClickLabel = "Abrir caixa") { onAbrirCaixa(caixa.caixaId) }
                 ) {
-                    LinhaValor(if (caixa.encerrado) "${caixa.nome} (encerrado)" else caixa.nome, saldo)
+                    LinhaValor(caixa.nome, saldo)
                     progressoMeta(caixa, saldo)?.let { BarraMeta(caixa.nome, it) }
                 }
             }
             if (semCaixa != 0L) {
                 if (visiveis.isNotEmpty()) DivisorSuave()
                 LinhaValor("Sem caixa", semCaixa)
-            }
-        }
-        if (temEncerrados) {
-            TextButton(onClick = { mostrarEncerrados = !mostrarEncerrados }) {
-                Text(if (mostrarEncerrados) "Esconder caixas encerrados" else "Mostrar caixas encerrados")
             }
         }
     }
