@@ -16,9 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import com.example.chama.ui.theme.VerdeEntrada
-import com.example.chama.ui.theme.VerdeEntradaDark
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +27,7 @@ import com.example.chama.domain.financeiro.ProgressoMeta
 import com.example.chama.domain.financeiro.TotaisFinanceiros
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.progressoMeta
+import com.example.chama.ui.theme.sucesso
 
 /** Saldo total, por conta, e as entradas e saídas (sem transferências). */
 @Composable
@@ -67,7 +65,7 @@ fun CardSaldoFinanceiro(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ValorPequeno("Entradas", totais.entradasCentavos, corEntrada())
+            ValorPequeno("Entradas", totais.entradasCentavos, MaterialTheme.colorScheme.sucesso)
             ValorPequeno("Saídas", totais.saidasCentavos, MaterialTheme.colorScheme.error, Alignment.End)
         }
     }
@@ -182,11 +180,6 @@ private fun ValorPequeno(rotulo: String, centavos: Long, cor: Color, alinhamento
 private fun DivisorSuave() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 }
-
-/** Verde das entradas; o vermelho das saídas é o error do tema. Tom conforme o fundo (claro ou escuro). */
-@Composable
-internal fun corEntrada(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) VerdeEntradaDark else VerdeEntrada
 
 /** Saldo negativo em vermelho: é sinal de lançamento faltando. */
 @Composable

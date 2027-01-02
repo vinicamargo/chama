@@ -45,8 +45,8 @@ import com.example.chama.domain.painel.AlertasPainel
 import com.example.chama.domain.painel.FrequenciaEquipe
 import com.example.chama.domain.painel.ResumoRifasPainel
 import com.example.chama.domain.painel.pontosPresencaEquipe
+import com.example.chama.ui.theme.VerdeWhatsApp
 
-private val VerdeWhatsApp = Color(0xFF25D366)
 
 /** Atalho de WhatsApp com a mensagem já escrita (listas do Painel). */
 @Composable

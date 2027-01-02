@@ -35,7 +35,6 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.common.BotaoContorno
-import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.utils.PdfPassageirosGenerator
 import com.example.chama.domain.eventos.Participante
@@ -54,6 +53,7 @@ import com.example.chama.domain.eventos.rotulo
 import com.example.chama.domain.eventos.rotuloInscritos
 import com.example.chama.domain.eventos.temCozinha
 import com.example.chama.domain.eventos.tituloListaDeQuemVai
+import com.example.chama.ui.theme.sucesso
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,7 +153,7 @@ fun ResumoEvento(
                 LinhaResumo("Esperado", formatarReais(it.esperadoCentavos))
                 Row {
                     Text("Arrecadado", modifier = Modifier.weight(1f))
-                    Text(formatarReais(it.arrecadadoCentavos), color = corEntrada(), fontWeight = FontWeight.SemiBold)
+                    Text(formatarReais(it.arrecadadoCentavos), color = MaterialTheme.colorScheme.sucesso, fontWeight = FontWeight.SemiBold)
                 }
                 LinhaResumo("Faltando", formatarReais(it.faltandoCentavos))
                 LinhaResumo("Pessoas com pagamento pendente", it.pendentes.toString())

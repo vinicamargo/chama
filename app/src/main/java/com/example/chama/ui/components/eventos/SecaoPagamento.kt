@@ -34,11 +34,11 @@ import com.example.chama.ui.components.financeiro.CampoData
 import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
 import com.example.chama.ui.components.financeiro.SeletorOpcao
 import com.example.chama.domain.financeiro.completarCentavos
-import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.lerValorEmCentavos
 import com.example.chama.domain.eventos.SituacaoPagamento
 import com.example.chama.utils.diaMes
+import com.example.chama.ui.theme.sucesso
 import java.time.LocalDate
 
 /**
@@ -87,7 +87,7 @@ fun SecaoPagamento(
             )
             Text(
                 (if (devolucao) "-" else "") + formatarReais(pagamento.valorCentavos),
-                color = if (devolucao) MaterialTheme.colorScheme.error else corEntrada(),
+                color = if (devolucao) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.sucesso,
                 fontWeight = FontWeight.SemiBold
             )
         }

@@ -30,6 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.components.common.BotaoContorno
+import com.example.chama.ui.theme.AmareloJustificada
+import com.example.chama.ui.theme.LaranjaPendencia
+import com.example.chama.ui.theme.VerdePresenca
+import com.example.chama.ui.theme.VermelhoFalta
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun BottomSheetAlternaPresenca(
@@ -40,10 +45,10 @@ fun BottomSheetAlternaPresenca(
     modifier: Modifier = Modifier
 ) {
     val corStatus = when (statusAtual) {
-        StatusPresenca.PRESENTE -> Color(0xFF2E7D32)
-        StatusPresenca.JUSTIFICADO -> Color(0xFFE65100)
-        StatusPresenca.NAO_INSCRITO -> Color(0xFF616161)
-        StatusPresenca.FALTA -> Color(0xFFC62828)
+        StatusPresenca.PRESENTE -> MaterialTheme.colorScheme.sucesso
+        StatusPresenca.JUSTIFICADO -> LaranjaPendencia
+        StatusPresenca.NAO_INSCRITO -> MaterialTheme.colorScheme.onSurfaceVariant
+        StatusPresenca.FALTA -> MaterialTheme.colorScheme.error
     }
 
     Card(
@@ -90,7 +95,7 @@ fun BottomSheetAlternaPresenca(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB71C1C),
+                            containerColor = VermelhoFalta,
                             contentColor = Color.White
                         )
                     ) {
@@ -105,7 +110,7 @@ fun BottomSheetAlternaPresenca(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1B5E20),
+                            containerColor = VerdePresenca,
                             contentColor = Color.White
                         )
                     ) {
@@ -120,7 +125,7 @@ fun BottomSheetAlternaPresenca(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF57F17),
+                                containerColor = AmareloJustificada,
                                 contentColor = Color.White
                             )
                         ) {

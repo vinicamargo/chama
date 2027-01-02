@@ -36,6 +36,8 @@ import com.example.chama.domain.painel.descricaoGraficoFatias
 import com.example.chama.domain.painel.foraDaConta
 import com.example.chama.domain.painel.mensagemCertidao
 import com.example.chama.domain.painel.resumoSacramento
+import androidx.compose.material3.MaterialTheme
+import com.example.chama.ui.theme.DouradoGrafico
 
 private enum class TipoFiltroLista {
     NENHUM, SIM, NAO
@@ -45,7 +47,7 @@ private enum class TipoFiltroLista {
 fun CardGraficoSacramentos(
     crismandos: List<Crismando>,
     modifier: Modifier = Modifier,
-    corDestaque: Color = Color(0xFF9B8800),
+    corDestaque: Color = DouradoGrafico,
     onCrismandoClick: (Crismando) -> Unit = {},
     // Incrementado pelo alerta do topo: abre a lista de certidões pendentes
     pedidoCertidoesPendentes: Int = 0

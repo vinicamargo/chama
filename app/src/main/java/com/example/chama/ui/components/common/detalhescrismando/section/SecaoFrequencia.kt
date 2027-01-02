@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun SecaoFrequencia(
@@ -46,7 +47,7 @@ fun SecaoFrequencia(
                 text = "%.0f%%".format(porcentagemPresenca),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (porcentagemPresenca >= 75f) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                color = if (porcentagemPresenca >= 75f) MaterialTheme.colorScheme.sucesso else MaterialTheme.colorScheme.error
             )
         }
     ) {
@@ -73,14 +74,14 @@ fun SecaoFrequencia(
                             text = "%.0f%%".format(porcentagemPresenca),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (porcentagemPresenca >= 75f) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                            color = if (porcentagemPresenca >= 75f) MaterialTheme.colorScheme.sucesso else MaterialTheme.colorScheme.error
                         )
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Presente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("$totalPresentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                            Text("$totalPresentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.sucesso)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Faltas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -101,8 +102,8 @@ fun SecaoFrequencia(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = Color(0xFF2E7D32),
-                    trackColor = Color(0xFFC62828).copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.sucesso,
+                    trackColor = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                     drawStopIndicator = {}
                 )
             }

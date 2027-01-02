@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.domain.rifas.PRECO_RIFA
 import com.example.chama.domain.rifas.formatarReais
+import com.example.chama.ui.theme.atencao
+import com.example.chama.ui.theme.sucesso
 import kotlin.math.roundToInt
 
 /** Totais + progresso de pagamento + valores (calculados por rifa, aceitando pagamento parcial). */
@@ -55,7 +57,7 @@ fun ResumoRifas(totalBlocos: Int, totalRifas: Int, rifasPagas: Int, rifasARecebe
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
-            color = VerdePago,
+            color = MaterialTheme.colorScheme.sucesso,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             drawStopIndicator = {}
         )
@@ -68,13 +70,13 @@ fun ResumoRifas(totalBlocos: Int, totalRifas: Int, rifasPagas: Int, rifasARecebe
                 text = "${formatarReais(rifasPagas * PRECO_RIFA)} arrecadados",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = VerdePago
+                color = MaterialTheme.colorScheme.sucesso
             )
             Text(
                 text = "${formatarReais(rifasAReceber * PRECO_RIFA)} a receber",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = corTextoPendente()
+                color = MaterialTheme.colorScheme.atencao
             )
         }
 

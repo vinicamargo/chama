@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,9 +36,8 @@ import com.example.chama.domain.rifas.formatarReais
 import com.example.chama.domain.rifas.mensagemCobranca
 import com.example.chama.utils.ContatoUtils
 import com.example.chama.utils.diaMesAno
-
-private val VerdeWhatsApp = Color(0xFF25D366)
-private val VerdeAcertado = Color(0xFF2E7D32)
+import com.example.chama.ui.theme.VerdeWhatsApp
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun MenuSheet(
@@ -84,7 +82,7 @@ fun MenuSheet(
                 Text(
                     text = "Acertado: pago e devolvido",
                     style = MaterialTheme.typography.labelLarge,
-                    color = VerdeAcertado,
+                    color = MaterialTheme.colorScheme.sucesso,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

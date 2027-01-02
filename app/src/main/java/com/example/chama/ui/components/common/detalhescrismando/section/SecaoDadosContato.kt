@@ -29,8 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
 import com.example.chama.utils.ContatoUtils
+import com.example.chama.ui.theme.VerdeWhatsApp
 
-private val VerdeWhatsApp = Color(0xFF25D366)
 
 /**
  * Contatos (crismando e responsável) sempre visíveis nos detalhes, agrupados num

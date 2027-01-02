@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
+import com.example.chama.ui.theme.atencao
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun DialogAcoesBloco(
@@ -72,8 +74,8 @@ fun DialogAcoesBloco(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = when {
-                            blocoItem.estaPago -> Color(0xFF2E7D32)
-                            blocoItem.parcial -> Color(0xFF9A6B00)
+                            blocoItem.estaPago -> MaterialTheme.colorScheme.sucesso
+                            blocoItem.parcial -> MaterialTheme.colorScheme.atencao
                             else -> MaterialTheme.colorScheme.error
                         }
                     )
@@ -89,10 +91,10 @@ fun DialogAcoesBloco(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = Color(0xFF2E7D32)
+                            tint = MaterialTheme.colorScheme.sucesso
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Registrar pagamento", color = Color(0xFF2E7D32))
+                        Text(text = "Registrar pagamento", color = MaterialTheme.colorScheme.sucesso)
                     }
 
                     BotaoContorno(

@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Crismando
+import com.example.chama.ui.theme.LaranjaPendencia
+import com.example.chama.ui.theme.sucesso
 
 @Composable
 fun SecaoSacramentos(
@@ -52,14 +54,14 @@ fun SecaoSacramentos(
                 Text(
                     text = "Pendências",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFED6C02),
+                    color = LaranjaPendencia,
                     fontWeight = FontWeight.Bold
                 )
             } else {
                 Text(
                     text = "Regular",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF2E7D32),
+                    color = MaterialTheme.colorScheme.sucesso,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -86,7 +88,7 @@ fun SecaoSacramentos(
                     Icon(
                         imageVector = if (crismando.isBatizado) Icons.Default.CheckCircle else Icons.Default.Warning,
                         contentDescription = null,
-                        tint = if (crismando.isBatizado) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                        tint = if (crismando.isBatizado) MaterialTheme.colorScheme.sucesso else MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -106,9 +108,9 @@ fun SecaoSacramentos(
 
                     // Certidão
                     val (textoCertidao, corCertidao) = when {
-                        crismando.certidaoBatismoEntregue -> "Entregue" to Color(0xFF2E7D32)
-                        crismando.certidaoBatismoDispensada -> "Dispensada (batizado na Diocese de Santo André)" to Color(0xFF2E7D32)
-                        else -> "Pendente de Entrega" to Color(0xFFED6C02)
+                        crismando.certidaoBatismoEntregue -> "Entregue" to MaterialTheme.colorScheme.sucesso
+                        crismando.certidaoBatismoDispensada -> "Dispensada (batizado na Diocese de Santo André)" to MaterialTheme.colorScheme.sucesso
+                        else -> "Pendente de Entrega" to LaranjaPendencia
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -166,7 +168,7 @@ fun SecaoSacramentos(
                     Icon(
                         imageVector = if (crismando.temPrimeiraComunhao) Icons.Default.CheckCircle else Icons.Default.Warning,
                         contentDescription = null,
-                        tint = if (crismando.temPrimeiraComunhao) Color(0xFF2E7D32) else Color(0xFFED6C02),
+                        tint = if (crismando.temPrimeiraComunhao) MaterialTheme.colorScheme.sucesso else LaranjaPendencia,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -176,7 +178,7 @@ fun SecaoSacramentos(
                             text = if (crismando.temPrimeiraComunhao) "Já recebeu a 1ª Comunhão" else "(Receberá durante a catequese)",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (crismando.temPrimeiraComunhao) MaterialTheme.colorScheme.onSurface else Color(0xFFED6C02)
+                            color = if (crismando.temPrimeiraComunhao) MaterialTheme.colorScheme.onSurface else LaranjaPendencia
                         )
                     }
                 }

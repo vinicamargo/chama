@@ -68,6 +68,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Alignment
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
 import com.example.chama.domain.painel.resumoTituloPainel
+import com.example.chama.ui.theme.DouradoGrafico
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -239,7 +240,7 @@ fun TelaPainelGerencial(
                                 CardGraficoSacramentos(
                                     crismandos = crismandos,
                                     modifier = Modifier.bringIntoViewRequester(requesterSacramentos),
-                                    corDestaque = Color(0xFF9B8800),
+                                    corDestaque = DouradoGrafico,
                                     onCrismandoClick = { crismandoDetalhes = it },
                                     pedidoCertidoesPendentes = pedidoCertidoes
                                 )

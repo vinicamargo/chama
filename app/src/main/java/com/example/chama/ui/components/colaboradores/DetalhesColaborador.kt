@@ -71,9 +71,9 @@ import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFre
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
 import com.example.chama.utils.ContatoUtils
 import com.example.chama.domain.pessoas.formatarCelular
+import com.example.chama.ui.theme.VerdeWhatsApp
 import java.time.LocalDate
 
-private val VerdeWhatsApp = Color(0xFF25D366)
 
 /** Liga os detalhes do colaborador ao ViewModel (dados sempre atualizados após editar). */
 @Composable

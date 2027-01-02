@@ -36,8 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.domain.rifas.PRECO_RIFA
 import com.example.chama.domain.rifas.formatarReais
-
-private val VerdePagamento = Color(0xFF2E7D32)
+import com.example.chama.ui.theme.VerdeSucesso
 
 /**
  * Registro de pagamento por número: cada rifa do bloco pode ser marcada como paga.
@@ -122,7 +121,7 @@ private fun NumeroRifaToggle(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),
-        color = if (pago) VerdePagamento else Color.Transparent,
+        color = if (pago) VerdeSucesso else Color.Transparent,
         contentColor = if (pago) Color.White else MaterialTheme.colorScheme.onSurface,
         border = if (pago) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier

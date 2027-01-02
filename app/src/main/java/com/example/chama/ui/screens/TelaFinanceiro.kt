@@ -65,7 +65,6 @@ import com.example.chama.ui.RifasViewModel
 import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
 import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
 import com.example.chama.ui.components.financeiro.SheetLancamento
-import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.domain.financeiro.agruparPorMes
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.rotuloMes
@@ -84,6 +83,7 @@ import com.example.chama.domain.rifas.FiltroDevolucao
 import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.utils.diaMes
 import com.example.chama.utils.diaMesAno
+import com.example.chama.ui.theme.sucesso
 import kotlinx.coroutines.launch
 
 /** Abas do Financeiro; arrastar para o lado também troca. */
@@ -491,7 +491,7 @@ private fun LinhaLancamento(m: Movimentacao, titulo: String, detalhe: String, on
     val decoracao = if (m.cancelada) TextDecoration.LineThrough else null
     val corValor = when {
         m.cancelada -> MaterialTheme.colorScheme.onSurfaceVariant
-        entrada -> corEntrada()
+        entrada -> MaterialTheme.colorScheme.sucesso
         else -> MaterialTheme.colorScheme.error
     }
     ListItem(

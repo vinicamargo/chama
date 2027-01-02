@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.ui.theme.sucesso
 import kotlinx.coroutines.delay
 
 @Composable
@@ -112,7 +113,7 @@ fun DialogVincularBloco(
                                 Text(erroBlocoInput!!, color = MaterialTheme.colorScheme.error)
                             }
                             isBlocoValido -> {
-                                Text("✓ Bloco disponível", color = Color(0xFF2E7D32), fontWeight = FontWeight.SemiBold)
+                                Text("✓ Bloco disponível", color = MaterialTheme.colorScheme.sucesso, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     },

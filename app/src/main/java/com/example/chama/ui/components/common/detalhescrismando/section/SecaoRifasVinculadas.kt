@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
+import com.example.chama.ui.theme.sucesso
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -144,8 +144,8 @@ fun SecaoRifasVinculadas(
                                 colors = InputChipDefaults.inputChipColors(
                                     containerColor = corDestaque.copy(alpha = 0.12f),
                                     labelColor = MaterialTheme.colorScheme.onSurface,
-                                    selectedContainerColor = Color(0xFF2E7D32).copy(alpha = 0.18f),
-                                    selectedLabelColor = Color(0xFF1B5E20)
+                                    selectedContainerColor = MaterialTheme.colorScheme.sucesso.copy(alpha = 0.18f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.sucesso
                                 )
                             )
                         }

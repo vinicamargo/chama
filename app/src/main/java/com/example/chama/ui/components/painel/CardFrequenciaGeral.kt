@@ -63,6 +63,7 @@ import com.example.chama.domain.painel.descricaoGraficoBarras
 import com.example.chama.domain.painel.frequenciaDoEncontro
 import com.example.chama.domain.painel.pontosFrequencia
 import com.example.chama.utils.diaMesAno
+import com.example.chama.ui.theme.sucesso
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -101,7 +102,7 @@ fun CardFrequenciaGeral(
     }
 
     val porcentagemExibida = metricasDia?.third ?: porcentagemGeral
-    val corStatus = if (porcentagemExibida >= 75f) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+    val corStatus = if (porcentagemExibida >= 75f) MaterialTheme.colorScheme.sucesso else MaterialTheme.colorScheme.error
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -265,7 +266,7 @@ fun CardFrequenciaGeral(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
-                                        tint = Color(0xFF2E7D32)
+                                        tint = MaterialTheme.colorScheme.sucesso
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
@@ -278,7 +279,7 @@ fun CardFrequenciaGeral(
                                     text = "${dia.first}",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E7D32)
+                                    color = MaterialTheme.colorScheme.sucesso
                                 )
                             }
 
