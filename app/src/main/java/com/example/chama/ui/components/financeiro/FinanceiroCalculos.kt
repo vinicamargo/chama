@@ -23,6 +23,10 @@ fun saldoPorConta(movimentacoes: List<Movimentacao>): Map<Long, Long> =
 fun saldoPorCaixa(movimentacoes: List<Movimentacao>): Map<Long?, Long> =
     movimentacoes.validas().groupBy { it.caixaId }.mapValues { (_, lista) -> lista.sumOf { it.valorComSinal() } }
 
+/** Saldo de cada caixa em cada conta, chave (caixaId, contaId). Usado nas transferências. */
+fun saldoPorCaixaEConta(movimentacoes: List<Movimentacao>): Map<Pair<Long?, Long>, Long> =
+    movimentacoes.validas().groupBy { it.caixaId to it.contaId }.mapValues { (_, lista) -> lista.sumOf { it.valorComSinal() } }
+
 data class TotaisFinanceiros(val entradasCentavos: Long, val saidasCentavos: Long) {
     val resultadoCentavos: Long get() = entradasCentavos - saidasCentavos
 }

@@ -21,17 +21,25 @@ class TransferenciasTest {
     private val nomeCaixa = mapOf(aparecida to "Aparecida", retiro to "Retiro")
 
     private val deposito = FormularioTransferencia(
-        data = hoje, valorTexto = "1.350,00", contaOrigemId = especie, contaDestinoId = nubank,
-        caixaOrigemId = aparecida, descricao = " Depósito da espécie "
+        data = hoje, tipo = TipoTransferencia.DEPOSITO, valorTexto = "1.350,00", contaOrigemId = especie,
+        contaDestinoId = nubank, caixaOrigemId = aparecida, descricao = " Depósito da espécie "
+    )
+
+    private val entreCaixas = FormularioTransferencia(
+        data = hoje, valorTexto = "40", contaOrigemId = nubank, caixaOrigemId = aparecida, caixaDestinoId = retiro
     )
 
     @Test
     fun formulario_validaOrigemEDestino() {
         assertNull(deposito.erro(hoje))
-        assertEquals("Origem e destino são iguais", deposito.copy(contaDestinoId = especie).erro(hoje))
-        // Mesma conta, mas troca de caixa: vale
-        assertNull(deposito.copy(contaDestinoId = especie, mesmoCaixa = false, caixaDestinoId = retiro).erro(hoje))
+        assertEquals("Escolha contas diferentes", deposito.copy(contaDestinoId = especie).erro(hoje))
         assertEquals("Escolha a conta de destino", deposito.copy(contaDestinoId = null).erro(hoje))
+        assertEquals("Escolha o caixa", deposito.copy(caixaOrigemId = null).erro(hoje))
+
+        assertNull(entreCaixas.erro(hoje))
+        assertEquals("Escolha caixas diferentes", entreCaixas.copy(caixaDestinoId = aparecida).erro(hoje))
+        assertEquals("Escolha o caixa de destino", entreCaixas.copy(caixaDestinoId = null).erro(hoje))
+        assertEquals("Escolha o caixa de origem", entreCaixas.copy(caixaOrigemId = null).erro(hoje))
         assertEquals("Valor inválido", deposito.copy(valorTexto = "abc").erro(hoje))
         assertEquals("A data não pode ser no futuro", deposito.copy(data = hoje.plusDays(1)).erro(hoje))
     }
@@ -50,6 +58,27 @@ class TransferenciasTest {
             assertEquals("t1", it.transferenciaId)
             assertEquals("Depósito da espécie", it.descricao)
         }
+    }
+
+    @Test
+    fun entreCaixas_ficaNaMesmaContaEMudaDeCaixa() {
+        // Conta de destino esquecida de um depósito não vale entre caixas
+        val movs = entreCaixas.copy(contaDestinoId = especie).paraMovimentacoes(hoje, "t1")!!
+
+        assertEquals(listOf(nubank, nubank), movs.map { it.contaId })
+        assertEquals(mapOf<Long?, Long>(aparecida to -4_000L, retiro to 4_000L), saldoPorCaixa(movs))
+        assertEquals(mapOf(nubank to 0L), saldoPorConta(movs))
+        assertEquals(TotaisFinanceiros(0, 0), totaisFinanceiros(movs))
+    }
+
+    @Test
+    fun saldoPorCaixaEConta_separaOsDois() {
+        val movs = deposito.paraMovimentacoes(hoje, "t1")!! + mov(ENTRADA, 500, especie, null)
+
+        assertEquals(
+            mapOf((aparecida to especie) to -135_000L, (aparecida to nubank) to 135_000L, (null to especie) to 500L),
+            saldoPorCaixaEConta(movs)
+        )
     }
 
     @Test
@@ -106,14 +135,17 @@ class TransferenciasTest {
             resumirTransferencia(deContas, nomeConta, nomeCaixa)
         )
 
-        val deCaixas = deposito.copy(contaDestinoId = especie, mesmoCaixa = false, caixaDestinoId = null, descricao = "")
-            .paraMovimentacoes(hoje, "t2")!!
+        val deCaixas = entreCaixas.paraMovimentacoes(hoje, "t2")!!
         assertEquals(
-            ResumoTransferencia("Transferência", "Aparecida → Sem caixa", 135_000L),
+            ResumoTransferencia("Transferência entre caixas", "Aparecida → Retiro", 4_000L),
             resumirTransferencia(deCaixas, nomeConta, nomeCaixa)
         )
+        assertEquals("Depósito", resumirTransferencia(deposito.copy(descricao = "").paraMovimentacoes(hoje, "t3")!!, nomeConta, nomeCaixa).titulo)
 
-        val dosDois = deposito.copy(mesmoCaixa = false, caixaDestinoId = retiro).paraMovimentacoes(hoje, "t3")!!
-        assertEquals("Espécie → Nubank · Aparecida → Retiro", resumirTransferencia(dosDois, nomeConta, nomeCaixa).trajeto)
+        // Antigas, que mudavam conta e caixa juntos
+        val dosDois = listOf(mov(SAIDA, 100, especie, aparecida), mov(ENTRADA, 100, nubank, retiro))
+        val resumo = resumirTransferencia(dosDois, nomeConta, nomeCaixa)
+        assertEquals("Transferência", resumo.titulo)
+        assertEquals("Espécie → Nubank · Aparecida → Retiro", resumo.trajeto)
     }
 }

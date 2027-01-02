@@ -55,6 +55,8 @@ fun SheetLancamento(
     contas: List<ContaFinanceira>,
     caixas: List<Caixa>,
     categorias: List<CategoriaFinanceira>,
+    /** Saldo de cada caixa em cada conta, para a transferência. */
+    saldos: Map<Pair<Long?, Long>, Long>,
     onSalvar: (Movimentacao) -> Unit,
     onSalvarTransferencia: (FormularioTransferencia) -> Unit,
     /** Cria a origem/destino no caixa e devolve o id, para já deixá-la escolhida. */
@@ -126,6 +128,7 @@ fun SheetLancamento(
                     hoje = hoje,
                     contas = contas,
                     caixas = caixas,
+                    saldos = saldos,
                     valorInicial = form.valorTexto,
                     onSalvar = onSalvarTransferencia
                 )

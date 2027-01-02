@@ -70,6 +70,7 @@ import com.example.chama.ui.components.financeiro.agruparPorMes
 import com.example.chama.ui.components.financeiro.formatarReais
 import com.example.chama.ui.components.financeiro.rotuloMes
 import com.example.chama.ui.components.financeiro.saldoPorCaixa
+import com.example.chama.ui.components.financeiro.saldoPorCaixaEConta
 import com.example.chama.ui.components.financeiro.saldoPorConta
 import com.example.chama.ui.components.financeiro.totaisFinanceiros
 import com.example.chama.ui.components.financeiro.validas
@@ -115,6 +116,7 @@ fun TelaFinanceiro(
 
     val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }
     val saldosPorCaixa = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
+    val saldosPorCaixaEConta = remember(movimentacoes) { saldoPorCaixaEConta(movimentacoes) }
     val totais = remember(movimentacoes) { totaisFinanceiros(movimentacoes) }
     val resumoRifas = remember(listaRifas, blocosDevolvidos) { resumoRifasPainel(listaRifas, blocosDevolvidos) }
 
@@ -249,6 +251,7 @@ fun TelaFinanceiro(
             contas = contas,
             caixas = caixas,
             categorias = categorias,
+            saldos = saldosPorCaixaEConta,
             onSalvar = {
                 viewModel.salvarMovimentacao(it)
                 novo = false

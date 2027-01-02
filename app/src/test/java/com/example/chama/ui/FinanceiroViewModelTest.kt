@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verifyOrder
 import com.example.chama.ui.components.financeiro.FormularioTransferencia
+import com.example.chama.ui.components.financeiro.TipoTransferencia
 import java.time.LocalDate
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,10 @@ class FinanceiroViewModelTest {
 
     @Test
     fun salvarTransferencia_gravaOsDoisLadosJuntos() {
-        val form = FormularioTransferencia(data = hoje, valorTexto = "50", contaOrigemId = 2L, contaDestinoId = 1L)
+        val form = FormularioTransferencia(
+            data = hoje, tipo = TipoTransferencia.DEPOSITO, valorTexto = "50",
+            contaOrigemId = 2L, contaDestinoId = 1L, caixaOrigemId = 10L
+        )
 
         viewModel.salvarTransferencia(form, hoje)
 
