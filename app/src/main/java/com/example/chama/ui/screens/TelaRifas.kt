@@ -709,10 +709,8 @@ fun BlocoGridItem(
             isSelecionado -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
             status == StatusBloco.LIVRE -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             else -> null
-        },
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (status == StatusBloco.LIVRE) 0.dp else 2.dp
-        )
+        }
+        // Sem elevação: as cores são translúcidas e a sombra apareceria por dentro do card
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (devolvido) {
