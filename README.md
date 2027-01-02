@@ -56,6 +56,8 @@ Se você também roda o app pelo Android Studio, prefira executar os testes por 
 
 ## Contribuindo
 
+Depois de clonar, rode `git config core.hooksPath .githooks`: os testes de tela passam a rodar antes de cada push.
+
 Crie uma branch `tipo/nome`, com o tipo da mudança (`feature`, `fix`, `refactor`, `test`, `docs`, `chore`...). O push abre um PR para `develop` e, depois do merge, outro de `develop` para `main`. O SonarCloud analisa os PRs para `develop`.
 
 A arquitetura, as regras do domínio e o passo a passo para mudar o banco estão no [CLAUDE.md](CLAUDE.md).

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Roda os testes de tela antes de enviar ao GitHub. Para ativar nesta máquina:
+#   git config core.hooksPath .githooks
+# Para enviar sem rodar (urgência): git push --no-verify
+#
+# O teste usa o commit que está sendo enviado, numa cópia separada do projeto. Assim não pega
+# mudanças ainda sem commit nem mexe na pasta app/build, que é do Android Studio.
+set -euo pipefail
+
+# O git define estas variáveis para o hook; com elas, os comandos na cópia agiriam no projeto
+raiz=$(git rev-parse --show-toplevel)
+unset $(git rev-parse --local-env-vars)
+cd "$raiz"
+
+copia="${XDG_CACHE_HOME:-$HOME/.cache}/chama-testes-de-tela"
+testes="app/src/test/java/com/example/chama/telas"
+testados=""
+
+while read -r _ commit destino _; do
+    # Apagar uma branch no GitHub não envia código
+    [[ "$commit" =~ ^0+$ ]] && continue
+    commit=$(git rev-parse "$commit^{commit}")
+    [[ "$testados" == *"$commit"* ]] && continue
+    testados="$testados $commit"
+
+    if ! git cat-file -e "$commit:$testes" 2>/dev/null; then
+        echo "pre-push: $destino não tem testes de tela; nada a rodar."
+        continue
+    fi
+
+    echo "pre-push: testes de tela em $(git log -1 --format='%h %s' "$commit")"
+    if [[ ! -e "$copia/.git" ]]; then
+        git worktree prune
+        git worktree add --quiet --force --detach "$copia" "$commit"
+    fi
+    git -C "$copia" checkout --quiet --force --detach "$commit"
+
+    # Só o caminho do SDK: as senhas de assinatura e a data simulada ficam no projeto
+    if [[ -f local.properties ]]; then
+        grep '^sdk\.dir=' local.properties > "$copia/local.properties" || true
+    fi
+
+    if ! (cd "$copia" && ./gradlew --quiet :app:testDevDebugUnitTest -PtestesDeTela </dev/null); then
+        echo
+        echo "pre-push: os testes de tela falharam e nada foi enviado."
+        echo "Relatório: $copia/app/build/reports/tests/testDevDebugUnitTest/index.html"
+        exit 1
+    fi
+    echo "pre-push: testes de tela passaram."
+done

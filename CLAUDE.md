@@ -15,11 +15,13 @@ Módulo único `:app`, flavors `dev` e `prod`. No dia a dia, use a variante `dev
 | Compilar | `:app:assembleDevDebug` |
 | Testes unitários | `:app:testDevDebugUnitTest` |
 | Uma classe ou um teste | `:app:testDevDebugUnitTest --tests "com.example.chama.ui.EventosViewModelTest.salvarEvento_semValorNaoCriaCaixa"` |
+| Testes de tela (fora da execução padrão) | `:app:testDevDebugUnitTest -PtestesDeTela` |
 | Testes de DAO (exigem aparelho ou emulador) | `:app:connectedDevDebugAndroidTest` |
 | Lint | `:app:lintDevDebug` |
 | Cobertura usada pelo CI/Sonar | `:app:createDevDebugUnitTestCoverageReport` |
 | Cobertura unificada (exige aparelho) | `:app:jacocoCombinedReport` |
 
+- Os testes de tela (`app/src/test/.../telas`) abrem a `MainActivity` no Robolectric, com banco de verdade. Rodam sozinhos só antes do push, pelo `.githooks/pre-push`, que testa o commit enviado numa cópia em `~/.cache/chama-testes-de-tela` e não mexe no `app/build` da IDE. Ative uma vez por clone: `git config core.hooksPath .githooks`. Para pular: `git push --no-verify`.
 - As dependências são travadas em `app/gradle.lockfile`. Ao mudar uma, atualize com `./gradlew :app:dependencies --write-locks`.
 - `local.properties` (fora do git) também aceita `MOCK_HOJE_DEV=aaaa-mm-dd`, que simula a data de hoje no flavor `dev`, e as quatro chaves `RELEASE_*` da assinatura de release.
 - O flavor `dev` tem `applicationId` com sufixo `.dev` e banco próprio (`chama_dev.db`), então convive com o `prod` no mesmo aparelho.

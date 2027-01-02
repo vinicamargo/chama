@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 val localProperties = Properties().apply {
@@ -109,6 +110,25 @@ android {
         resValues = true
         buildConfig = true
     }
+
+    testOptions {
+        unitTests {
+            // Os testes de tela abrem a MainActivity, que precisa dos recursos do app
+            isIncludeAndroidResources = true
+            all { teste ->
+                // Testes de tela são lentos: só com -PtestesDeTela (usado pelo .githooks/pre-push)
+                // ou quando pedidos pelo nome com --tests
+                val pedidosPeloNome = gradle.startParameter.taskRequests.any { "--tests" in it.args }
+                if (project.hasProperty("testesDeTela")) {
+                    teste.filter.includeTestsMatching("com.example.chama.telas.*")
+                    // Uma tela que nunca para de se redesenhar travaria o push para sempre
+                    teste.timeout.set(Duration.ofMinutes(5))
+                } else if (!pedidosPeloNome) {
+                    teste.filter.excludeTestsMatching("com.example.chama.telas.*")
+                }
+            }
+        }
+    }
 }
 
 dependencies {
@@ -149,6 +169,9 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     // Banco SQLite de verdade nos testes da JVM (migrações e backup)
     testImplementation(libs.robolectric)
+    // Testes de tela
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     // Testes instrumentados
     androidTestImplementation(platform(libs.androidx.compose.bom))
