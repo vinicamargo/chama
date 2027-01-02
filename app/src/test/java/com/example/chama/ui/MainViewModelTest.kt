@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import com.example.chama.domain.presencas.FiltroPresenca
+import com.example.chama.data.backup.lerCrismandoDoCsv
 import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.dao.PresencaColaboradorDao
@@ -441,7 +442,7 @@ class MainViewModelTest {
         assertTrue(viewModel.listaCrismandosFiltrada.value.isEmpty())
     }
 
-    // region importarNovoCrismandoCsv
+    // region importarNovoCrismando
 
     private val cabecalhoCsvNovo = listOf(
         "Nome", "FotoUrl", "DataNascimento", "CPF", "Celular",
@@ -462,7 +463,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_completo_criaRifasVinculaBlocoEPresencas() = runTest {
+    fun testImportarNovoCrismando_completo_criaRifasVinculaBlocoEPresencas() = runTest {
         subscribeToFlows()
         advanceUntilIdle()
 
@@ -478,7 +479,7 @@ class MainViewModelTest {
         coEvery { rifaDao.getMaiorNumeroRifa() } returns 10
         var idCriado: Long? = null
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri, onSucesso = { idCriado = it })
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) }, onSucesso = { idCriado = it })
         advanceUntilIdle()
 
         assertEquals(60L, idCriado)
@@ -507,7 +508,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_blocoJaExistenteEPresenteSemCabecalhoDeDatas() = runTest {
+    fun testImportarNovoCrismando_blocoJaExistenteEPresenteSemCabecalhoDeDatas() = runTest {
         subscribeToFlows()
         advanceUntilIdle()
 
@@ -518,7 +519,7 @@ class MainViewModelTest {
         coEvery { crismandoDao.inserir(any()) } returns 61L
         coEvery { rifaDao.getMaiorNumeroRifa() } returns 50
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) })
         advanceUntilIdle()
 
         coVerify(exactly = 0) { rifaDao.inserirRifas(any()) }
@@ -532,7 +533,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_siglasAlternativasDePresenca() = runTest {
+    fun testImportarNovoCrismando_siglasAlternativasDePresenca() = runTest {
         subscribeToFlows()
         advanceUntilIdle()
 
@@ -540,7 +541,7 @@ class MainViewModelTest {
         val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n$linha\n")
         coEvery { crismandoDao.inserir(any()) } returns 62L
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) })
         advanceUntilIdle()
 
         coVerify(exactly = 0) { rifaDao.vincularVendedorAoBloco(62L, any()) }
@@ -552,14 +553,14 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_cpfDuplicado_avisaSemVincular() = runTest {
+    fun testImportarNovoCrismando_cpfDuplicado_avisaSemVincular() = runTest {
         val linha = "Bruno Lima,,,12345678900" + ",".repeat(18) + "1"
         val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n$linha\n")
         every { crismandoDao.inserir(any()) } throws excecaoCpfDuplicado()
         every { crismandoDao.buscarPorCpf("12345678900") } returns crismandoMock2.copy(cpf = "12345678900")
         var erro: Exception? = null
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri, onError = { erro = it })
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) }, onError = { erro = it })
         advanceUntilIdle()
 
         assertEquals("Já existe um crismando com este CPF: Mariana Costa", erro?.message)
@@ -568,33 +569,33 @@ class MainViewModelTest {
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_apenasCabecalho_naoInsere() = runTest {
+    fun testImportarNovoCrismando_apenasCabecalho_naoInsere() = runTest {
         val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n")
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) })
         advanceUntilIdle()
 
         coVerify(exactly = 0) { crismandoDao.inserir(any()) }
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_nomeEmBranco_naoInsere() = runTest {
+    fun testImportarNovoCrismando_nomeEmBranco_naoInsere() = runTest {
         val (ctx, uri) = contextoComCsv("$cabecalhoCsvNovo\n,,2010-01-01\n")
 
-        viewModel.importarNovoCrismandoCsv(ctx, uri)
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(ctx, uri) })
         advanceUntilIdle()
 
         coVerify(exactly = 0) { crismandoDao.inserir(any()) }
     }
 
     @Test
-    fun testImportarNovoCrismandoCsv_erroNaLeitura_chamaOnError() = runTest {
+    fun testImportarNovoCrismando_erroNaLeitura_chamaOnError() = runTest {
         val mockContext = mockk<Context>(relaxed = true)
         val mockUri = mockk<Uri>()
         every { mockContext.contentResolver.openInputStream(mockUri) } throws RuntimeException("falha")
         var erro: Exception? = null
 
-        viewModel.importarNovoCrismandoCsv(mockContext, mockUri, onError = { erro = it })
+        viewModel.importarNovoCrismando({ lerCrismandoDoCsv(mockContext, mockUri) }, onError = { erro = it })
         advanceUntilIdle()
 
         assertEquals("falha", erro?.message)

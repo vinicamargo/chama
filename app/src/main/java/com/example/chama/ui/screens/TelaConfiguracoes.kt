@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
+import com.example.chama.BuildConfig
 import com.example.chama.data.PreferenciasApp
 import com.example.chama.ui.BackupViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -175,6 +177,15 @@ fun TelaConfiguracoes(
                         arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")
                     )
                 }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            TituloSecao("Sobre")
+            ListItem(
+                leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
+                headlineContent = { Text("Versão") },
+                supportingContent = { Text(BuildConfig.VERSION_NAME) }
             )
         }
     }

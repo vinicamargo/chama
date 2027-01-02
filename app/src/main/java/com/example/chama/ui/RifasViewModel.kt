@@ -1,10 +1,7 @@
 package com.example.chama.ui
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -21,12 +18,12 @@ import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.data.entity.devolucoesValidas
 import com.example.chama.data.model.PessoaVendedora
+import com.example.chama.domain.rifas.AcertoRifas
 import com.example.chama.domain.rifas.StatusBlocoRifa
 import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.domain.rifas.montarAcertoRifas
 import com.example.chama.utils.DateProvider
 import com.example.chama.utils.NormalizacaoUtils
-import com.example.chama.pdf.PdfAcertoRifasGenerator
 import com.example.chama.utils.TipoVendedor
 import com.example.chama.utils.removerAcentos
 import java.time.LocalDate
@@ -307,26 +304,13 @@ class RifasViewModel(
         }
     }
 
-    /** Planilha de acerto das rifas (PDF com caixas de marcação) para imprimir e compartilhar. */
-    fun exportarAcertoRifasPdf(context: Context) {
-        viewModelScope.launch(ioDispatcher) {
-            // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
-            val vendedores = vendedoresDoBanco.first().associateBy { it.id }
-            val rifas = rifaDao.getRifas().first()
-            val devolvidos = devolucoesValidas(rifaDao.getDevolucoes().first(), rifas)
-            val acerto = montarAcertoRifas(rifas, vendedores, devolvidos)
-            val pdfFile = PdfAcertoRifasGenerator.gerarPdf(context, acerto, dataDeHoje)
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
-
-            withContext(Dispatchers.Main) {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(intent, "Compartilhar devolução de blocos"))
-            }
-        }
+    /** Situação de cada bloco para a planilha de acerto das rifas. */
+    suspend fun obterAcertoRifas(): AcertoRifas = withContext(ioDispatcher) {
+        // Lê do banco: o mapaVendedores só tem dados enquanto alguma tela o observa
+        val vendedores = vendedoresDoBanco.first().associateBy { it.id }
+        val rifas = rifaDao.getRifas().first()
+        val devolvidos = devolucoesValidas(rifaDao.getDevolucoes().first(), rifas)
+        montarAcertoRifas(rifas, vendedores, devolvidos)
     }
 }
 

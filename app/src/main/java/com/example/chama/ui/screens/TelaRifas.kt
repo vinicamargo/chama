@@ -62,6 +62,13 @@ import com.example.chama.ui.components.rifas.EstadoVazioRifas
 import com.example.chama.ui.components.rifas.FiltrosRifas
 import com.example.chama.ui.components.rifas.ResumoRifas
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import androidx.lifecycle.viewModelScope
+import com.example.chama.pdf.PdfAcertoRifasGenerator
+import com.example.chama.pdf.compartilharPdf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 
@@ -176,7 +183,7 @@ fun TelaRifas(
                                     leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
                                     onClick = {
                                         menuExpandido = false
-                                        viewModel.exportarAcertoRifasPdf(context)
+                                        exportarAcertoRifas(viewModel, context)
                                     }
                                 )
                                 HorizontalDivider()
@@ -419,5 +426,13 @@ fun TelaRifas(
                 )
             }
         }
+    }
+}
+
+/** Gera a planilha de acerto das rifas (PDF com caixas de marcação) e abre o compartilhamento. */
+private fun exportarAcertoRifas(viewModel: RifasViewModel, context: Context) {
+    viewModel.viewModelScope.launch(Dispatchers.IO) {
+        val pdf = PdfAcertoRifasGenerator.gerarPdf(context, viewModel.obterAcertoRifas(), viewModel.dataDeHoje)
+        withContext(Dispatchers.Main) { compartilharPdf(context, "Compartilhar devolução de blocos", pdf) }
     }
 }

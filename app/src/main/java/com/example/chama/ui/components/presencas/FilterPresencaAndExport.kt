@@ -1,7 +1,6 @@
 package com.example.chama.ui.components.presencas
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.chama.domain.presencas.FiltroPresenca
 import com.example.chama.ui.MainViewModel
@@ -31,6 +29,9 @@ import com.example.chama.pdf.PdfPresencaGenerator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.example.chama.pdf.PdfFichasGenerator
+import com.example.chama.pdf.compartilharPdf
+import kotlinx.coroutines.withContext
 
 @Composable
 fun FilterPresencaAndExport(
@@ -122,20 +123,15 @@ fun exportarDiarioPresencas(viewModel: MainViewModel, context: Context) {
             dataLimite = viewModel.dataDeHoje
         )
 
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.provider",
-            pdfFile
-        )
+        withContext(Dispatchers.Main) { compartilharPdf(context, "Compartilhar Diário de Presenças", pdfFile) }
+    }
+}
 
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(
-            Intent.createChooser(intent, "Compartilhar Diário de Presenças")
-        )
+/** Gera as fichas dos crismandos (PDF) e abre o compartilhamento. */
+fun exportarFichas(viewModel: MainViewModel, context: Context) {
+    viewModel.viewModelScope.launch(Dispatchers.IO) {
+        val pdf = PdfFichasGenerator.gerarPdfFichas(context, viewModel.listaCrismandosOriginal.value)
+        withContext(Dispatchers.Main) { compartilharPdf(context, "Compartilhar Fichas em PDF", pdf) }
     }
 }
 

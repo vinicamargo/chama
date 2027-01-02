@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.example.chama.BuildConfig
 import com.example.chama.MainActivity
 import com.example.chama.data.AppDatabase
 import com.example.chama.data.entity.Caixa
@@ -92,6 +93,15 @@ class TelasTest {
         esperar(hasText("Alerta de faltas"))
         voltar()
         esperar(hasText(FRASE_DA_HOME))
+    }
+
+    @Test
+    fun versaoDoApp_apareceNaTelaInicialENasConfiguracoes() {
+        abrirApp()
+        esperar(hasText("v${BuildConfig.VERSION_NAME}"))
+
+        tocar(hasContentDescription("Configurações"))
+        esperar(hasText("Versão") and hasText(BuildConfig.VERSION_NAME))
     }
 
     @Test
