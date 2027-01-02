@@ -229,6 +229,8 @@ sonar {
         property("sonar.organization", "vinicamargo")
         property("sonar.host.url", "https://sonarcloud.io")
         property("sonar.sourceEncoding", "UTF-8")
+        // Imagens binárias em res/ não são código; sem isso o Sonar tenta lê-las como UTF-8.
+        property("sonar.exclusions", "**/*.png,**/*.webp,**/*.jpg,**/*.jpeg,**/*.gif")
 
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
