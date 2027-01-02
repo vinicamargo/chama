@@ -1,8 +1,8 @@
 [versions]
 # Build
 agp = "9.5.3"
-kotlin = "2.2.10"
-ksp = "2.3.6"
+kotlin = "2.5.0"
+ksp = "2.3.16"
 sonarqube = "7.5.0.8588"
 jacoco = "0.8.12"
 
@@ -61,6 +61,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 image-cropper = { group = "com.vanniktech", name = "android-image-cropper", version.ref = "imageCropper" }
+kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 
 # Testes
