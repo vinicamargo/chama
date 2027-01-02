@@ -3,6 +3,7 @@ package com.example.chama.ui.components.financeiro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -79,7 +80,8 @@ fun SheetLancamento(
     val erro = form.erro(hoje)
     val estadoSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onFechar, sheetState = estadoSheet) {
+    // Sempre na altura toda: não pula de tamanho ao trocar entre entrada, saída e transferência
+    ModalBottomSheet(onDismissRequest = onFechar, sheetState = estadoSheet, modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
