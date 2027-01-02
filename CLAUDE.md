@@ -26,7 +26,7 @@ Módulo único `:app`, flavors `dev` e `prod`. No dia a dia, use a variante `dev
 
 ## Fluxo de branches
 
-Push em `feature/**` abre sozinho um PR para `develop`; push em `develop` abre um para `main`. O SonarCloud roda em pushes e PRs de `develop`. Commits seguem `tipo(área): descrição`, ex.: `feat(eventos): marcar presença na lista`.
+Push em branch `tipo/nome` abre sozinho um PR para `develop` (tipos: `feature/`, `feat/`, `fix/`, `bugfix/`, `hotfix/`, `refactor/`, `perf/`, `test/`, `docs/`, `style/`, `build/`, `ci/`, `chore/`, `revert/`; lista em `auto-pr-dev.yml`); push em `develop` abre um para `main`. O SonarCloud roda em pushes e PRs de `develop`. Commits seguem `tipo(área): descrição`, ex.: `feat(eventos): marcar presença na lista`.
 
 ## Arquitetura
 

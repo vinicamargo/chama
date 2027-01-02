@@ -5,6 +5,19 @@ on:
     branches:
       - 'feature/**'
       - 'feature-*'
+      - 'feat/**'
+      - 'fix/**'
+      - 'bugfix/**'
+      - 'hotfix/**'
+      - 'refactor/**'
+      - 'perf/**'
+      - 'test/**'
+      - 'docs/**'
+      - 'style/**'
+      - 'build/**'
+      - 'ci/**'
+      - 'chore/**'
+      - 'revert/**'
 
 jobs:
   create-pull-request:
