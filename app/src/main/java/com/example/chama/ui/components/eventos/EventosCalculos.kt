@@ -2,6 +2,7 @@ package com.example.chama.ui.components.eventos
 
 import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Inscricao
+import com.example.chama.data.entity.TipoEvento
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -40,3 +41,15 @@ fun nomeDoCaixaDoEvento(evento: Evento, nomesExistentes: List<String>): String {
         .let { sequenceOf(comAno) + it }
         .first { !usado(it) }
 }
+
+/** Como são chamadas as pessoas do evento: na romaria, romeiros. */
+fun rotuloInscritos(tipo: TipoEvento): String = if (tipo == TipoEvento.ROMARIA) "Romeiros" else "Inscritos"
+
+/** Ex: "1 inscrito", "12 romeiros". */
+fun contagemInscritos(tipo: TipoEvento, quantidade: Int): String {
+    val plural = rotuloInscritos(tipo).lowercase()
+    return "$quantidade ${if (quantidade == 1) plural.removeSuffix("s") else plural}"
+}
+
+/** Restrições e necessidades só são acompanhadas onde há cozinha; romaria não tem. */
+fun temCozinha(tipo: TipoEvento): Boolean = tipo != TipoEvento.ROMARIA

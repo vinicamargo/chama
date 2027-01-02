@@ -184,7 +184,8 @@ tasks.register<JacocoReport>("jacocoCombinedReport") {
         "**/ChamaApplication*.*",
         "**/PdfPresencaGenerator*.*",
         "**/PdfFichasGenerator*.*",
-        "**/PdfAcertoRifasGenerator*.*"
+        "**/PdfAcertoRifasGenerator*.*",
+        "**/PdfPassageirosGenerator*.*"
     )
 
     val buildDir = project.layout.buildDirectory.get().asFile
@@ -250,6 +251,7 @@ sonar {
                 "**/PdfPresencaGenerator*.*",
                 "**/PdfFichasGenerator*.*",
                 "**/PdfAcertoRifasGenerator*.*",
+                "**/PdfPassageirosGenerator*.*",
                 "**/NotificacaoAgendador*.*",
                 "**/BackupAgendador*.*",
                 "**/BackupWorker*.*"

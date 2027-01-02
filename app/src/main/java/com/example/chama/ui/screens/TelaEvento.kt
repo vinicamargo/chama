@@ -71,13 +71,15 @@ import com.example.chama.ui.components.eventos.filtrarParticipantes
 import com.example.chama.ui.components.eventos.onibusDe
 import com.example.chama.ui.components.eventos.participantesDoEvento
 import com.example.chama.ui.components.eventos.pessoasNaoInscritas
+import com.example.chama.ui.components.eventos.rotuloInscritos
+import com.example.chama.ui.components.eventos.temCozinha
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Abas de um evento; arrastar para o lado também troca. */
-enum class VisaoEvento(val rotulo: String) {
-    INSCRITOS("Inscritos"),
-    RESUMO("Resumo")
+enum class VisaoEvento {
+    INSCRITOS,
+    RESUMO
 }
 
 /** Um evento: quem está inscrito (com a ficha de cada um) e os números. */
@@ -170,7 +172,14 @@ fun TelaEvento(
                     Tab(
                         selected = pagerState.targetPage == opcao.ordinal,
                         onClick = { scope.launch { pagerState.animateScrollToPage(opcao.ordinal) } },
-                        text = { Text(opcao.rotulo) }
+                        text = {
+                            Text(
+                                when (opcao) {
+                                    VisaoEvento.INSCRITOS -> rotuloInscritos(evento.tipo)
+                                    VisaoEvento.RESUMO -> "Resumo"
+                                }
+                            )
+                        }
                     )
                 }
             }
@@ -184,7 +193,8 @@ fun TelaEvento(
                         evento = evento,
                         participantes = participantes,
                         situacoes = situacoes,
-                        filtro = filtro,
+                        // O evento pode virar romaria com o filtro de restrição ligado
+                        filtro = if (temCozinha(evento.tipo)) filtro else filtro.copy(comRestricao = false),
                         onFiltrar = { filtro = it },
                         onAbrir = { detalheId = it.inscricao.inscricaoId }
                     )
@@ -340,11 +350,13 @@ private fun AbaInscritos(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                 ) {
-                    FilterChip(
-                        selected = filtro.comRestricao,
-                        onClick = { onFiltrar(filtro.copy(comRestricao = !filtro.comRestricao)) },
-                        label = { Text("Com restrição") }
-                    )
+                    if (temCozinha(evento.tipo)) {
+                        FilterChip(
+                            selected = filtro.comRestricao,
+                            onClick = { onFiltrar(filtro.copy(comRestricao = !filtro.comRestricao)) },
+                            label = { Text("Com restrição") }
+                        )
+                    }
                     if (cobra) {
                         FilterChip(
                             selected = filtro.pagamentoPendente,

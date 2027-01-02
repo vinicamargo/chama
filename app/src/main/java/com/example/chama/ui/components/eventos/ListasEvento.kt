@@ -35,8 +35,11 @@ private fun linhaPassageiro(numero: Int, participante: Participante): String {
     return "$numero. ${participante.nome} · $rg · $emergencia"
 }
 
-/** Por ônibus, numerada a partir de 1 em cada um. Evento sem ônibus sai numa lista só. */
-fun listaPassageiros(evento: Evento, participantes: List<Participante>): String {
+/**
+ * Quem vai, por ônibus e com quem ainda não tem um no fim; grupos vazios ficam de fora.
+ * Evento sem ônibus sai num grupo só, sem título.
+ */
+fun passageirosPorOnibus(evento: Evento, participantes: List<Participante>): List<Pair<String?, List<Participante>>> {
     val passageiros = vao(participantes)
     val grupos: List<Pair<String?, List<Participante>>> = if (evento.quantidadeOnibus == 0) {
         listOf(null to passageiros)
@@ -46,7 +49,13 @@ fun listaPassageiros(evento: Evento, participantes: List<Participante>): String 
             (numero?.let { "Ônibus $it" } ?: "Sem ônibus") to porOnibus[numero].orEmpty()
         }
     }
-    val blocos = grupos.filter { it.second.isNotEmpty() }.map { (titulo, lista) ->
+    return grupos.filter { it.second.isNotEmpty() }
+}
+
+/** Por ônibus, numerada a partir de 1 em cada um. Evento sem ônibus sai numa lista só. */
+fun listaPassageiros(evento: Evento, participantes: List<Participante>): String {
+    val passageiros = vao(participantes)
+    val blocos = passageirosPorOnibus(evento, participantes).map { (titulo, lista) ->
         val linhas = lista.mapIndexed { indice, participante -> linhaPassageiro(indice + 1, participante) }
         (listOfNotNull(titulo?.let { "$it (${contagem(lista.size)})" }) + linhas).joinToString("\n")
     }

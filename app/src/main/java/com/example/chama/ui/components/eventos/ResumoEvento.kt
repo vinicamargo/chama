@@ -25,15 +25,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.example.chama.data.entity.Evento
+import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.ui.components.financeiro.formatarReais
+import com.example.chama.utils.PdfPassageirosGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private enum class ListaEvento(val rotulo: String, val dadosSensiveis: Boolean) {
     PASSAGEIROS("Lista de passageiros", true),
@@ -52,11 +60,23 @@ fun ResumoEvento(
     financeiro: ResumoFinanceiroEvento?
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val romaria = evento.tipo == TipoEvento.ROMARIA
+    val cozinha = temCozinha(evento.tipo)
     var confirmando by remember { mutableStateOf<ListaEvento?>(null) }
     val vao = participantes.filter { !it.inscricao.desistiu }
     val comCuidados = participantesComCuidados(participantes)
 
     fun compartilhar(lista: ListaEvento) {
+        if (lista == ListaEvento.PASSAGEIROS && romaria) {
+            scope.launch {
+                val pdf = withContext(Dispatchers.IO) {
+                    PdfPassageirosGenerator.gerarPdf(context, evento, participantes)
+                }
+                compartilharPdf(context, lista.rotulo, pdf)
+            }
+            return
+        }
         val texto = when (lista) {
             ListaEvento.PASSAGEIROS -> listaPassageiros(evento, participantes)
             ListaEvento.COZINHA -> listaCozinha(evento, participantes)
@@ -77,7 +97,7 @@ fun ResumoEvento(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        CardResumo("Inscritos: ${vao.size}") {
+        CardResumo("${rotuloInscritos(evento.tipo)}: ${vao.size}") {
             TipoParticipante.entries.forEach { tipo ->
                 LinhaResumo(tipo.rotulo, vao.count { it.inscricao.tipo == tipo }.toString())
             }
@@ -115,14 +135,16 @@ fun ResumoEvento(
             }
         }
 
-        CardResumo("Cozinha e cuidados") {
-            if (comCuidados.isEmpty()) {
-                Text("Ninguém com restrição alimentar ou necessidade especial.")
-            }
-            comCuidados.forEach {
-                Column {
-                    Text(it.nome, fontWeight = FontWeight.SemiBold)
-                    Text(cuidados(it), style = MaterialTheme.typography.bodyMedium)
+        if (cozinha) {
+            CardResumo("Cozinha e cuidados") {
+                if (comCuidados.isEmpty()) {
+                    Text("Ninguém com restrição alimentar ou necessidade especial.")
+                }
+                comCuidados.forEach {
+                    Column {
+                        Text(it.nome, fontWeight = FontWeight.SemiBold)
+                        Text(cuidados(it), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
@@ -130,6 +152,7 @@ fun ResumoEvento(
         CardResumo("Compartilhar") {
             ListaEvento.entries
                 .filter { it != ListaEvento.PAGAMENTOS || financeiro != null }
+                .filter { it != ListaEvento.COZINHA || cozinha }
                 .forEach { lista ->
                     OutlinedButton(
                         onClick = { if (lista.dadosSensiveis) confirmando = lista else compartilhar(lista) },
@@ -146,7 +169,10 @@ fun ResumoEvento(
         AlertDialog(
             onDismissRequest = { confirmando = null },
             title = { Text(lista.rotulo) },
-            text = { Text("Esta lista tem dados pessoais (RG/saúde) de menores. Compartilhe só com quem precisa.") },
+            text = {
+                val dados = if (romaria) "RG" else "RG/saúde"
+                Text("Esta lista tem dados pessoais ($dados) de menores. Compartilhe só com quem precisa.")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmando = null
@@ -162,6 +188,16 @@ private fun compartilharTexto(context: Context, titulo: String, texto: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, texto)
+    }
+    context.startActivity(Intent.createChooser(intent, titulo))
+}
+
+private fun compartilharPdf(context: Context, titulo: String, arquivo: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", arquivo)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, titulo))
 }

@@ -82,4 +82,19 @@ class FormularioEventoTest {
         assertEquals("Aparecida 2026", nomeDoCaixaDoEvento(evento, listOf("aparecida")))
         assertEquals("Aparecida 2026 (2)", nomeDoCaixaDoEvento(evento, listOf("Aparecida", "Aparecida 2026")))
     }
+
+    @Test
+    fun romaria_temRomeirosENaoTemCozinha() {
+        assertEquals("Romeiros", rotuloInscritos(TipoEvento.ROMARIA))
+        assertEquals("1 romeiro", contagemInscritos(TipoEvento.ROMARIA, 1))
+        assertEquals("12 romeiros", contagemInscritos(TipoEvento.ROMARIA, 12))
+        assertEquals(false, temCozinha(TipoEvento.ROMARIA))
+
+        listOf(TipoEvento.RETIRO, TipoEvento.OUTRO).forEach {
+            assertEquals("Inscritos", rotuloInscritos(it))
+            assertEquals("1 inscrito", contagemInscritos(it, 1))
+            assertEquals("0 inscritos", contagemInscritos(it, 0))
+            assertEquals(true, temCozinha(it))
+        }
+    }
 }

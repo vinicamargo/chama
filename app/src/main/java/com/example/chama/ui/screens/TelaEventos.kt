@@ -36,6 +36,7 @@ import com.example.chama.ui.EventosViewModel
 import com.example.chama.ui.components.eventos.SheetEvento
 import com.example.chama.ui.components.eventos.eventosAbertos
 import com.example.chama.ui.components.eventos.eventosEncerrados
+import com.example.chama.ui.components.eventos.contagemInscritos
 import com.example.chama.ui.components.eventos.inscritosPorEvento
 import com.example.chama.ui.components.eventos.periodoEvento
 import java.time.LocalDate
@@ -156,7 +157,7 @@ private fun ItemEvento(evento: Evento, inscritos: Int, onClick: () -> Unit) {
         supportingContent = {
             Text(listOfNotNull(periodoEvento(evento), evento.local).joinToString(" · "))
         },
-        trailingContent = { Text(if (inscritos == 1) "1 inscrito" else "$inscritos inscritos") },
+        trailingContent = { Text(contagemInscritos(evento.tipo, inscritos)) },
         modifier = Modifier.clickable(onClick = onClick)
     )
 }

@@ -110,4 +110,17 @@ class ListasEventoTest {
 
         assertEquals(esperado, listaPagamentos(evento, quemVai, situacoes, resumo))
     }
+
+    @Test
+    fun passageirosPorOnibus_separaCadaOnibusSemDesistentesNemGruposVazios() {
+        fun nomes(evento: Evento, lista: List<Participante>) =
+            passageirosPorOnibus(evento, lista).map { (titulo, grupo) -> titulo to grupo.map { it.nome } }
+
+        assertEquals(
+            listOf("Ônibus 1" to listOf("Bia", "Enzo"), "Ônibus 2" to listOf("Ana"), "Sem ônibus" to listOf("Caio")),
+            nomes(evento, participantes)
+        )
+        assertEquals(listOf("Ônibus 2" to listOf("Ana")), nomes(evento, participantes.take(1)))
+        assertEquals(listOf(null to listOf("Ana")), nomes(evento.copy(quantidadeOnibus = 0), participantes.take(1)))
+    }
 }
