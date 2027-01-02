@@ -49,6 +49,12 @@ data class Crismando(
     val certidaoBatismoEntregue: Boolean = false,
     val certidaoBatismoUrl: String? = null,
     val temPrimeiraComunhao: Boolean = false,
+
+    // Eventos (o contato de emergência é o responsável, acima)
+    /** Documento, usado nas listas de viagem. */
+    val rg: String? = null,
+    val restricaoAlimentar: String? = null,
+    val necessidadesEspeciais: String? = null
 ) {
     val idade: Int?
         get() = runCatching {

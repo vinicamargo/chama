@@ -79,7 +79,7 @@ fun TelaConfiguracoes(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (resumo != null) Text(resumo)
                     Text(
-                        "Todos os dados atuais do aparelho (crismandos, presenças, colaboradores, rifas e financeiro) " +
+                        "Todos os dados atuais do aparelho (crismandos, presenças, colaboradores, rifas, financeiro e eventos) " +
                             "serão substituídos pelos do backup. Isso não pode ser desfeito.",
                         fontWeight = FontWeight.SemiBold
                     )
@@ -144,7 +144,7 @@ fun TelaConfiguracoes(
                 supportingContent = {
                     Text(
                         "Gera um arquivo .zip com todos os dados do app (crismandos, presenças, " +
-                            "colaboradores, rifas, devoluções e financeiro) para guardar ou enviar. " +
+                            "colaboradores, rifas, devoluções, financeiro e eventos) para guardar ou enviar. " +
                             "Faça antes de trocar de aparelho."
                     )
                 },

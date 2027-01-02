@@ -175,6 +175,31 @@ class MigracoesTest {
     }
 
     @Test
+    fun migracao17Para18_criaEventosERecriaMovimentacoesSemPerderLancamentos() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_17_18.migrate(db)
+
+        assertEquals(17, MIGRATION_17_18.startVersion)
+        assertEquals(18, MIGRATION_17_18.endVersion)
+        verifyOrder {
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `eventos`") && "ON DELETE SET NULL" in it })
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `externos`") })
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `inscricoes`") && "ON DELETE CASCADE" in it })
+            db.execSQL("ALTER TABLE `crismandos` ADD COLUMN `rg` TEXT")
+            db.execSQL("ALTER TABLE `colaboradores` ADD COLUMN `contatoEmergenciaCelular` TEXT")
+            db.execSQL(match { it.startsWith("CREATE TABLE IF NOT EXISTS `movimentacoes_novo`") && "`inscricaoId` INTEGER" in it })
+            db.execSQL(match { it.startsWith("INSERT INTO `movimentacoes_novo`") && "FROM `movimentacoes`" in it })
+            db.execSQL("DROP TABLE `movimentacoes`")
+            db.execSQL("ALTER TABLE `movimentacoes_novo` RENAME TO `movimentacoes`")
+            db.execSQL(match { it.startsWith("CREATE INDEX IF NOT EXISTS `index_movimentacoes_inscricaoId`") })
+        }
+        // Só movimentacoes é recriada: as outras tabelas existentes apenas ganham colunas
+        verify(exactly = 1) { db.execSQL(match { it.startsWith("DROP TABLE") }) }
+        verify(exactly = 8) { db.execSQL(match { it.startsWith("ALTER TABLE") && "ADD COLUMN" in it }) }
+    }
+
+    @Test
     fun migracoes_cobremDa11AteAVersaoAtualSemBuracos() {
         // Esquecer uma migração não apaga mais o banco (o Room lança erro): este teste pega antes
         val caminho = MIGRACOES.sortedBy { it.startVersion }.map { it.startVersion to it.endVersion }

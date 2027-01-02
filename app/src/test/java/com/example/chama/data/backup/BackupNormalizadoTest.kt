@@ -6,13 +6,18 @@ import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.DevolucaoBloco
+import com.example.chama.data.entity.Evento
+import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Genero
+import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.PresencaColaborador
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.utils.TipoVendedor
 import org.junit.Assert.assertEquals
@@ -285,5 +290,129 @@ class BackupNormalizadoTest {
             lido.categorias
         )
         assertEquals(1L, lido.movimentacoes.first { it.movimentacaoId == 5L }.categoriaId)
+    }
+
+    private val eventos = DadosEventos(
+        eventos = listOf(
+            Evento(
+                eventoId = 1L, nome = "Romaria, Aparecida", tipo = TipoEvento.ROMARIA, dataInicio = "2027-05-01",
+                valorCentavos = 12_000L, caixaId = 1L, quantidadeOnibus = 2, lugaresPorOnibus = 48
+            ),
+            Evento(
+                eventoId = 2L, nome = "Retiro", tipo = TipoEvento.RETIRO, dataInicio = "2027-08-10",
+                dataFim = "2027-08-12", local = "Chácara", encerrado = true
+            )
+        ),
+        externos = listOf(
+            Externo(
+                externoId = 3L, nome = "Visitante", celular = "11900000000", rg = "1.234", contatoEmergenciaNome = "Contato",
+                contatoEmergenciaCelular = "11911111111", restricaoAlimentar = "Lactose", necessidadesEspeciais = "Rampa"
+            )
+        ),
+        inscricoes = listOf(
+            Inscricao(
+                inscricaoId = 1L, eventoId = 1L, tipo = TipoParticipante.CRISMANDO, crismandoId = 12L, onibus = 2,
+                valorCombinadoCentavos = 5_000L, observacao = "Meia", inscritoEm = "2027-01-01T10:00:00"
+            ),
+            Inscricao(inscricaoId = 2L, eventoId = 1L, tipo = TipoParticipante.COLABORADOR, colaboradorId = 4L, desistiu = true),
+            Inscricao(inscricaoId = 3L, eventoId = 2L, tipo = TipoParticipante.EXTERNO, externoId = 3L)
+        )
+    )
+
+    private val financeiroComInscricao = financeiro.copy(
+        movimentacoes = listOf(financeiro.movimentacoes[0].copy(inscricaoId = 1L), financeiro.movimentacoes[1])
+    )
+
+    @Test
+    fun idaEVolta_preservaEventosEDadosNovosDasPessoas() {
+        val completo = dados.copy(
+            crismandos = listOf(crismandoCompleto.copy(rg = "12.345", restricaoAlimentar = "Glúten", necessidadesEspeciais = "TEA")),
+            presencas = listOf(Presenca(12L, "2026-03-15", StatusPresenca.PRESENTE)),
+            colaboradores = listOf(
+                Colaborador(
+                    colaboradorId = 4L, nome = "Carla", rg = "9", restricaoAlimentar = "Vegana", necessidadesEspeciais = "Nenhuma",
+                    contatoEmergenciaNome = "Mãe", contatoEmergenciaCelular = "11922223333"
+                )
+            ),
+            financeiro = financeiroComInscricao,
+            eventos = eventos
+        )
+        val arquivos = gerar(completo)
+
+        val lido = BackupNormalizado.lerArquivos(arquivos)
+
+        assertEquals(completo.crismandos.map { it.copy(fotoUrl = null) }, lido.crismandos)
+        assertEquals(completo.colaboradores, lido.colaboradores)
+        assertEquals(eventos, lido.eventos)
+        assertEquals(financeiroComInscricao, lido.financeiro)
+        assertEquals(3, BackupNormalizado.lerManifest(arquivos.getValue(BackupNormalizado.MANIFEST)).contagens[BackupNormalizado.INSCRICOES])
+    }
+
+    @Test
+    fun backupSemEventos_naoMexeNosEventosAtuais() {
+        val lido = BackupNormalizado.lerArquivos(gerar(dados.copy(financeiro = financeiro)))
+
+        assertNull(lido.eventos)
+    }
+
+    @Test
+    fun backupAntigoSemAsColunasNovas_ficaComElasVazias() {
+        val arquivos = gerar(dados.copy(financeiro = financeiro)).toMutableMap()
+        arquivos[BackupNormalizado.COLABORADORES] = "colaboradorId,nome,celular,email\r\n4,Carla,,\r\n"
+        arquivos[BackupNormalizado.MOVIMENTACOES] =
+            "movimentacaoId,data,tipo,valorCentavos,contaId\r\n5,2026-03-01,ENTRADA,100,1\r\n6,2026-03-02,SAIDA,100,1\r\n"
+
+        val lido = BackupNormalizado.lerArquivos(arquivos)
+
+        assertEquals(listOf(Colaborador(colaboradorId = 4L, nome = "Carla")), lido.colaboradores)
+        assertTrue(lido.financeiro!!.movimentacoes.all { it.inscricaoId == null })
+    }
+
+    @Test
+    fun consistente_removeInscricoesEVinculosQuebrados() {
+        val quebrado = DadosBackup(
+            crismandos = listOf(Crismando(crismandoId = 12L, nome = "A")),
+            financeiro = financeiro.copy(
+                caixas = emptyList(),
+                movimentacoes = listOf(
+                    financeiro.movimentacoes[0].copy(inscricaoId = 1L),
+                    financeiro.movimentacoes[1].copy(inscricaoId = 2L)
+                )
+            ),
+            eventos = eventos.copy(
+                inscricoes = eventos.inscricoes + listOf(
+                    Inscricao(inscricaoId = 4L, eventoId = 99L, tipo = TipoParticipante.EXTERNO, externoId = 3L),
+                    Inscricao(inscricaoId = 5L, eventoId = 1L, tipo = TipoParticipante.CRISMANDO, crismandoId = 12L)
+                )
+            )
+        ).consistente()
+
+        // Fica a do crismando existente (sem a repetida) e a do externo; o colaborador não existe
+        assertEquals(listOf(1L, 3L), quebrado.eventos!!.inscricoes.map { it.inscricaoId })
+        assertTrue(quebrado.eventos!!.eventos.all { it.caixaId == null })
+        assertEquals(listOf(1L, null), quebrado.financeiro!!.movimentacoes.map { it.inscricaoId })
+    }
+
+    @Test
+    fun consistente_semFinanceiroMantemOCaixaDoEvento() {
+        val ok = DadosBackup(eventos = eventos).consistente()
+
+        assertEquals(1L, ok.eventos!!.eventos.first().caixaId)
+    }
+
+    @Test
+    fun inscricoesPreservadas_soQuandoOIdContinuaSendoDaMesmaPessoa() {
+        val antes = DadosBackup(
+            crismandos = listOf(Crismando(crismandoId = 12L, nome = "Ana")),
+            colaboradores = listOf(Colaborador(colaboradorId = 4L, nome = "Carla"))
+        )
+        val depois = DadosBackup(
+            crismandos = listOf(Crismando(crismandoId = 12L, nome = "Bruno")),
+            colaboradores = listOf(Colaborador(colaboradorId = 4L, nome = " carla "))
+        )
+
+        val preservadas = inscricoesPreservadas(eventos.inscricoes, antes, depois)
+
+        assertEquals(listOf(2L, 3L), preservadas.map { it.inscricaoId })
     }
 }

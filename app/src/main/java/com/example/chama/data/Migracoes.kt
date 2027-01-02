@@ -201,3 +201,76 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         }
     }
 }
+
+/**
+ * v18: eventos, externos e inscrições; documento, restrição alimentar e necessidades especiais das
+ * pessoas; e o vínculo do lançamento com a inscrição. Nenhum dado existente é apagado.
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `eventos` (" +
+                "`eventoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `tipo` TEXT NOT NULL, " +
+                "`dataInicio` TEXT NOT NULL, `dataFim` TEXT, `local` TEXT, `valorCentavos` INTEGER, `caixaId` INTEGER, " +
+                "`quantidadeOnibus` INTEGER NOT NULL, `lugaresPorOnibus` INTEGER, `encerrado` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`caixaId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_eventos_caixaId` ON `eventos` (`caixaId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `externos` (" +
+                "`externoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `celular` TEXT, " +
+                "`rg` TEXT, `contatoEmergenciaNome` TEXT, `contatoEmergenciaCelular` TEXT, " +
+                "`restricaoAlimentar` TEXT, `necessidadesEspeciais` TEXT)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `inscricoes` (" +
+                "`inscricaoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `eventoId` INTEGER NOT NULL, " +
+                "`tipo` TEXT NOT NULL, `crismandoId` INTEGER, `colaboradorId` INTEGER, `externoId` INTEGER, " +
+                "`onibus` INTEGER, `valorCombinadoCentavos` INTEGER, `desistiu` INTEGER NOT NULL, " +
+                "`observacao` TEXT, `inscritoEm` TEXT NOT NULL, " +
+                "FOREIGN KEY(`eventoId`) REFERENCES `eventos`(`eventoId`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`crismandoId`) REFERENCES `crismandos`(`crismandoId`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`colaboradorId`) REFERENCES `colaboradores`(`colaboradorId`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`externoId`) REFERENCES `externos`(`externoId`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        listOf("eventoId", "crismandoId", "colaboradorId", "externoId").forEach { coluna ->
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_inscricoes_$coluna` ON `inscricoes` (`$coluna`)")
+        }
+        listOf("crismandoId", "colaboradorId", "externoId").forEach { coluna ->
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_inscricoes_eventoId_$coluna` " +
+                    "ON `inscricoes` (`eventoId`, `$coluna`)"
+            )
+        }
+
+        listOf("rg", "restricaoAlimentar", "necessidadesEspeciais").forEach { coluna ->
+            db.execSQL("ALTER TABLE `crismandos` ADD COLUMN `$coluna` TEXT")
+            db.execSQL("ALTER TABLE `colaboradores` ADD COLUMN `$coluna` TEXT")
+        }
+        listOf("contatoEmergenciaNome", "contatoEmergenciaCelular").forEach { coluna ->
+            db.execSQL("ALTER TABLE `colaboradores` ADD COLUMN `$coluna` TEXT")
+        }
+
+        // Coluna com chave estrangeira: recria movimentacoes (chaves estrangeiras desligadas na migração)
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `movimentacoes_novo` (" +
+                "`movimentacaoId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `data` TEXT NOT NULL, " +
+                "`tipo` TEXT NOT NULL, `valorCentavos` INTEGER NOT NULL, `contaId` INTEGER NOT NULL, " +
+                "`caixaId` INTEGER, `categoriaId` INTEGER, `descricao` TEXT, `observacao` TEXT, " +
+                "`transferenciaId` TEXT, `canceladaEm` TEXT, `motivoCancelamento` TEXT, `atualizadaEm` TEXT NOT NULL, " +
+                "`inscricaoId` INTEGER, " +
+                "FOREIGN KEY(`contaId`) REFERENCES `contas_financeiras`(`contaId`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`caixaId`) REFERENCES `caixas`(`caixaId`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`categoriaId`) REFERENCES `categorias_financeiras`(`categoriaId`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                "FOREIGN KEY(`inscricaoId`) REFERENCES `inscricoes`(`inscricaoId`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+        )
+        val colunas = "`movimentacaoId`, `data`, `tipo`, `valorCentavos`, `contaId`, `caixaId`, `categoriaId`, " +
+            "`descricao`, `observacao`, `transferenciaId`, `canceladaEm`, `motivoCancelamento`, `atualizadaEm`"
+        db.execSQL("INSERT INTO `movimentacoes_novo` ($colunas) SELECT $colunas FROM `movimentacoes`")
+        db.execSQL("DROP TABLE `movimentacoes`")
+        db.execSQL("ALTER TABLE `movimentacoes_novo` RENAME TO `movimentacoes`")
+        listOf("contaId", "caixaId", "categoriaId", "data", "inscricaoId").forEach { coluna ->
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_movimentacoes_$coluna` ON `movimentacoes` (`$coluna`)")
+        }
+    }
+}
