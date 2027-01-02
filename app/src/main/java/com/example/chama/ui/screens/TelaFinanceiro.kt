@@ -19,9 +19,10 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.chama.ui.components.financeiro.SeletorOpcao
 import java.time.YearMonth
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -400,22 +401,35 @@ private fun AbaMovimentacoes(
 @Composable
 private fun FiltroMes(meses: List<YearMonth>, selecionado: YearMonth, onSelecionar: (YearMonth) -> Unit) {
     val i = meses.indexOf(selecionado)
+    var aberto by remember { mutableStateOf(false) }
+    // Setas e o mês no meio, sem borda; tocar no mês abre a lista dos meses com lançamento
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = { onSelecionar(meses[i + 1]) }, enabled = i < meses.lastIndex) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior")
         }
-        SeletorOpcao(
-            rotulo = "Mês",
-            opcoes = meses.map { it to rotuloMes(it) },
-            selecionado = selecionado,
-            onSelecionar = onSelecionar,
-            modifier = Modifier.weight(1f)
-        )
+        Box {
+            TextButton(onClick = { aberto = true }) {
+                Text(rotuloMes(selecionado), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Escolher mês")
+            }
+            DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+                meses.forEach { mes ->
+                    DropdownMenuItem(
+                        text = { Text(rotuloMes(mes)) },
+                        onClick = {
+                            aberto = false
+                            onSelecionar(mes)
+                        }
+                    )
+                }
+            }
+        }
         IconButton(onClick = { onSelecionar(meses[i - 1]) }, enabled = i > 0) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo mês")
         }
