@@ -15,31 +15,40 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Lista de passageiros para imprimir: só nome e RG, com cada ônibus começando numa folha nova.
- * Cada ônibus tem uma linha por lugar; as que sobram saem em branco para completar à mão.
+ * Lista de passageiros para imprimir: só nome e RG. Duas tabelas lado a lado por folha, então os
+ * dois ônibus da romaria cabem numa página só. Cada ônibus tem uma linha por lugar; as que sobram
+ * saem em branco para completar à mão.
  */
 object PdfPassageirosGenerator {
 
     private const val PAGE_WIDTH = 595 // A4 retrato
     private const val PAGE_HEIGHT = 842
     private const val MARGIN = 28f
-    private const val ALTURA_TOPO = 52f
+    private const val ESPACO_ENTRE_TABELAS = 16f
+    private const val ALTURA_TOPO = 62f
 
-    /** Um ônibus de 48 lugares cabe numa folha. */
+    /** 48 linhas (um ônibus) cabem numa coluna; ~5mm por linha, dá para escrever à mão. */
     private const val ROW_HEIGHT = 14.5f
     private const val HEADER_HEIGHT = 18f
 
-    private const val COL_NUMERO = 32f
-    private const val COL_RG = 130f
-    private const val COL_NOME = PAGE_WIDTH - (2 * MARGIN) - COL_NUMERO - COL_RG
+    private const val LARGURA_TABELA = (PAGE_WIDTH - (2 * MARGIN) - ESPACO_ENTRE_TABELAS) / 2
+    private const val COL_NUMERO = 22f
+    private const val COL_RG = 78f
+    private const val COL_NOME = LARGURA_TABELA - COL_NUMERO - COL_RG
 
     private val BORDO = "#5B0000".toColorInt()
     private val BORDO_ESCURO = "#4A0000".toColorInt()
     private val ZEBRA = "#EFEFEF".toColorInt()
     private val BORDA = "#697276".toColorInt()
 
-    /** [passageiros] nulo é linha em branco. */
-    private class Folha(val titulo: String?, val total: Int, val primeiroNumero: Int, val passageiros: List<Participante?>)
+    /** Um pedaço de tabela que cabe numa coluna. [passageiros] nulo é linha em branco. */
+    private class Bloco(
+        val titulo: String?,
+        val ocupados: Int,
+        val lugares: Int,
+        val primeiroNumero: Int,
+        val passageiros: List<Participante?>
+    )
 
     fun gerarPdf(context: Context, evento: Evento, participantes: List<Participante>): File {
         val pdf = PdfDocument()
@@ -47,18 +56,25 @@ object PdfPassageirosGenerator {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isSubpixelText = true; isLinearText = true }
 
         val topoTabela = MARGIN + ALTURA_TOPO
-        val linhasPorFolha = ((PAGE_HEIGHT - topoTabela - HEADER_HEIGHT - MARGIN) / ROW_HEIGHT).toInt()
-        val folhas = tabelasDePassageiros(evento, participantes).flatMap { tabela ->
+        val linhasPorColuna = ((PAGE_HEIGHT - topoTabela - HEADER_HEIGHT - MARGIN) / ROW_HEIGHT).toInt()
+        val tabelas = tabelasDePassageiros(evento, participantes)
+        val blocos = tabelas.flatMap { tabela ->
             val linhas: List<Participante?> = tabela.passageiros + List(tabela.linhas - tabela.passageiros.size) { null }
-            linhas.chunked(linhasPorFolha).mapIndexed { indice, parte ->
-                Folha(tabela.titulo, tabela.passageiros.size, indice * linhasPorFolha + 1, parte)
+            linhas.chunked(linhasPorColuna).mapIndexed { indice, parte ->
+                Bloco(tabela.titulo, tabela.passageiros.size, tabela.linhas, indice * linhasPorColuna + 1, parte)
             }
-        }.ifEmpty { listOf(Folha(null, 0, 1, emptyList())) }
+        }.ifEmpty { listOf(Bloco(null, 0, 0, 1, emptyList())) }
 
-        folhas.forEachIndexed { indice, folha ->
+        val paginas = blocos.chunked(2)
+        val total = tabelas.sumOf { it.passageiros.size }
+        paginas.forEachIndexed { indice, doisBlocos ->
             val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, indice + 1).create())
-            desenharTopo(page.canvas, paint, textPaint, evento, folha, "Página ${indice + 1} de ${folhas.size}")
-            desenharTabela(page.canvas, paint, textPaint, folha, topoTabela)
+            desenharTopo(page.canvas, paint, textPaint, evento, total, "Página ${indice + 1} de ${paginas.size}")
+            doisBlocos.forEachIndexed { coluna, bloco ->
+                val x = MARGIN + coluna * (LARGURA_TABELA + ESPACO_ENTRE_TABELAS)
+                desenharTituloBloco(page.canvas, textPaint, bloco, x)
+                desenharTabela(page.canvas, paint, textPaint, bloco, x, topoTabela)
+            }
             pdf.finishPage(page)
         }
 
@@ -69,43 +85,48 @@ object PdfPassageirosGenerator {
     }
 
     private fun desenharTopo(
-        canvas: Canvas, paint: Paint, textPaint: Paint, evento: Evento, folha: Folha, paginacao: String,
+        canvas: Canvas, paint: Paint, textPaint: Paint, evento: Evento, total: Int, paginacao: String,
     ) {
         textPaint.apply { color = BORDO; textSize = 14f; isFakeBoldText = true; textAlign = Paint.Align.LEFT }
-        canvas.drawText(
-            listOfNotNull("LISTA DE PASSAGEIROS", folha.titulo?.uppercase()).joinToString(" • "),
-            MARGIN, MARGIN + 11f, textPaint,
-        )
+        canvas.drawText("LISTA DE PASSAGEIROS", MARGIN, MARGIN + 11f, textPaint)
 
         textPaint.apply { color = Color.DKGRAY; textSize = 9f; isFakeBoldText = false }
-        val total = if (folha.total == 1) "1 pessoa" else "${folha.total} pessoas"
-        canvas.drawText("${evento.nome}  •  ${periodoEvento(evento)}  •  $total", MARGIN, MARGIN + 27f, textPaint)
+        val pessoas = if (total == 1) "1 pessoa" else "$total pessoas"
+        canvas.drawText("${evento.nome}  •  ${periodoEvento(evento)}  •  $pessoas", MARGIN, MARGIN + 27f, textPaint)
 
         textPaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(paginacao, PAGE_WIDTH - MARGIN, MARGIN + 11f, textPaint)
 
         paint.apply { color = BORDO; strokeWidth = 1.8f; style = Paint.Style.STROKE }
-        canvas.drawLine(MARGIN, MARGIN + 38f, PAGE_WIDTH - MARGIN, MARGIN + 38f, paint)
+        canvas.drawLine(MARGIN, MARGIN + 36f, PAGE_WIDTH - MARGIN, MARGIN + 36f, paint)
     }
 
-    private fun desenharTabela(canvas: Canvas, paint: Paint, textPaint: Paint, folha: Folha, topo: Float) {
-        linha(canvas, paint, textPaint, topo, HEADER_HEIGHT, BORDO_ESCURO, Color.WHITE, "Nº", "Nome", "RG", true)
-        folha.passageiros.forEachIndexed { i, passageiro ->
+    /** Ex: "ÔNIBUS 1 • 12 de 48". */
+    private fun desenharTituloBloco(canvas: Canvas, textPaint: Paint, bloco: Bloco, x: Float) {
+        val titulo = bloco.titulo?.uppercase() ?: return
+        val ocupacao = if (bloco.lugares > bloco.ocupados) "${bloco.ocupados} de ${bloco.lugares}" else "${bloco.ocupados}"
+        textPaint.apply { color = BORDO; textSize = 10f; isFakeBoldText = true; textAlign = Paint.Align.LEFT }
+        canvas.drawText("$titulo  •  $ocupacao", x, MARGIN + 54f, textPaint)
+    }
+
+    private fun desenharTabela(canvas: Canvas, paint: Paint, textPaint: Paint, bloco: Bloco, x: Float, topo: Float) {
+        linha(canvas, paint, textPaint, x, topo, HEADER_HEIGHT, BORDO_ESCURO, Color.WHITE, "Nº", "Nome", "RG", true)
+        bloco.passageiros.forEachIndexed { i, passageiro ->
             linha(
-                canvas, paint, textPaint, topo + HEADER_HEIGHT + i * ROW_HEIGHT, ROW_HEIGHT,
+                canvas, paint, textPaint, x, topo + HEADER_HEIGHT + i * ROW_HEIGHT, ROW_HEIGHT,
                 if (i % 2 == 1) ZEBRA else Color.WHITE, Color.BLACK,
-                (folha.primeiroNumero + i).toString(), passageiro?.nome.orEmpty(),
+                (bloco.primeiroNumero + i).toString(), passageiro?.nome.orEmpty(),
                 if (passageiro == null) "" else passageiro.rg?.trim()?.ifEmpty { null } ?: "Não informado", false,
             )
         }
     }
 
     private fun linha(
-        canvas: Canvas, paint: Paint, textPaint: Paint, y: Float, altura: Float,
+        canvas: Canvas, paint: Paint, textPaint: Paint, inicio: Float, y: Float, altura: Float,
         fundo: Int, corTexto: Int, numero: String, nome: String, rg: String, negrito: Boolean,
     ) {
-        textPaint.apply { color = corTexto; textSize = 9f; isFakeBoldText = negrito }
-        var x = MARGIN
+        textPaint.apply { color = corTexto; textSize = 8.5f; isFakeBoldText = negrito }
+        var x = inicio
         listOf(numero to COL_NUMERO, nome to COL_NOME, rg to COL_RG).forEachIndexed { coluna, (texto, largura) ->
             celula(canvas, paint, textPaint, RectF(x, y, x + largura, y + altura), fundo, texto, esquerda = coluna == 1)
             x += largura
