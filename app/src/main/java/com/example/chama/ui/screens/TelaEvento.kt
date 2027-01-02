@@ -1,7 +1,6 @@
 package com.example.chama.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,25 +12,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -39,13 +34,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.example.chama.ui.components.common.TituloFiltro
+import com.example.chama.ui.components.common.DropdownFiltroCompacto
+import com.example.chama.ui.components.common.CampoBuscaCompacto
+import com.example.chama.ui.components.common.BotaoExpandirFiltros
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -330,61 +331,104 @@ private fun AbaInscritos(
     val cobra = evento.valorCentavos != null
     val pendentes = if (cobra) situacoes.filterValues { it.pendente }.keys else null
     val lista = filtrarParticipantes(participantes, filtro, quantidadeOnibus, pendentes)
+    fun contar(f: FiltroInscritos) = filtrarParticipantes(participantes, f, quantidadeOnibus, pendentes).size
+    var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+
+    // Cada dropdown: opções (rótulo, filtro resultante); a primeira é "sem filtro"
+    val dropdowns = buildList {
+        add(
+            FiltroDropdown(
+                "Situação",
+                listOf(
+                    rotuloInscritos(evento.tipo) to filtro.copy(desistentes = false),
+                    "Desistentes" to filtro.copy(desistentes = true)
+                ),
+                if (filtro.desistentes) 1 else 0
+            )
+        )
+        if (cobra) {
+            add(
+                FiltroDropdown(
+                    "Pagamento",
+                    listOf("Todos" to filtro.copy(pagamentoPendente = false), "Pendente" to filtro.copy(pagamentoPendente = true)),
+                    if (filtro.pagamentoPendente) 1 else 0
+                )
+            )
+        }
+        if (quantidadeOnibus > 0) {
+            val numeros = listOf<Int?>(null) + (1..quantidadeOnibus) + SEM_ONIBUS
+            add(
+                FiltroDropdown(
+                    "Ônibus",
+                    numeros.map { n ->
+                        when (n) {
+                            null -> "Todos"
+                            SEM_ONIBUS -> "Sem ônibus"
+                            else -> "Ônibus $n"
+                        } to filtro.copy(onibus = n)
+                    },
+                    numeros.indexOf(filtro.onibus).coerceAtLeast(0)
+                )
+            )
+        }
+        if (temCozinha(evento.tipo)) {
+            add(
+                FiltroDropdown(
+                    "Cuidados",
+                    listOf("Todos" to filtro.copy(comRestricao = false), "Com restrição" to filtro.copy(comRestricao = true)),
+                    if (filtro.comRestricao) 1 else 0
+                )
+            )
+        }
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
         item(key = "filtros") {
-            Column(modifier = Modifier.padding(top = 8.dp)) {
-                OutlinedTextField(
-                    value = filtro.busca,
-                    onValueChange = { onFiltrar(filtro.copy(busca = it)) },
-                    placeholder = { Text("Buscar por nome") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
+            // Mesmo padrão de Presenças: busca sempre visível e a seta abre os filtros em dropdowns
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (temCozinha(evento.tipo)) {
-                        FilterChip(
-                            selected = filtro.comRestricao,
-                            onClick = { onFiltrar(filtro.copy(comRestricao = !filtro.comRestricao)) },
-                            label = { Text("Com restrição") }
-                        )
-                    }
-                    if (cobra) {
-                        FilterChip(
-                            selected = filtro.pagamentoPendente,
-                            onClick = { onFiltrar(filtro.copy(pagamentoPendente = !filtro.pagamentoPendente)) },
-                            label = { Text("Pagamento pendente") }
-                        )
-                    }
-                    if (quantidadeOnibus > 0) {
-                        ((1..quantidadeOnibus).toList() + SEM_ONIBUS).forEach { numero ->
-                            FilterChip(
-                                selected = filtro.onibus == numero,
-                                onClick = { onFiltrar(filtro.copy(onibus = numero.takeIf { filtro.onibus != it })) },
-                                label = { Text(if (numero == SEM_ONIBUS) "Sem ônibus" else "Ônibus $numero") }
-                            )
-                        }
-                    }
-                    FilterChip(
-                        selected = filtro.desistentes,
-                        onClick = { onFiltrar(filtro.copy(desistentes = !filtro.desistentes)) },
-                        label = { Text("Desistentes") }
+                    CampoBuscaCompacto(
+                        busca = filtro.busca,
+                        onBusca = { onFiltrar(filtro.copy(busca = it)) },
+                        placeholder = "Filtrar por nome",
+                        modifier = Modifier.weight(1f)
+                    )
+                    BotaoExpandirFiltros(
+                        aberto = filtrosAbertos,
+                        filtroAtivo = dropdowns.any { it.selecionado != 0 },
+                        onClick = { filtrosAbertos = !filtrosAbertos }
                     )
                 }
-                Text(
-                    if (lista.size == 1) "1 pessoa" else "${lista.size} pessoas",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                AnimatedVisibility(visible = filtrosAbertos) {
+                    Column(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        dropdowns.chunked(2).forEach { par ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                par.forEach { dropdown ->
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        TituloFiltro(dropdown.titulo)
+                                        DropdownFiltroCompacto(
+                                            opcoes = dropdown.opcoes.indices.toList(),
+                                            selecionado = dropdown.selecionado,
+                                            rotulo = { dropdown.opcoes[it].first },
+                                            contagem = { contar(dropdown.opcoes[it].second) },
+                                            onSelecionar = { onFiltrar(dropdown.opcoes[it].second) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            preencherLargura = true
+                                        )
+                                    }
+                                }
+                                if (par.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
         items(lista, key = { it.inscricao.inscricaoId }) { participante ->
@@ -412,3 +456,10 @@ private fun AbaInscritos(
         }
     }
 }
+
+/** Um dropdown de filtro da aba de inscritos: cada opção leva ao filtro resultante. */
+private class FiltroDropdown(
+    val titulo: String,
+    val opcoes: List<Pair<String, FiltroInscritos>>,
+    val selecionado: Int
+)
