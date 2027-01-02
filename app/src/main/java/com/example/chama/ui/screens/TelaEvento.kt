@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +56,8 @@ import com.example.chama.ui.EventosViewModel
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.eventos.FiltroInscritos
 import com.example.chama.ui.components.eventos.FormularioFicha
+import com.example.chama.ui.components.eventos.ResumoEvento
+import com.example.chama.ui.components.eventos.resumoFinanceiroEvento
 import com.example.chama.ui.components.eventos.Participante
 import com.example.chama.ui.components.eventos.SEM_ONIBUS
 import com.example.chama.ui.components.eventos.SecaoPagamento
@@ -68,12 +68,9 @@ import com.example.chama.ui.components.eventos.SheetEvento
 import com.example.chama.ui.components.eventos.SheetInscrever
 import com.example.chama.ui.components.eventos.SheetInscricao
 import com.example.chama.ui.components.eventos.filtrarParticipantes
-import com.example.chama.ui.components.eventos.ocupacaoOnibus
 import com.example.chama.ui.components.eventos.onibusDe
 import com.example.chama.ui.components.eventos.participantesDoEvento
-import com.example.chama.ui.components.eventos.periodoEvento
 import com.example.chama.ui.components.eventos.pessoasNaoInscritas
-import com.example.chama.ui.components.eventos.rotulo
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -191,7 +188,13 @@ fun TelaEvento(
                         onFiltrar = { filtro = it },
                         onAbrir = { detalheId = it.inscricao.inscricaoId }
                     )
-                    VisaoEvento.RESUMO -> AbaResumo(evento, participantes)
+                    VisaoEvento.RESUMO -> ResumoEvento(
+                        evento = evento,
+                        participantes = participantes,
+                        situacoes = situacoes,
+                        financeiro = if (evento.valorCentavos == null) null
+                        else resumoFinanceiroEvento(evento, inscricoes, pagamentos)
+                    )
                 }
             }
         }
@@ -394,56 +397,6 @@ private fun AbaInscritos(
                 } else null,
                 modifier = Modifier.clickable { onAbrir(participante) }
             )
-        }
-    }
-}
-
-/** Contagens de quem vai. */
-@Composable
-private fun AbaResumo(evento: Evento, participantes: List<Participante>) {
-    val vao = participantes.filter { !it.inscricao.desistiu }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            listOfNotNull(evento.tipo.rotulo, periodoEvento(evento), evento.local).joinToString(" · "),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        CardContagem(
-            titulo = "Inscritos: ${vao.size}",
-            linhas = TipoParticipante.entries.map { tipo ->
-                tipo.rotulo to vao.count { it.inscricao.tipo == tipo }.toString()
-            } + listOf(
-                "Com restrição" to vao.count { it.temRestricao }.toString(),
-                "Desistentes" to (participantes.size - vao.size).toString()
-            )
-        )
-        if (evento.quantidadeOnibus > 0) {
-            CardContagem(
-                titulo = "Ônibus",
-                linhas = ocupacaoOnibus(vao.map { it.inscricao }, evento.quantidadeOnibus).map { (numero, ocupados) ->
-                    "Ônibus $numero" to listOfNotNull(ocupados, evento.lugaresPorOnibus).joinToString("/")
-                } + ("Sem ônibus" to vao.count { onibusDe(it.inscricao, evento.quantidadeOnibus) == null }.toString())
-            )
-        }
-    }
-}
-
-@Composable
-private fun CardContagem(titulo: String, linhas: List<Pair<String, String>>) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            linhas.forEach { (rotulo, valor) ->
-                Row {
-                    Text(rotulo, modifier = Modifier.weight(1f))
-                    Text(valor, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
     }
 }

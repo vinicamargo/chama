@@ -1,0 +1,185 @@
+package com.example.chama.ui.components.eventos
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.chama.data.entity.Evento
+import com.example.chama.data.entity.TipoParticipante
+import com.example.chama.ui.components.financeiro.corEntrada
+import com.example.chama.ui.components.financeiro.formatarReais
+
+private enum class ListaEvento(val rotulo: String, val dadosSensiveis: Boolean) {
+    PASSAGEIROS("Lista de passageiros", true),
+    COZINHA("Lista da cozinha", true),
+    PAGAMENTOS("Lista de pagamentos", false)
+}
+
+/** Os números do evento, os cuidados com cada um e as listas para compartilhar. */
+@Composable
+fun ResumoEvento(
+    evento: Evento,
+    participantes: List<Participante>,
+    /** Pela inscricaoId. */
+    situacoes: Map<Long, SituacaoPagamento>,
+    /** Nulo quando o evento não cobra. */
+    financeiro: ResumoFinanceiroEvento?
+) {
+    val context = LocalContext.current
+    var confirmando by remember { mutableStateOf<ListaEvento?>(null) }
+    val vao = participantes.filter { !it.inscricao.desistiu }
+    val comCuidados = participantesComCuidados(participantes)
+
+    fun compartilhar(lista: ListaEvento) {
+        val texto = when (lista) {
+            ListaEvento.PASSAGEIROS -> listaPassageiros(evento, participantes)
+            ListaEvento.COZINHA -> listaCozinha(evento, participantes)
+            ListaEvento.PAGAMENTOS -> listaPagamentos(evento, participantes, situacoes, financeiro ?: return)
+        }
+        compartilharTexto(context, lista.rotulo, texto)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            listOfNotNull(evento.tipo.rotulo, periodoEvento(evento), evento.local).joinToString(" · "),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        CardResumo("Inscritos: ${vao.size}") {
+            TipoParticipante.entries.forEach { tipo ->
+                LinhaResumo(tipo.rotulo, vao.count { it.inscricao.tipo == tipo }.toString())
+            }
+            LinhaResumo("Desistentes", (participantes.size - vao.size).toString())
+        }
+
+        if (evento.quantidadeOnibus > 0) {
+            CardResumo("Ônibus") {
+                val lugares = evento.lugaresPorOnibus
+                ocupacaoOnibus(vao.map { it.inscricao }, evento.quantidadeOnibus).forEach { (numero, ocupados) ->
+                    LinhaResumo("Ônibus $numero", listOfNotNull(ocupados, lugares).joinToString("/"))
+                    if (lugares != null && lugares > 0) {
+                        LinearProgressIndicator(
+                            progress = { (ocupados.toFloat() / lugares).coerceAtMost(1f) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                LinhaResumo(
+                    "Sem ônibus",
+                    vao.count { onibusDe(it.inscricao, evento.quantidadeOnibus) == null }.toString()
+                )
+            }
+        }
+
+        financeiro?.let {
+            CardResumo("Pagamentos") {
+                LinhaResumo("Esperado", formatarReais(it.esperadoCentavos))
+                Row {
+                    Text("Arrecadado", modifier = Modifier.weight(1f))
+                    Text(formatarReais(it.arrecadadoCentavos), color = corEntrada(), fontWeight = FontWeight.SemiBold)
+                }
+                LinhaResumo("Faltando", formatarReais(it.faltandoCentavos))
+                LinhaResumo("Pessoas com pagamento pendente", it.pendentes.toString())
+            }
+        }
+
+        CardResumo("Cozinha e cuidados") {
+            if (comCuidados.isEmpty()) {
+                Text("Ninguém com restrição alimentar ou necessidade especial.")
+            }
+            comCuidados.forEach {
+                Column {
+                    Text(it.nome, fontWeight = FontWeight.SemiBold)
+                    Text(cuidados(it), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        CardResumo("Compartilhar") {
+            ListaEvento.entries
+                .filter { it != ListaEvento.PAGAMENTOS || financeiro != null }
+                .forEach { lista ->
+                    OutlinedButton(
+                        onClick = { if (lista.dadosSensiveis) confirmando = lista else compartilhar(lista) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null)
+                        Text(lista.rotulo, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+        }
+    }
+
+    confirmando?.let { lista ->
+        AlertDialog(
+            onDismissRequest = { confirmando = null },
+            title = { Text(lista.rotulo) },
+            text = { Text("Esta lista tem dados pessoais (RG/saúde) de menores. Compartilhe só com quem precisa.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmando = null
+                    compartilhar(lista)
+                }) { Text("Compartilhar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmando = null }) { Text("Cancelar") } }
+        )
+    }
+}
+
+private fun compartilharTexto(context: Context, titulo: String, texto: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, texto)
+    }
+    context.startActivity(Intent.createChooser(intent, titulo))
+}
+
+@Composable
+private fun CardResumo(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            conteudo()
+        }
+    }
+}
+
+@Composable
+private fun LinhaResumo(rotulo: String, valor: String) {
+    Row {
+        Text(rotulo, modifier = Modifier.weight(1f))
+        Text(valor, fontWeight = FontWeight.SemiBold)
+    }
+}

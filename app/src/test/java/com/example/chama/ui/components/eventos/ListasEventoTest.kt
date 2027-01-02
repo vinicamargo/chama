@@ -1,0 +1,113 @@
+package com.example.chama.ui.components.eventos
+
+import com.example.chama.data.entity.Evento
+import com.example.chama.data.entity.Inscricao
+import com.example.chama.data.entity.TipoEvento
+import com.example.chama.data.entity.TipoParticipante
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ListasEventoTest {
+
+    private val evento = Evento(
+        eventoId = 1L, nome = "Romaria", tipo = TipoEvento.ROMARIA, dataInicio = "2026-10-12",
+        quantidadeOnibus = 2
+    )
+
+    private fun participante(
+        id: Long,
+        nome: String,
+        onibus: Int? = null,
+        desistiu: Boolean = false,
+        rg: String? = null,
+        restricao: String? = null,
+        necessidade: String? = null,
+        contato: ContatoEmergencia = ContatoEmergencia()
+    ) = Participante(
+        Inscricao(
+            inscricaoId = id, eventoId = 1L, tipo = TipoParticipante.EXTERNO, externoId = id,
+            onibus = onibus, desistiu = desistiu
+        ),
+        nome, "Externo", rg = rg, restricaoAlimentar = restricao, necessidadesEspeciais = necessidade,
+        contatoEmergencia = contato
+    )
+
+    private val participantes = listOf(
+        participante(1, "Ana", onibus = 2, rg = "111", contato = ContatoEmergencia("Mãe Teste", "11912345678")),
+        participante(2, "Bia", onibus = 1, restricao = "Sem lactose", necessidade = "Cadeira de rodas"),
+        participante(3, "Caio"),
+        participante(4, "Duda", onibus = 1, desistiu = true, restricao = "Glúten"),
+        participante(5, "Enzo", onibus = 1, necessidade = "Asma")
+    )
+
+    @Test
+    fun passageiros_agrupaPorOnibusENumeraCadaUm() {
+        val esperado = """
+            Lista de passageiros
+            Romaria · 12/10
+            Total: 4 pessoas
+
+            Ônibus 1 (2 pessoas)
+            1. Bia · RG não informado · contato de emergência não informado
+            2. Enzo · RG não informado · contato de emergência não informado
+
+            Ônibus 2 (1 pessoa)
+            1. Ana · RG 111 · emergência: Mãe Teste, (11) 91234-5678
+
+            Sem ônibus (1 pessoa)
+            1. Caio · RG não informado · contato de emergência não informado
+        """.trimIndent()
+
+        assertEquals(esperado, listaPassageiros(evento, participantes))
+    }
+
+    @Test
+    fun passageiros_eventoSemOnibusSaiNumaListaSo() {
+        val texto = listaPassageiros(evento.copy(quantidadeOnibus = 0), participantes.take(2))
+
+        assertEquals(
+            listOf("1. Ana", "2. Bia"),
+            texto.substringAfter("\n\n").lines().map { it.substringBefore(" ·") }
+        )
+    }
+
+    @Test
+    fun cozinha_soQuemVaiEPrecisaDeCuidado() {
+        val esperado = """
+            Lista da cozinha
+            Romaria · 12/10
+            Total: 4 pessoas
+            Com restrição ou necessidade: 2 pessoas
+
+            - Bia: Sem lactose · Cadeira de rodas
+            - Enzo: Asma
+        """.trimIndent()
+
+        assertEquals(esperado, listaCozinha(evento, participantes))
+    }
+
+    @Test
+    fun pagamentos_situacaoDeCadaUmETotais() {
+        val situacoes = mapOf(
+            1L to SituacaoPagamento(5000, 5000),
+            2L to SituacaoPagamento(5000, 2000),
+            4L to SituacaoPagamento(5000, 1000)
+        )
+        val resumo = ResumoFinanceiroEvento(10000, 8000, 3000, 1)
+
+        val esperado = """
+            Lista de pagamentos
+            Romaria · 12/10
+
+            1. Ana · Quitado
+            2. Bia · Falta R$ 30,00
+
+            Esperado: R$ 100,00
+            Arrecadado: R$ 80,00
+            Faltando: R$ 30,00 (1 pessoa)
+        """.trimIndent()
+        val quemVai = listOf(participantes[0], participantes[1], participantes[3])
+
+        assertEquals(esperado, listaPagamentos(evento, quemVai, situacoes, resumo))
+    }
+}
