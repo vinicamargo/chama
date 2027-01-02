@@ -160,7 +160,8 @@ fun TelaEvento(
             if (evento != null && pagerState.targetPage == VisaoEvento.INSCRITOS.ordinal) {
                 ExtendedFloatingActionButton(
                     onClick = { inscrevendo = true },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    // O Material esconde o texto do botão dos leitores de tela; o nome vai no ícone
+                    icon = { Icon(Icons.Default.Add, contentDescription = "Inscrever") },
                     text = { Text("Inscrever") }
                 )
             }
