@@ -98,6 +98,8 @@ const val SEM_ONIBUS = 0
 fun onibusDe(inscricao: Inscricao, quantidadeOnibus: Int): Int? =
     inscricao.onibus?.takeIf { it in 1..quantidadeOnibus }
 
+enum class FiltroPresencaEvento { TODOS, PRESENTES, AUSENTES }
+
 data class FiltroInscritos(
     val busca: String = "",
     val comRestricao: Boolean = false,
@@ -105,7 +107,9 @@ data class FiltroInscritos(
     val onibus: Int? = null,
     /** Mostra os desistentes no lugar de quem vai. */
     val desistentes: Boolean = false,
-    val pagamentoPendente: Boolean = false
+    val pagamentoPendente: Boolean = false,
+    /** Não se aplica aos desistentes, que não têm presença. */
+    val presenca: FiltroPresencaEvento = FiltroPresencaEvento.TODOS
 )
 
 fun filtrarParticipantes(
@@ -122,7 +126,12 @@ fun filtrarParticipantes(
             (!filtro.comRestricao || it.temRestricao) &&
             (!filtro.pagamentoPendente || pendentes == null || it.inscricao.inscricaoId in pendentes) &&
             (filtro.onibus == null || quantidadeOnibus == 0 ||
-                (onibusDe(it.inscricao, quantidadeOnibus) ?: SEM_ONIBUS) == filtro.onibus)
+                (onibusDe(it.inscricao, quantidadeOnibus) ?: SEM_ONIBUS) == filtro.onibus) &&
+            (filtro.desistentes || when (filtro.presenca) {
+                FiltroPresencaEvento.TODOS -> true
+                FiltroPresencaEvento.PRESENTES -> it.inscricao.presente
+                FiltroPresencaEvento.AUSENTES -> !it.inscricao.presente
+            })
     }
 }
 

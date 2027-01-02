@@ -49,6 +49,9 @@ interface EventoDao {
     @Update
     fun atualizarInscricao(inscricao: Inscricao)
 
+    @Query("UPDATE inscricoes SET presente = :presente WHERE inscricaoId = :inscricaoId")
+    fun marcarPresenca(inscricaoId: Long, presente: Boolean)
+
     /** Só para inscrição feita por engano; os pagamentos ligados continuam no financeiro, sem o vínculo. */
     @Query("DELETE FROM inscricoes WHERE inscricaoId = :inscricaoId")
     fun excluirInscricao(inscricaoId: Long)

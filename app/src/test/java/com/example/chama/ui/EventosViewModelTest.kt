@@ -130,6 +130,25 @@ class EventosViewModelTest {
     }
 
     private val inscricao = Inscricao(inscricaoId = 5L, eventoId = 3L, tipo = TipoParticipante.EXTERNO, externoId = 1L)
+
+    @Test
+    fun marcarPresenca_gravaSoAPresenca() {
+        viewModel.marcarPresenca(5L, true)
+        viewModel.marcarPresenca(5L, false)
+
+        verify { dao.marcarPresenca(5L, true) }
+        verify { dao.marcarPresenca(5L, false) }
+        verify(exactly = 0) { dao.atualizarInscricao(any()) }
+    }
+
+    @Test
+    fun atualizarInscricao_desistenciaTiraAPresenca() {
+        viewModel.atualizarInscricao(inscricao.copy(presente = true))
+        viewModel.atualizarInscricao(inscricao.copy(presente = true, desistiu = true))
+
+        verify { dao.atualizarInscricao(inscricao.copy(presente = true)) }
+        verify { dao.atualizarInscricao(inscricao.copy(desistiu = true)) }
+    }
     private val comCaixa = evento.copy(valorCentavos = 5000L, caixaId = 7L)
     private val origem = CategoriaFinanceira(
         categoriaId = 9L, nome = "inscrições", tipo = TipoMovimentacao.ENTRADA, caixaId = 7L

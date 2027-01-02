@@ -95,7 +95,13 @@ class EventosViewModel(
         if (novas.isNotEmpty()) dao.inscreverVarias(novas)
     }
 
-    fun atualizarInscricao(inscricao: Inscricao) = emSegundoPlano { dao.atualizarInscricao(inscricao) }
+    /** Quem desiste deixa de constar como presente. */
+    fun atualizarInscricao(inscricao: Inscricao) = emSegundoPlano {
+        dao.atualizarInscricao(if (inscricao.desistiu) inscricao.copy(presente = false) else inscricao)
+    }
+
+    fun marcarPresenca(inscricaoId: Long, presente: Boolean) =
+        emSegundoPlano { dao.marcarPresenca(inscricaoId, presente) }
 
     /** Só para inscrição feita por engano; quem desiste é marcado, não excluído. */
     fun excluirInscricao(inscricaoId: Long) = emSegundoPlano { dao.excluirInscricao(inscricaoId) }

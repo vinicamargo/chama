@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +50,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Evento
@@ -56,6 +59,7 @@ import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.EventosViewModel
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.eventos.FiltroInscritos
+import com.example.chama.ui.components.eventos.FiltroPresencaEvento
 import com.example.chama.ui.components.eventos.FormularioFicha
 import com.example.chama.ui.components.eventos.ResumoEvento
 import com.example.chama.ui.components.eventos.resumoFinanceiroEvento
@@ -197,7 +201,10 @@ fun TelaEvento(
                         // O evento pode virar romaria com o filtro de restrição ligado
                         filtro = if (temCozinha(evento.tipo)) filtro else filtro.copy(comRestricao = false),
                         onFiltrar = { filtro = it },
-                        onAbrir = { detalheId = it.inscricao.inscricaoId }
+                        onAbrir = { detalheId = it.inscricao.inscricaoId },
+                        onMarcarPresenca = { participante, presente ->
+                            viewModel.marcarPresenca(participante.inscricao.inscricaoId, presente)
+                        }
                     )
                     VisaoEvento.RESUMO -> ResumoEvento(
                         evento = evento,
@@ -325,7 +332,8 @@ private fun AbaInscritos(
     situacoes: Map<Long, SituacaoPagamento>,
     filtro: FiltroInscritos,
     onFiltrar: (FiltroInscritos) -> Unit,
-    onAbrir: (Participante) -> Unit
+    onAbrir: (Participante) -> Unit,
+    onMarcarPresenca: (Participante, Boolean) -> Unit
 ) {
     val quantidadeOnibus = evento.quantidadeOnibus
     val cobra = evento.valorCentavos != null
@@ -346,6 +354,19 @@ private fun AbaInscritos(
                 if (filtro.desistentes) 1 else 0
             )
         )
+        if (!filtro.desistentes) {
+            add(
+                FiltroDropdown(
+                    "Presença",
+                    listOf(
+                        "Todos" to filtro.copy(presenca = FiltroPresencaEvento.TODOS),
+                        "Presentes" to filtro.copy(presenca = FiltroPresencaEvento.PRESENTES),
+                        "Ausentes" to filtro.copy(presenca = FiltroPresencaEvento.AUSENTES)
+                    ),
+                    filtro.presenca.ordinal
+                )
+            )
+        }
         if (cobra) {
             add(
                 FiltroDropdown(
@@ -385,7 +406,8 @@ private fun AbaInscritos(
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
         item(key = "filtros") {
             // Mesmo padrão de Presenças: busca sempre visível e a seta abre os filtros em dropdowns
-            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+            // Embaixo menos que em cima: o ListItem já tem 8dp de respiro no topo
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -434,6 +456,15 @@ private fun AbaInscritos(
         items(lista, key = { it.inscricao.inscricaoId }) { participante ->
             val onibus = onibusDe(participante.inscricao, quantidadeOnibus)
             ListItem(
+                leadingContent = if (participante.inscricao.desistiu) null else {
+                    {
+                        Checkbox(
+                            checked = participante.inscricao.presente,
+                            onCheckedChange = { onMarcarPresenca(participante, it) },
+                            modifier = Modifier.semantics { contentDescription = "Presente: ${participante.nome}" }
+                        )
+                    }
+                },
                 headlineContent = { Text(participante.nome) },
                 supportingContent = {
                     val pagamento = situacoes[participante.inscricao.inscricaoId]?.rotulo

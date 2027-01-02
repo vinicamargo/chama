@@ -1,5 +1,6 @@
 package com.example.chama.data.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -126,7 +127,10 @@ data class Inscricao(
     val desistiu: Boolean = false,
     val observacao: String? = null,
     /** Data e hora da inscrição, ISO. */
-    val inscritoEm: String = ""
+    val inscritoEm: String = "",
+    /** Compareceu (chegada no retiro, embarque na romaria). Nada a ver com a presença nos encontros. */
+    @ColumnInfo(defaultValue = "0")
+    val presente: Boolean = false
 ) {
     /** Id da pessoa na tabela indicada pelo [tipo]. */
     val pessoaId: Long?

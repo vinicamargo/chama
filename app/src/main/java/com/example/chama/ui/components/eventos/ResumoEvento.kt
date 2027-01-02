@@ -101,6 +101,7 @@ fun ResumoEvento(
             TipoParticipante.entries.forEach { tipo ->
                 LinhaResumo(tipo.rotulo, vao.count { it.inscricao.tipo == tipo }.toString())
             }
+            LinhaResumo("Presentes", "${vao.count { it.inscricao.presente }} de ${vao.size}")
             LinhaResumo("Desistentes", (participantes.size - vao.size).toString())
         }
 
@@ -108,7 +109,11 @@ fun ResumoEvento(
             CardResumo("Ônibus") {
                 val lugares = evento.lugaresPorOnibus
                 ocupacaoOnibus(vao.map { it.inscricao }, evento.quantidadeOnibus).forEach { (numero, ocupados) ->
-                    LinhaResumo("Ônibus $numero", listOfNotNull(ocupados, lugares).joinToString("/"))
+                    val presentes = vao.count {
+                        it.inscricao.presente && onibusDe(it.inscricao, evento.quantidadeOnibus) == numero
+                    }
+                    val lotacao = listOfNotNull(ocupados, lugares).joinToString("/")
+                    LinhaResumo("Ônibus $numero", "$lotacao · $presentes ${if (presentes == 1) "presente" else "presentes"}")
                     if (lugares != null && lugares > 0) {
                         LinearProgressIndicator(
                             progress = { (ocupados.toFloat() / lugares).coerceAtMost(1f) },

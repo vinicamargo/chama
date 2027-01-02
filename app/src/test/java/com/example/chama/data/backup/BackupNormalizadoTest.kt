@@ -312,7 +312,7 @@ class BackupNormalizadoTest {
         inscricoes = listOf(
             Inscricao(
                 inscricaoId = 1L, eventoId = 1L, tipo = TipoParticipante.CRISMANDO, crismandoId = 12L, onibus = 2,
-                valorCombinadoCentavos = 5_000L, observacao = "Meia", inscritoEm = "2027-01-01T10:00:00"
+                valorCombinadoCentavos = 5_000L, observacao = "Meia", inscritoEm = "2027-01-01T10:00:00", presente = true
             ),
             Inscricao(inscricaoId = 2L, eventoId = 1L, tipo = TipoParticipante.COLABORADOR, colaboradorId = 4L, desistiu = true),
             Inscricao(inscricaoId = 3L, eventoId = 2L, tipo = TipoParticipante.EXTERNO, externoId = 3L)
@@ -353,6 +353,19 @@ class BackupNormalizadoTest {
         val lido = BackupNormalizado.lerArquivos(gerar(dados.copy(financeiro = financeiro)))
 
         assertNull(lido.eventos)
+    }
+
+    @Test
+    fun inscricoesSemAColunaPresente_ficamAusentes() {
+        val arquivos = gerar(dados.copy(financeiro = financeiroComInscricao, eventos = eventos)).toMutableMap()
+        // presente é a última coluna: tirar o último campo de cada linha imita o arquivo antigo
+        arquivos[BackupNormalizado.INSCRICOES] = arquivos.getValue(BackupNormalizado.INSCRICOES)
+            .split("\r\n")
+            .joinToString("\r\n") { it.substringBeforeLast(",") }
+
+        val lido = BackupNormalizado.lerArquivos(arquivos)
+
+        assertEquals(listOf(false, false, false), lido.eventos!!.inscricoes.map { it.presente })
     }
 
     @Test

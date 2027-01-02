@@ -225,13 +225,14 @@ object BackupNormalizado {
             tabelas[INSCRICOES] = csv(
                 listOf(
                     "inscricaoId", "eventoId", "tipo", "crismandoId", "colaboradorId", "externoId", "onibus",
-                    "valorCombinadoCentavos", "desistiu", "observacao", "inscritoEm"
+                    "valorCombinadoCentavos", "desistiu", "observacao", "inscritoEm", "presente"
                 ),
                 e.inscricoes.sortedBy { it.inscricaoId }.map {
                     listOf(
                         it.inscricaoId.toString(), it.eventoId.toString(), it.tipo.name, it.crismandoId?.toString(),
                         it.colaboradorId?.toString(), it.externoId?.toString(), it.onibus?.toString(),
-                        it.valorCombinadoCentavos?.toString(), it.desistiu.toString(), it.observacao, it.inscritoEm
+                        it.valorCombinadoCentavos?.toString(), it.desistiu.toString(), it.observacao, it.inscritoEm,
+                        it.presente.toString()
                     )
                 }
             )
@@ -436,7 +437,8 @@ object BackupNormalizado {
                     valorCombinadoCentavos = m.texto("valorCombinadoCentavos")?.trim()?.toLongOrNull(),
                     desistiu = m.booleano("desistiu", false),
                     observacao = m.texto("observacao"),
-                    inscritoEm = m.texto("inscritoEm").orEmpty()
+                    inscritoEm = m.texto("inscritoEm").orEmpty(),
+                    presente = m.booleano("presente", false)
                 )
             }
         )

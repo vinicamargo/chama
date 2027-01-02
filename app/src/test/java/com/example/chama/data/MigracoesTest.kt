@@ -200,6 +200,19 @@ class MigracoesTest {
     }
 
     @Test
+    fun migracao18Para19_adicionaPresencaNasInscricoes() {
+        val db = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        MIGRATION_18_19.migrate(db)
+
+        assertEquals(18, MIGRATION_18_19.startVersion)
+        assertEquals(19, MIGRATION_18_19.endVersion)
+        verify(exactly = 1) {
+            db.execSQL("ALTER TABLE `inscricoes` ADD COLUMN `presente` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    @Test
     fun migracoes_cobremDa11AteAVersaoAtualSemBuracos() {
         // Esquecer uma migração não apaga mais o banco (o Room lança erro): este teste pega antes
         val caminho = MIGRACOES.sortedBy { it.startVersion }.map { it.startVersion to it.endVersion }

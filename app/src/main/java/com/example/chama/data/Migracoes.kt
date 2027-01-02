@@ -274,3 +274,10 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
         }
     }
 }
+
+/** 18 → 19: presença de cada inscrito no evento. */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `inscricoes` ADD COLUMN `presente` INTEGER NOT NULL DEFAULT 0")
+    }
+}

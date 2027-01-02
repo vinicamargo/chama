@@ -71,6 +71,21 @@ class ParticipantesTest {
     }
 
     @Test
+    fun filtroPresenca_separaPresentesEAusentesSemAfetarDesistentes() {
+        val comPresenca = participantes.map {
+            if (it.nome == "Bruno Teste") it.copy(inscricao = it.inscricao.copy(presente = true)) else it
+        }
+        fun filtrados(filtro: FiltroInscritos) = filtrarParticipantes(comPresenca, filtro, 2).map { it.nome }
+
+        assertEquals(listOf("Bruno Teste"), filtrados(FiltroInscritos(presenca = FiltroPresencaEvento.PRESENTES)))
+        assertEquals(listOf("Álvaro Teste"), filtrados(FiltroInscritos(presenca = FiltroPresencaEvento.AUSENTES)))
+        assertEquals(
+            listOf("Carla Teste"),
+            filtrados(FiltroInscritos(desistentes = true, presenca = FiltroPresencaEvento.PRESENTES))
+        )
+    }
+
+    @Test
     fun onibus_contaSoQuemVaiEMarcaOsCheios() {
         val inscricoes = listOf(doCrismando, doExterno)
 
