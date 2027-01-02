@@ -151,6 +151,12 @@ dependencies {
     testImplementation("androidx.work:work-testing:2.9.1")
 }
 
+// Em ui/components, só os arquivos com @Composable ficam fora da cobertura: os demais são
+// regras em Kotlin puro (cálculos, formulários) e têm testes unitários.
+val arquivosComposable: List<String> = fileTree("src/main/java/com/example/chama/ui/components") {
+    include("**/*.kt")
+}.filter { "@Composable" in it.readText() }.map { it.nameWithoutExtension }.sorted()
+
 jacoco {
     toolVersion = "0.8.12"
 }
@@ -179,14 +185,13 @@ tasks.register<JacocoReport>("jacocoCombinedReport") {
         "**/*_ViewBinding*",
         "**/ui/screens/**",
         "**/ui/theme/**",
-        "**/ui/components/**",
         "**/MainActivity*.*",
         "**/ChamaApplication*.*",
         "**/PdfPresencaGenerator*.*",
         "**/PdfFichasGenerator*.*",
         "**/PdfAcertoRifasGenerator*.*",
         "**/PdfPassageirosGenerator*.*"
-    )
+    ) + arquivosComposable.map { "**/ui/components/**/${it}Kt*.class" }
 
     val buildDir = project.layout.buildDirectory.get().asFile
 
@@ -243,11 +248,10 @@ sonar {
 
         property(
             "sonar.coverage.exclusions",
-            listOf(
+            (listOf(
                 "**/MainActivity*.*",
                 "**/ChamaApplication*.*",
                 "**/theme/**",
-                "**/components/**",
                 "**/ui/screens/**",
                 "**/navigation/**",
                 "**/PdfPresencaGenerator*.*",
@@ -257,7 +261,7 @@ sonar {
                 "**/NotificacaoAgendador*.*",
                 "**/BackupAgendador*.*",
                 "**/BackupWorker*.*"
-            ).joinToString(",")
+            ) + arquivosComposable.map { "**/ui/components/**/$it.kt" }).joinToString(",")
         )
     }
 }
