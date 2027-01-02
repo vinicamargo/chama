@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.chama.data.entity.Crismando
 import com.example.chama.utils.DataVisualTransformation
 import java.time.LocalDate
@@ -149,6 +151,10 @@ fun DialogNovoCrismando(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // O formulário é mais alto que a tela: encolhe entre a barra de status e o teclado,
+        // para Salvar e Cancelar continuarem visíveis
+        modifier = Modifier.safeDrawingPadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = {
             Text(
                 text = if (isEdicao) "Editar Crismando" else "Novo Crismando",
