@@ -21,7 +21,7 @@ object PdfFichasGenerator {
     fun gerarPdfFichas(
         context: Context,
         crismandos: List<Crismando>,
-        dataGeracao: LocalDate = LocalDate.now()
+        dataGeracao: LocalDate = DateProvider.dataDeHoje
     ): File {
         val pdfDocument = PdfDocument()
 

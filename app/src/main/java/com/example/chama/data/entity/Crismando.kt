@@ -3,6 +3,7 @@ package com.example.chama.data.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.chama.utils.DateProvider
 import java.time.LocalDate
 import java.time.Period
 
@@ -58,7 +59,7 @@ data class Crismando(
 ) {
     val idade: Int?
         get() = runCatching {
-            dataNascimento?.let { Period.between(LocalDate.parse(it), LocalDate.now()).years }
+            dataNascimento?.let { Period.between(LocalDate.parse(it), DateProvider.dataDeHoje).years }
         }.getOrNull()
 
     /**

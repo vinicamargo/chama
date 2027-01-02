@@ -64,7 +64,7 @@ object PdfPresencaGenerator {
         crismandos: List<Crismando>,
         diasComChamada: List<String>,
         todasPresencas: List<Presenca>,
-        dataLimite: LocalDate = LocalDate.now(),
+        dataLimite: LocalDate = DateProvider.dataDeHoje,
         tituloSub: String? = null // null = calcula pelos anos dos encontros
     ): File {
         val pdfDocument = PdfDocument()
