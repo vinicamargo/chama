@@ -146,9 +146,11 @@ fun SheetEvento(
                 .fillMaxWidth()
                 .onFocusChanged { if (!it.isFocused) form = form.copy(valorTexto = completarCentavos(form.valorTexto)) }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CampoInteiro("Ônibus", form.onibusTexto, { form = form.copy(onibusTexto = it) }, Modifier.weight(1f))
-            CampoInteiro("Lugares por ônibus", form.lugaresTexto, { form = form.copy(lugaresTexto = it) }, Modifier.weight(1f))
+        if (form.temOnibus) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CampoInteiro("Ônibus", form.onibusTexto, { form = form.copy(onibusTexto = it) }, Modifier.weight(1f))
+                CampoInteiro("Lugares por ônibus", form.lugaresTexto, { form = form.copy(lugaresTexto = it) }, Modifier.weight(1f))
+            }
         }
 
         if (tentouSalvar && erro != null) {

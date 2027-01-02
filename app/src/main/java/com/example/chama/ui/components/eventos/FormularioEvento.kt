@@ -23,7 +23,12 @@ data class FormularioEvento(
     val onibusTexto: String = "",
     val lugaresTexto: String = ""
 ) {
-    private val quantidadeOnibus: Int? get() = if (onibusTexto.isBlank()) 0 else onibusTexto.trim().toIntOrNull()
+    /** Retiro não tem ônibus: os campos somem e o evento é gravado sem ônibus. */
+    val temOnibus: Boolean get() = tipo != TipoEvento.RETIRO
+    private val quantidadeOnibus: Int? get() = when {
+        !temOnibus || onibusTexto.isBlank() -> 0
+        else -> onibusTexto.trim().toIntOrNull()
+    }
     private val lugares: Int? get() = lugaresTexto.trim().toIntOrNull()
 
     /** Troca o tipo, sugerindo os ônibus da romaria (e tirando a sugestão ao sair dela). */

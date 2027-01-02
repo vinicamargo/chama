@@ -27,10 +27,12 @@ class FormularioEventoTest {
     fun erro_valorEOnibus() {
         assertNotNull(valido.copy(valorTexto = "0").erro())
         assertNotNull(valido.copy(valorTexto = "1,2,3").erro())
-        assertNotNull(valido.copy(onibusTexto = "2").erro())
-        assertNotNull(valido.copy(onibusTexto = "99", lugaresTexto = "48").erro())
-        assertNull(valido.copy(onibusTexto = "2", lugaresTexto = "48").erro())
-        assertNull(valido.copy(onibusTexto = "0").erro())
+        // Retiro não tem ônibus: a validação vale para os outros tipos
+        val comOnibus = valido.copy(tipo = TipoEvento.OUTRO)
+        assertNotNull(comOnibus.copy(onibusTexto = "2").erro())
+        assertNotNull(comOnibus.copy(onibusTexto = "99", lugaresTexto = "48").erro())
+        assertNull(comOnibus.copy(onibusTexto = "2", lugaresTexto = "48").erro())
+        assertNull(comOnibus.copy(onibusTexto = "0").erro())
         assertNull(valido.copy(valorTexto = "0").paraEvento(null))
     }
 
@@ -96,5 +98,21 @@ class FormularioEventoTest {
             assertEquals("0 inscritos", contagemInscritos(it, 0))
             assertEquals(true, temCozinha(it))
         }
+    }
+
+    @Test
+    fun retiro_naoTemOnibus() {
+        val form = FormularioEvento(
+            nome = "Retiro", tipo = TipoEvento.RETIRO, dataInicio = LocalDate.of(2026, 5, 24),
+            onibusTexto = "abc", lugaresTexto = "48"
+        )
+
+        assertEquals(false, form.temOnibus)
+        // O que ficou digitado nos campos escondidos não vale nem impede de salvar
+        assertEquals(null, form.erro())
+        val evento = form.paraEvento(null)!!
+        assertEquals(0, evento.quantidadeOnibus)
+        assertEquals(null, evento.lugaresPorOnibus)
+        assertEquals(true, form.comTipo(TipoEvento.OUTRO).temOnibus)
     }
 }
