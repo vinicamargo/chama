@@ -64,6 +64,7 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.financeiro.CardCaixasFinanceiro
 import com.example.chama.ui.components.financeiro.CardSaldoFinanceiro
 import com.example.chama.ui.components.financeiro.SheetLancamento
+import com.example.chama.ui.components.financeiro.corEntrada
 import com.example.chama.ui.components.financeiro.agruparPorMes
 import com.example.chama.ui.components.financeiro.formatarReais
 import com.example.chama.ui.components.financeiro.rotuloMes
@@ -488,7 +489,7 @@ private fun LinhaLancamento(m: Movimentacao, titulo: String, detalhe: String, on
     val decoracao = if (m.cancelada) TextDecoration.LineThrough else null
     val corValor = when {
         m.cancelada -> MaterialTheme.colorScheme.onSurfaceVariant
-        entrada -> MaterialTheme.colorScheme.primary
+        entrada -> corEntrada()
         else -> MaterialTheme.colorScheme.error
     }
     ListItem(
