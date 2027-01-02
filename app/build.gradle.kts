@@ -35,7 +35,10 @@ ksp {
 
 android {
     namespace = "com.example.chama"
-    compileSdk = 36
+    // Exigido pelas bibliotecas; quem ativa os comportamentos novos do Android é o targetSdk
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.example.chama"
@@ -119,6 +122,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
 
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
