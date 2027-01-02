@@ -15,7 +15,13 @@ data class Colaborador(
     val colaboradorId: Long = 0,
     val nome: String,
     val celular: String? = null,
-    val email: String? = null
+    val email: String? = null,
+    /** Documento, usado nas listas de viagem. */
+    val rg: String? = null,
+    val restricaoAlimentar: String? = null,
+    val necessidadesEspeciais: String? = null,
+    val contatoEmergenciaNome: String? = null,
+    val contatoEmergenciaCelular: String? = null
 ) {
     /** ID usado na tabela de vendedores; negativo para nunca colidir com IDs de crismandos. */
     val vendedorId: Long get() = vendedorIdDoColaborador(colaboradorId)

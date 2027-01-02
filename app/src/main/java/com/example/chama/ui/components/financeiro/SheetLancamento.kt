@@ -255,11 +255,15 @@ fun SheetLancamento(
 
 /** "Excluir" na tela, mas o lançamento não é apagado: fica no histórico, riscado, com o motivo. */
 @Composable
-internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
+internal fun DialogMotivoCancelamento(
+    onConfirmar: (String) -> Unit,
+    onFechar: () -> Unit,
+    titulo: String = "Excluir lançamento?"
+) {
     var motivo by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Excluir lançamento?") },
+        title = { Text(titulo) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ele sai dos saldos, mas continua no histórico com o motivo, para a prestação de contas.")
