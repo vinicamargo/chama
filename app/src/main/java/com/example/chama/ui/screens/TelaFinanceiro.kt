@@ -16,6 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.chama.ui.components.financeiro.SeletorOpcao
+import java.time.YearMonth
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -320,6 +327,10 @@ private fun AbaMovimentacoes(
             m.transferenciaId == null || grupos.getValue(m.transferenciaId).minOf { it.movimentacaoId } == m.movimentacaoId
         })
     }
+    // Um mês por vez; abre no mais recente com lançamento. Guardado como texto (yyyy-MM) para sobreviver à rotação.
+    var mesSelecionado by rememberSaveable { mutableStateOf<String?>(null) }
+    val mesExibido = meses.firstOrNull { it.first.toString() == mesSelecionado } ?: meses.firstOrNull()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp)
@@ -340,9 +351,16 @@ private fun AbaMovimentacoes(
                 )
             }
         }
-        meses.forEach { (mes, lista) ->
+        mesExibido?.let { (mes, lista) ->
+            item(key = "filtro-mes") {
+                FiltroMes(
+                    meses = meses.map { it.first },
+                    selecionado = mes,
+                    onSelecionar = { mesSelecionado = it.toString() }
+                )
+            }
             item(key = "mes-$mes") {
-                CabecalhoMes(rotuloMes(mes), lista)
+                CabecalhoMes("Resultado do mês", lista)
             }
             items(lista, key = { it.movimentacaoId }) { m ->
                 val grupo = m.transferenciaId?.let { grupos[it] }
@@ -367,6 +385,32 @@ private fun AbaMovimentacoes(
                     onClick = { onEditar(m) }
                 )
             }
+        }
+    }
+}
+
+/** Só os meses que têm lançamento, do mais recente ao mais antigo, com setas para o vizinho. */
+@Composable
+private fun FiltroMes(meses: List<YearMonth>, selecionado: YearMonth, onSelecionar: (YearMonth) -> Unit) {
+    val i = meses.indexOf(selecionado)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = { onSelecionar(meses[i + 1]) }, enabled = i < meses.lastIndex) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior")
+        }
+        SeletorOpcao(
+            rotulo = "Mês",
+            opcoes = meses.map { it to rotuloMes(it) },
+            selecionado = selecionado,
+            onSelecionar = onSelecionar,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = { onSelecionar(meses[i - 1]) }, enabled = i > 0) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo mês")
         }
     }
 }

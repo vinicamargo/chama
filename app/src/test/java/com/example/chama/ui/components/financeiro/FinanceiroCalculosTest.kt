@@ -105,6 +105,16 @@ class FinanceiroCalculosTest {
     }
 
     @Test
+    fun completarCentavos_acrescentaOsCentavosSoQuandoValido() {
+        assertEquals("100,00", completarCentavos("100"))
+        assertEquals("1.350,50", completarCentavos("1350,5"))
+        assertEquals("1.350,00", completarCentavos("1.350"))
+        assertEquals("12,50", completarCentavos("12.5"))
+        assertEquals("", completarCentavos(""))
+        assertEquals("1,234", completarCentavos("1,234"))
+    }
+
+    @Test
     fun lerValorEmCentavos_recusaValoresInvalidos() {
         listOf("", "abc", "0", "0,00", "-10", "1,234", "10,5,0", "1.35.0", "99999999999999999999").forEach {
             assertNull("\"$it\" deveria ser inválido", lerValorEmCentavos(it))

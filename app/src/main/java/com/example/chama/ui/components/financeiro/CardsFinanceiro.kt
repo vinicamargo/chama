@@ -12,6 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,17 +38,28 @@ fun CardSaldoFinanceiro(
 ) {
     CardPainelGrafico(modifier = modifier) {
         CabecalhoCard("Saldo") {}
-        Text(
-            text = formatarReais(saldos.values.sum()),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = corDoValor(saldos.values.sum())
-        )
-
-        Column {
-            contas.filter { it.ativa || (saldos[it.contaId] ?: 0L) != 0L }.forEachIndexed { i, conta ->
-                if (i > 0) DivisorSuave()
-                LinhaValor(conta.nome, saldos[conta.contaId] ?: 0L)
+        // Total à esquerda e o saldo de cada conta ao lado, em coluna
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formatarReais(saldos.values.sum()),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = corDoValor(saldos.values.sum()),
+                modifier = Modifier.weight(1f)
+            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                contas.filter { it.ativa || (saldos[it.contaId] ?: 0L) != 0L }.forEach { conta ->
+                    val saldo = saldos[conta.contaId] ?: 0L
+                    Text(
+                        "${conta.nome}  ${formatarReais(saldo)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (saldo < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -55,7 +70,7 @@ fun CardSaldoFinanceiro(
     }
 }
 
-/** Saldo de cada caixa e o progresso das metas. Caixa encerrado só aparece se ainda tiver saldo. */
+/** Saldo de cada caixa e o progresso das metas. Encerrados ficam escondidos até pedir para mostrar. */
 @Composable
 fun CardCaixasFinanceiro(
     caixas: List<Caixa>,
@@ -63,7 +78,9 @@ fun CardCaixasFinanceiro(
     onGerenciar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visiveis = caixas.filter { !it.encerrado || (saldos[it.caixaId] ?: 0L) != 0L }
+    var mostrarEncerrados by rememberSaveable { mutableStateOf(false) }
+    val temEncerrados = caixas.any { it.encerrado }
+    val visiveis = caixas.filter { mostrarEncerrados || !it.encerrado }
     val semCaixa = saldos[null] ?: 0L
 
     CardPainelGrafico(modifier = modifier) {
@@ -87,6 +104,11 @@ fun CardCaixasFinanceiro(
             if (semCaixa != 0L) {
                 if (visiveis.isNotEmpty()) DivisorSuave()
                 LinhaValor("Sem caixa", semCaixa)
+            }
+        }
+        if (temEncerrados) {
+            TextButton(onClick = { mostrarEncerrados = !mostrarEncerrados }) {
+                Text(if (mostrarEncerrados) "Esconder caixas encerrados" else "Mostrar caixas encerrados")
             }
         }
     }

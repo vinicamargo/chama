@@ -59,6 +59,10 @@ fun rotuloMes(mes: YearMonth): String {
     return "${nome.replaceFirstChar { it.uppercase() }} de ${mes.year}"
 }
 
+/** Ao sair do campo: "100" vira "100,00", "1.350,5" vira "1.350,50". Texto inválido fica como está. */
+fun completarCentavos(texto: String): String =
+    lerValorEmCentavos(texto)?.let { formatarReais(it).removePrefix("R$ ") } ?: texto
+
 /** Ex: 135000 → "R$ 1.350,00"; -2550 → "-R$ 25,50". Sem depender do locale do aparelho. */
 fun formatarReais(centavos: Long): String {
     val absoluto = kotlin.math.abs(centavos)

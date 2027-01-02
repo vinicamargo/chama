@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -133,7 +134,9 @@ fun SheetLancamento(
                 singleLine = true,
                 isError = tentouSalvar && form.valorCentavos == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (!it.isFocused) form = form.copy(valorTexto = completarCentavos(form.valorTexto)) }
             )
 
             CampoData(rotulo = "Data", data = form.data, ate = hoje, onAlterar = { form = form.copy(data = it) })
@@ -168,7 +171,7 @@ fun SheetLancamento(
             OutlinedTextField(
                 value = form.descricao,
                 onValueChange = { form = form.copy(descricao = it) },
-                label = { Text("Descrição") },
+                label = { Text("Detalhamento") },
                 placeholder = { Text("Ex: Retiro – 5 inscrições (R$ 20)") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth()

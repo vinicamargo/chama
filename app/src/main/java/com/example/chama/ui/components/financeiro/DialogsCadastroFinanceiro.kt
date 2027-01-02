@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,7 +98,9 @@ fun DialogCaixa(
             isError = metaInvalida,
             supportingText = { Text(if (metaInvalida) "Valor inválido" else "Mostra no Painel quanto falta para alcançar.") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { if (!it.isFocused) meta = completarCentavos(meta) }
         )
         if (caixa.caixaId != 0L) {
             LinhaSwitch(
