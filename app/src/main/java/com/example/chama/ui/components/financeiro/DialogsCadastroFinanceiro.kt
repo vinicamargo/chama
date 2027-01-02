@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -56,8 +57,8 @@ fun DialogConta(
 }
 
 /**
- * Cria ou edita um caixa. Ao encerrar um caixa com saldo, oferece levar o saldo para outro caixa:
- * [onSalvar] recebe o caixa e o destino do saldo (nulo: o saldo fica onde está).
+ * Cria ou edita um caixa. Caixa com saldo só encerra levando o saldo para outro caixa aberto:
+ * [onSalvar] recebe o caixa e o destino do saldo (nulo quando não há saldo a levar).
  */
 @Composable
 fun DialogCaixa(
@@ -75,15 +76,16 @@ fun DialogCaixa(
     val repetido = nomeRepetido(nome, outrosNomes)
     val metaCentavos = lerValorEmCentavos(meta)
     val metaInvalida = meta.isNotBlank() && metaCentavos == null
+    val encerrandoComSaldo = encerrado && !caixa.encerrado && saldoCentavos != 0L
+    val caixasAbertos = outrosCaixas.filter { !it.encerrado }
 
     DialogCadastro(
         titulo = if (caixa.caixaId == 0L) "Novo caixa" else "Editar caixa",
-        podeSalvar = nome.isNotBlank() && !repetido && !metaInvalida,
+        podeSalvar = nome.isNotBlank() && !repetido && !metaInvalida && (!encerrandoComSaldo || destinoDoSaldo != null),
         onSalvar = {
-            val encerrando = encerrado && !caixa.encerrado
             onSalvar(
                 caixa.copy(nome = nome, metaCentavos = metaCentavos, encerrado = encerrado),
-                destinoDoSaldo.takeIf { encerrando && saldoCentavos != 0L }
+                destinoDoSaldo.takeIf { encerrandoComSaldo }
             )
         },
         onFechar = onFechar
@@ -109,16 +111,23 @@ fun DialogCaixa(
                 encerrado
             ) { encerrado = it }
         }
-        if (encerrado && !caixa.encerrado && saldoCentavos != 0L) {
-            Text("Este caixa ainda tem ${formatarReais(saldoCentavos)}.")
-            SeletorOpcao(
-                rotulo = "Levar o saldo para",
-                opcoes = listOf<Pair<Long?, String>>(null to "Deixar neste caixa") + outrosCaixas
-                    .filter { !it.encerrado }
-                    .map { it.caixaId to it.nome },
-                selecionado = destinoDoSaldo,
-                onSelecionar = { destinoDoSaldo = it }
-            )
+        if (encerrandoComSaldo) {
+            if (caixasAbertos.isEmpty()) {
+                Text(
+                    "Este caixa ainda tem ${formatarReais(saldoCentavos)} e não há outro caixa aberto para receber. " +
+                        "Crie um caixa antes de encerrar este.",
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Text("Este caixa ainda tem ${formatarReais(saldoCentavos)}. Para onde vai o saldo?")
+                SeletorOpcao(
+                    rotulo = "Levar o saldo para",
+                    opcoes = listOf<Pair<Long?, String>>(null to "Escolha") + caixasAbertos.map { it.caixaId to it.nome },
+                    selecionado = destinoDoSaldo,
+                    onSelecionar = { destinoDoSaldo = it },
+                    erro = destinoDoSaldo == null
+                )
+            }
         }
     }
 }
