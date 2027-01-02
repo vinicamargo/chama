@@ -292,10 +292,10 @@ private fun DialogTransferencia(
                 Text(LocalDate.parse(primeira.data).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
                 primeira.observacao?.let { Text(it) }
                 if (primeira.cancelada) {
-                    Text("Cancelada: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
+                    Text("Excluída: ${primeira.motivoCancelamento.orEmpty()}", color = MaterialTheme.colorScheme.error)
                 } else {
                     Text(
-                        "Transferência não é editada: para corrigir, cancele e lance de novo.",
+                        "Transferência não é editada: para corrigir, exclua e lance de novo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -304,7 +304,7 @@ private fun DialogTransferencia(
         },
         confirmButton = { TextButton(onClick = onFechar) { Text("Fechar") } },
         dismissButton = if (primeira.cancelada) null else {
-            { TextButton(onClick = { pedindoMotivo = true }) { Text("Cancelar transferência") } }
+            { TextButton(onClick = { pedindoMotivo = true }) { Text("Excluir") } }
         }
     )
     if (pedindoMotivo) {
@@ -464,7 +464,7 @@ private fun LinhaTransferencia(m: Movimentacao, resumo: ResumoTransferencia, onC
         headlineContent = { Text(resumo.titulo, textDecoration = decoracao) },
         supportingContent = {
             Text(
-                if (m.cancelada) "Cancelada: ${m.motivoCancelamento.orEmpty()}"
+                if (m.cancelada) "Excluída: ${m.motivoCancelamento.orEmpty()}"
                 else LocalDate.parse(m.data).format(FORMATO_DIA) + " · " + resumo.trajeto,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -496,7 +496,7 @@ private fun LinhaLancamento(m: Movimentacao, titulo: String, detalhe: String, on
         headlineContent = { Text(titulo, textDecoration = decoracao) },
         supportingContent = {
             Text(
-                if (m.cancelada) "Cancelado: ${m.motivoCancelamento.orEmpty()}" else detalhe,
+                if (m.cancelada) "Excluído: ${m.motivoCancelamento.orEmpty()}" else detalhe,
                 color = if (m.cancelada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

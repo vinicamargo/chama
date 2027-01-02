@@ -94,7 +94,7 @@ fun SheetLancamento(
             )
             original?.takeIf { it.cancelada }?.let {
                 Text(
-                    "Cancelado: ${it.motivoCancelamento.orEmpty()}",
+                    "Excluído: ${it.motivoCancelamento.orEmpty()}",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -205,7 +205,7 @@ fun SheetLancamento(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (original != null && !original.cancelada) {
                     OutlinedButton(onClick = { pedindoMotivo = true }, modifier = Modifier.weight(1f)) {
-                        Text("Cancelar lançamento")
+                        Text("Excluir")
                     }
                 }
                 Button(
@@ -248,13 +248,13 @@ fun SheetLancamento(
     }
 }
 
-/** O lançamento não é apagado: fica no histórico, riscado, com o motivo. */
+/** "Excluir" na tela, mas o lançamento não é apagado: fica no histórico, riscado, com o motivo. */
 @Composable
 internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: () -> Unit) {
     var motivo by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Cancelar lançamento?") },
+        title = { Text("Excluir lançamento?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ele sai dos saldos, mas continua no histórico com o motivo, para a prestação de contas.")
@@ -270,7 +270,7 @@ internal fun DialogMotivoCancelamento(onConfirmar: (String) -> Unit, onFechar: (
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirmar(motivo) }, enabled = motivo.isNotBlank()) { Text("Cancelar lançamento") }
+            TextButton(onClick = { onConfirmar(motivo) }, enabled = motivo.isNotBlank()) { Text("Excluir") }
         },
         dismissButton = { TextButton(onClick = onFechar) { Text("Voltar") } }
     )
