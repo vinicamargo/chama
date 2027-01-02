@@ -128,7 +128,10 @@ class MainActivity : ComponentActivity() {
                         enterTransition = { fadeIn(animationSpec = tween(200)) },
                         exitTransition = { fadeOut(animationSpec = tween(200)) },
                         popEnterTransition = { fadeIn(animationSpec = tween(200)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(200)) }
+                        popExitTransition = { fadeOut(animationSpec = tween(200)) },
+                        // O gesto de voltar tem transição própria; o padrão encolhe a tela que sai
+                        predictivePopEnterTransition = { fadeIn(animationSpec = tween(200)) },
+                        predictivePopExitTransition = { fadeOut(animationSpec = tween(200)) }
                     ) {
                         composable(Tela.Home.rota) {
                             TelaPrincipal(
