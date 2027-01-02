@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** Fatia do gráfico: rótulo, quantidade e cor. */
 typealias FatiaGrafico = Triple<String, Int, Color>
@@ -72,7 +74,9 @@ fun GraficoDonut(
     total: Int,
     valorCentral: String,
     rotuloCentral: String,
-    selecionada: String? = null
+    selecionada: String? = null,
+    // Lido pelo leitor de tela no lugar do desenho
+    titulo: String = "Gráfico"
 ) {
     val progresso = remember { Animatable(0f) }
     LaunchedEffect(fatias) {
@@ -82,7 +86,11 @@ fun GraficoDonut(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(130.dp)
+        modifier = Modifier
+            .size(130.dp)
+            .clearAndSetSemantics {
+                contentDescription = descricaoGraficoFatias(titulo, fatias.map { it.first to it.second })
+            }
     ) {
         Canvas(modifier = Modifier.size(110.dp)) {
             var startAngle = -90f

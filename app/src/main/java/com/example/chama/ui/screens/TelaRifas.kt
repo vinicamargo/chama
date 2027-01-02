@@ -101,7 +101,10 @@ enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaRifas(
-    viewModel: MainViewModel
+    viewModel: MainViewModel,
+    // Vindos do Painel: abre a grade já filtrada
+    filtroStatusInicial: StatusBloco? = null,
+    filtroDevolucaoInicial: FiltroDevolucao? = null
 ) {
     val listaRifas by viewModel.listaRifas.collectAsState()
     val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
@@ -128,8 +131,8 @@ fun TelaRifas(
         listaRifas.groupBy { it.bloco }.toList().sortedBy { it.first }
     }
 
-    var filtroStatus by rememberSaveable { mutableStateOf<StatusBloco?>(null) }
-    var filtroDevolucao by rememberSaveable { mutableStateOf<FiltroDevolucao?>(null) }
+    var filtroStatus by rememberSaveable { mutableStateOf(filtroStatusInicial) }
+    var filtroDevolucao by rememberSaveable { mutableStateOf(filtroDevolucaoInicial) }
     var buscaBloco by rememberSaveable { mutableStateOf("") }
 
     // Cada contagem já considera o outro filtro, para bater com o que a grade mostra
@@ -614,7 +617,8 @@ fun FiltrosRifas(
     busca: String,
     onBusca: (String) -> Unit
 ) {
-    var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+    // Chegando com filtro (ex.: atalho do Painel), o painel de filtros já abre
+    var filtrosAbertos by rememberSaveable { mutableStateOf(filtroStatus != null || filtroDevolucao != null) }
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(
