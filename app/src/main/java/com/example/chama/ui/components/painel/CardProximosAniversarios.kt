@@ -35,15 +35,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chama.BuildConfig
 import com.example.chama.data.entity.Crismando
-import java.time.LocalDate
+import com.example.chama.domain.painel.AniversarianteInfo
 import java.time.format.DateTimeFormatter
-
-data class AniversarianteInfo(
-    val crismando: Crismando,
-    val dataAniversario: LocalDate,
-    val diasRestantes: Long,
-    val idadeQueVaiFazer: Int
-)
 
 @Composable
 fun CardProximosAniversarios(

@@ -37,8 +37,8 @@ import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.ui.FinanceiroViewModel
 import com.example.chama.ui.components.financeiro.DialogCaixa
 import com.example.chama.ui.components.financeiro.DialogConta
-import com.example.chama.ui.components.financeiro.formatarReais
-import com.example.chama.ui.components.financeiro.saldoPorCaixa
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.saldoPorCaixa
 import java.time.LocalDate
 
 /**

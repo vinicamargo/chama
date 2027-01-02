@@ -30,8 +30,14 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.financeiro.SeletorOpcao
-import com.example.chama.ui.components.financeiro.completarCentavos
-import com.example.chama.ui.components.financeiro.formatarReais
+import com.example.chama.domain.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.eventos.FormularioFicha
+import com.example.chama.domain.eventos.FormularioInscricao
+import com.example.chama.domain.eventos.Participante
+import com.example.chama.domain.eventos.opcoesDeOnibus
+import com.example.chama.domain.eventos.pedeRg
+import com.example.chama.domain.eventos.temCozinha
 
 /**
  * Detalhe de uma inscrição: a ficha da pessoa (vale para todos os eventos) e o que é só deste evento.

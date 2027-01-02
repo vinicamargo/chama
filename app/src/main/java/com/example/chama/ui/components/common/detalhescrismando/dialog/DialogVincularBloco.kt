@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.chama.ui.StatusBlocoRifa
+import com.example.chama.domain.rifas.StatusBlocoRifa
 import kotlinx.coroutines.delay
 
 @Composable

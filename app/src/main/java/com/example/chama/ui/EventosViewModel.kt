@@ -17,10 +17,10 @@ import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.data.entity.TipoParticipante
-import com.example.chama.ui.components.eventos.CATEGORIA_INSCRICOES
-import com.example.chama.ui.components.eventos.FormularioEvento
-import com.example.chama.ui.components.eventos.nomeDoCaixaDoEvento
-import com.example.chama.ui.components.financeiro.validas
+import com.example.chama.domain.eventos.CATEGORIA_INSCRICOES
+import com.example.chama.domain.eventos.FormularioEvento
+import com.example.chama.domain.eventos.nomeDoCaixaDoEvento
+import com.example.chama.domain.financeiro.validas
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted

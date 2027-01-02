@@ -29,8 +29,8 @@ import com.example.chama.data.entity.TipoMovimentacao
 import com.example.chama.ui.FinanceiroViewModel
 import com.example.chama.ui.components.financeiro.DialogCaixa
 import com.example.chama.ui.components.financeiro.DialogCategoria
-import com.example.chama.ui.components.financeiro.formatarReais
-import com.example.chama.ui.components.financeiro.saldoPorCaixa
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.saldoPorCaixa
 import java.time.LocalDate
 
 /** Um caixa: saldo, meta, e as origens (entradas) e destinos (saídas) oferecidos nos lançamentos dele. */

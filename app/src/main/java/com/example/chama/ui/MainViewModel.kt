@@ -9,8 +9,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.chama.BuildConfig
-import com.example.chama.FiltroPresenca
+import com.example.chama.domain.presencas.FiltroPresenca
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.entity.Presenca
@@ -43,8 +42,10 @@ import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
 import com.example.chama.utils.PdfFichasGenerator
 import com.example.chama.utils.PdfAcertoRifasGenerator
-import com.example.chama.ui.components.rifas.montarAcertoRifas
+import com.example.chama.domain.rifas.montarAcertoRifas
 import com.example.chama.utils.ZipBackupUtils
+import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.domain.rifas.VinculoBlocoResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,20 +66,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import kotlin.random.Random
-
-sealed interface StatusBlocoRifa {
-    data object Vazio : StatusBlocoRifa
-    data object Disponivel : StatusBlocoRifa
-    data class Ocupado(val nomeResponsavel: String, val isMesmoCrismando: Boolean) : StatusBlocoRifa
-    data class Inexistente(val ultimoBloco: Int) : StatusBlocoRifa
-}
-
-sealed interface VinculoBlocoResult {
-    data object Sucesso : VinculoBlocoResult
-    data class BlocoOcupado(val nomeResponsavel: String) : VinculoBlocoResult
-    data class BlocoInexistente(val ultimoBloco: Int) : VinculoBlocoResult
-    data class ErroGenerico(val mensagem: String) : VinculoBlocoResult
-}
 
 class MainViewModel(
     private val crismandoDao: CrismandoDao,

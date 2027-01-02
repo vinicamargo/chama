@@ -58,18 +58,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.entity.Presenca
+import com.example.chama.domain.painel.PontoFrequencia
+import com.example.chama.domain.painel.descricaoGraficoBarras
+import com.example.chama.domain.painel.frequenciaDoEncontro
+import com.example.chama.domain.painel.pontosFrequencia
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-
-data class PontoFrequencia(
-    val dataIso: String,
-    val dataFormatada: String,
-    val porcentagem: Float,
-    val quantidadePresentes: Int
-)
 
 @Composable
 fun CardFrequenciaGeral(

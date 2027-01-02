@@ -12,7 +12,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
-import com.example.chama.FiltroPresenca
+import com.example.chama.domain.presencas.FiltroPresenca
 import com.example.chama.data.dao.ColaboradorDao
 import com.example.chama.data.dao.CrismandoDao
 import com.example.chama.data.dao.PresencaColaboradorDao
@@ -30,6 +30,8 @@ import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.data.entity.Vendedor
 import com.example.chama.utils.ModoPresenca
 import com.example.chama.utils.TipoVendedor
+import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.domain.rifas.VinculoBlocoResult
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

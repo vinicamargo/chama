@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.components.rifas.PRECO_RIFA
-import com.example.chama.ui.components.rifas.formatarReais
-import com.example.chama.ui.components.rifas.mensagemCobranca
+import com.example.chama.domain.rifas.PRECO_RIFA
+import com.example.chama.domain.rifas.formatarReais
+import com.example.chama.domain.rifas.mensagemCobranca
 import com.example.chama.utils.ContatoUtils
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

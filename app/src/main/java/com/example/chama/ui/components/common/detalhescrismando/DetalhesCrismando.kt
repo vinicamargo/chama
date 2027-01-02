@@ -82,8 +82,8 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Rifa
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.StatusBlocoRifa
-import com.example.chama.ui.VinculoBlocoResult
+import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
 import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogExclusaoCrismando
 import com.example.chama.BuildConfig

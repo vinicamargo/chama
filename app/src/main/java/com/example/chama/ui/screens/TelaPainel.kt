@@ -38,10 +38,10 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
-import com.example.chama.ui.components.painel.calcularFaltasPorCrismando
-import com.example.chama.ui.components.painel.calcularMetricasGerais
-import com.example.chama.ui.components.painel.encontrosAteHoje
-import com.example.chama.ui.components.painel.proximosAniversariantes
+import com.example.chama.domain.painel.calcularFaltasPorCrismando
+import com.example.chama.domain.painel.calcularMetricasGerais
+import com.example.chama.domain.painel.encontrosAteHoje
+import com.example.chama.domain.painel.proximosAniversariantes
 import com.example.chama.ui.components.painel.CardCrismandosPorFaltas
 import com.example.chama.ui.components.painel.CardPerfilTurma
 import com.example.chama.ui.components.painel.CardFrequenciaGeral
@@ -51,8 +51,8 @@ import com.example.chama.ui.components.painel.CardProximosAniversarios
 import com.example.chama.ui.components.painel.CardAlertasPainel
 import com.example.chama.ui.components.painel.CardFrequenciaEquipe
 import com.example.chama.ui.components.painel.CardPresencaEquipePorEncontro
-import com.example.chama.ui.components.painel.calcularAlertas
-import com.example.chama.ui.components.painel.calcularFrequenciaEquipe
+import com.example.chama.domain.painel.calcularAlertas
+import com.example.chama.domain.painel.calcularFrequenciaEquipe
 import com.example.chama.ui.components.colaboradores.DetalhesColaboradorContainer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -66,13 +66,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Alignment
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
-
-data class CrismandoFaltasInfo(
-    val crismando: Crismando,
-    val totalFaltas: Int,
-    val totalPresentes: Int,
-    val porcentagemPresenca: Float
-)
+import com.example.chama.domain.painel.resumoTituloPainel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -323,11 +317,4 @@ fun TelaPainelGerencial(
 enum class VisaoPainel(val rotulo: String) {
     CRISMANDOS("Crismandos"),
     EQUIPE("Equipe")
-}
-
-/** "32 crismandos · 8 encontros" (singular quando for 1). */
-internal fun resumoTituloPainel(crismandos: Int, encontros: Int): String {
-    val c = if (crismandos == 1) "1 crismando" else "$crismandos crismandos"
-    val e = if (encontros == 1) "1 encontro" else "$encontros encontros"
-    return "$c · $e"
 }

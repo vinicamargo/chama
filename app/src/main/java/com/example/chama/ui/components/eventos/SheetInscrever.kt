@@ -41,6 +41,13 @@ import com.example.chama.data.entity.Externo
 import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.financeiro.SeletorOpcao
+import com.example.chama.domain.eventos.PessoaDisponivel
+import com.example.chama.domain.eventos.chaveBusca
+import com.example.chama.domain.eventos.opcoesDeOnibus
+import com.example.chama.domain.eventos.pedeRg
+import com.example.chama.domain.eventos.primeiroOnibusComVaga
+import com.example.chama.domain.eventos.rotulo
+import com.example.chama.domain.eventos.temCozinha
 import kotlinx.coroutines.launch
 
 /**

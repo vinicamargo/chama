@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Rifa
+import com.example.chama.domain.rifas.PRECO_RIFA
+import com.example.chama.domain.rifas.formatarReais
 
 private val VerdePagamento = Color(0xFF2E7D32)
 

@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
-import com.example.chama.FiltroPresenca
+import com.example.chama.domain.presencas.FiltroPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.utils.ModoPresenca
 import com.example.chama.ui.components.common.BotaoExpandirFiltros

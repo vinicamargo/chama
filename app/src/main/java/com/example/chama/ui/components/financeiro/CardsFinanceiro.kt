@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.ui.components.painel.CardPainelGrafico
+import com.example.chama.domain.financeiro.ProgressoMeta
+import com.example.chama.domain.financeiro.TotaisFinanceiros
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.progressoMeta
 
 /** Saldo total, por conta, e as entradas e saídas (sem transferências). */
 @Composable

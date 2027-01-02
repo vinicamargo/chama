@@ -44,9 +44,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.chama.data.entity.Presenca
-import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
+import com.example.chama.domain.presencas.ResumoEncontro
+import com.example.chama.domain.presencas.resumoDoEncontro
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -55,17 +55,6 @@ private val LocalePtBr = Locale("pt", "BR")
 private val FormatoBarra = DateTimeFormatter.ofPattern("EEE, dd 'de' MMMM", LocalePtBr)
 private val FormatoLista = DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", LocalePtBr)
 private val FormatoCurto = DateTimeFormatter.ofPattern("dd/MM", LocalePtBr)
-
-/** Presentes e inscritos de um encontro (quem não estava inscrito não entra na conta). */
-data class ResumoEncontro(val presentes: Int, val inscritos: Int)
-
-fun resumoDoEncontro(presencas: List<Presenca>): ResumoEncontro {
-    val inscritos = presencas.filter { it.status != StatusPresenca.NAO_INSCRITO }
-    return ResumoEncontro(
-        presentes = inscritos.count { it.status == StatusPresenca.PRESENTE },
-        inscritos = inscritos.size
-    )
-}
 
 /**
  * Barra de encontro: setas para o anterior/seguinte e toque na data para a lista completa

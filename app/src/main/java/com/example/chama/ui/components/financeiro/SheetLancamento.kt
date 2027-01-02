@@ -41,6 +41,9 @@ import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.Movimentacao
 import com.example.chama.data.entity.TipoMovimentacao
+import com.example.chama.domain.financeiro.FormularioLancamento
+import com.example.chama.domain.financeiro.FormularioTransferencia
+import com.example.chama.domain.financeiro.completarCentavos
 import java.time.LocalDate
 
 /**

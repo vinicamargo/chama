@@ -47,8 +47,8 @@ import com.example.chama.ui.screens.TelaRifas
 import com.example.chama.ui.screens.TelaConfiguracoes
 import com.example.chama.data.PreferenciasApp
 import androidx.compose.runtime.collectAsState
-import com.example.chama.ui.screens.StatusBloco
-import com.example.chama.ui.screens.FiltroDevolucao
+import com.example.chama.domain.rifas.StatusBloco
+import com.example.chama.domain.rifas.FiltroDevolucao
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.chama.ui.theme.CHAMATheme
@@ -282,8 +282,4 @@ sealed class Tela(val rota: String) {
         const val ARG_CAIXA = "caixaId"
         fun de(caixaId: Long) = "caixa/$caixaId"
     }
-}
-
-enum class FiltroPresenca {
-    TODOS, PRESENTES, AUSENTES
 }

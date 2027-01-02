@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Evento
 import com.example.chama.ui.EventosViewModel
 import com.example.chama.ui.components.eventos.SheetEvento
-import com.example.chama.ui.components.eventos.eventosAbertos
-import com.example.chama.ui.components.eventos.eventosEncerrados
-import com.example.chama.ui.components.eventos.contagemInscritos
-import com.example.chama.ui.components.eventos.inscritosPorEvento
-import com.example.chama.ui.components.eventos.periodoEvento
+import com.example.chama.domain.eventos.eventosAbertos
+import com.example.chama.domain.eventos.eventosEncerrados
+import com.example.chama.domain.eventos.contagemInscritos
+import com.example.chama.domain.eventos.inscritosPorEvento
+import com.example.chama.domain.eventos.periodoEvento
 import java.time.LocalDate
 
 /** Romarias, retiros e outros encontros: os próximos e, se pedido, os encerrados. */

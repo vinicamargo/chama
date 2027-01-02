@@ -39,7 +39,8 @@ import com.example.chama.data.entity.Evento
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.ui.components.financeiro.CampoData
 import com.example.chama.ui.components.financeiro.SeletorOpcao
-import com.example.chama.ui.components.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.completarCentavos
+import com.example.chama.domain.eventos.FormularioEvento
 import java.time.LocalDate
 
 /** Sheet na altura toda, com título e rolagem: a base dos formulários de eventos. */

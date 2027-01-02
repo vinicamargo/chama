@@ -1,14 +1,12 @@
 package com.example.chama.ui.screens
 
 import android.widget.Toast
-import com.example.chama.ui.VinculoBlocoResult
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.chama.utils.removerAcentos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -89,12 +87,19 @@ import com.example.chama.ui.components.rifas.DialogConfirmarExclusaoBlocosEmUso
 import com.example.chama.ui.components.rifas.DialogExcluirUltimosBlocos
 import com.example.chama.ui.components.rifas.DialogInserirBlocosEmLote
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
-import com.example.chama.ui.components.rifas.PRECO_RIFA
-import com.example.chama.ui.components.rifas.RIFAS_POR_BLOCO
-import com.example.chama.ui.components.rifas.formatarReais
+import com.example.chama.domain.rifas.PRECO_RIFA
+import com.example.chama.domain.rifas.formatarReais
 import com.example.chama.ui.components.rifas.sheet.ListaVendedoresSheet
 import com.example.chama.ui.components.rifas.sheet.MenuSheet
 import com.example.chama.utils.TipoVendedor
+import com.example.chama.domain.rifas.FiltroDevolucao
+import com.example.chama.domain.rifas.StatusBloco
+import com.example.chama.domain.rifas.blocoAtendeDevolucao
+import com.example.chama.domain.rifas.blocoCorrespondeBusca
+import com.example.chama.domain.rifas.mensagemFalhaVinculo
+import com.example.chama.domain.rifas.rotuloDoStatus
+import com.example.chama.domain.rifas.rotuloPlural
+import com.example.chama.domain.rifas.statusDoBloco
 
 enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 
@@ -451,53 +456,6 @@ fun TelaRifas(
     }
 }
 
-enum class StatusBloco { LIVRE, PENDENTE, PARCIAL, PAGO }
-
-/**
- * Filtro de devolução física, separado do filtro de pagamento ([StatusBloco]) e combinado com ele:
- * um bloco pode ser "Pago" e estar "A devolver" ao mesmo tempo.
- */
-enum class FiltroDevolucao(val rotulo: String) {
-    A_DEVOLVER("A devolver"),
-    DEVOLVIDOS("Devolvidos")
-}
-
-/** Bloco livre (sem vendedor) não entra em nenhum filtro de devolução. */
-fun blocoAtendeDevolucao(filtro: FiltroDevolucao?, rifas: List<Rifa>, devolvido: Boolean): Boolean {
-    val comVendedor = rifas.any { it.vendedorId != null }
-    return when (filtro) {
-        null -> true
-        FiltroDevolucao.A_DEVOLVER -> comVendedor && !devolvido
-        FiltroDevolucao.DEVOLVIDOS -> comVendedor && devolvido
-    }
-}
-
-private fun rotuloPlural(status: StatusBloco?): String = when (status) {
-    null -> "Todos"
-    StatusBloco.LIVRE -> "Livres"
-    StatusBloco.PENDENTE -> "Pendentes"
-    StatusBloco.PARCIAL -> "Parciais"
-    StatusBloco.PAGO -> "Pagos"
-}
-
-/** Texto do aviso quando a troca de vendedor do bloco falha; null quando deu certo. */
-internal fun mensagemFalhaVinculo(resultado: VinculoBlocoResult): String? = when (resultado) {
-    VinculoBlocoResult.Sucesso -> null
-    is VinculoBlocoResult.BlocoOcupado -> "Bloco em posse de ${resultado.nomeResponsavel}"
-    is VinculoBlocoResult.BlocoInexistente -> "Bloco inexistente (último bloco: ${resultado.ultimoBloco})"
-    is VinculoBlocoResult.ErroGenerico -> "Não foi possível alterar o vendedor: ${resultado.mensagem}"
-}
-
-fun statusDoBloco(rifas: List<Rifa>): StatusBloco {
-    val pagas = rifas.count { it.estaPaga }
-    return when {
-        rifas.isNotEmpty() && pagas == rifas.size -> StatusBloco.PAGO
-        pagas > 0 -> StatusBloco.PARCIAL
-        rifas.any { it.vendedorId != null } -> StatusBloco.PENDENTE
-        else -> StatusBloco.LIVRE
-    }
-}
-
 private val VerdePago = Color(0xFF2E7D32)
 // Mel âmbar, translúcido: mistura com o fundo, então o texto vem de corTextoSobreTranslucido
 private val MelPendente = Color(0x72B07414)
@@ -522,13 +480,6 @@ internal fun coresDoStatus(status: StatusBloco): Pair<Color, Color> = when (stat
     StatusBloco.PARCIAL -> VerdeParcial to corTextoSobreTranslucido()
     StatusBloco.PENDENTE -> MelPendente to corTextoSobreTranslucido()
     StatusBloco.LIVRE -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-internal fun rotuloDoStatus(status: StatusBloco): String = when (status) {
-    StatusBloco.PAGO -> "pago"
-    StatusBloco.PARCIAL -> "parcial"
-    StatusBloco.PENDENTE -> "pendente"
-    StatusBloco.LIVRE -> "livre"
 }
 
 /** Totais + progresso de pagamento + valores (calculados por rifa, aceitando pagamento parcial). */
@@ -590,19 +541,6 @@ fun ResumoRifas(totalBlocos: Int, totalRifas: Int, rifasPagas: Int, rifasARecebe
         }
 
     }
-}
-
-/** Busca por nome do vendedor (sem acentos), número do bloco ou número de uma rifa do bloco. */
-fun blocoCorrespondeBusca(bloco: Int, nomeVendedor: String?, busca: String): Boolean {
-    val termo = busca.trim()
-    if (termo.isEmpty()) return true
-
-    termo.toIntOrNull()?.let { numero ->
-        val inicio = (bloco - 1) * RIFAS_POR_BLOCO + 1
-        return numero == bloco || numero in inicio until inicio + RIFAS_POR_BLOCO
-    }
-
-    return nomeVendedor?.removerAcentos()?.contains(termo.removerAcentos(), ignoreCase = true) == true
 }
 
 /**

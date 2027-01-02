@@ -7,8 +7,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import androidx.core.graphics.toColorInt
-import com.example.chama.ui.components.rifas.AcertoRifas
-import com.example.chama.ui.components.rifas.LinhaAcertoBloco
+import com.example.chama.domain.rifas.AcertoRifas
+import com.example.chama.domain.rifas.LinhaAcertoBloco
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate

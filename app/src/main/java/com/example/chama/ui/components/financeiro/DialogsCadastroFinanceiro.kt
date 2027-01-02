@@ -27,10 +27,10 @@ import com.example.chama.data.entity.Caixa
 import com.example.chama.data.entity.CategoriaFinanceira
 import com.example.chama.data.entity.ContaFinanceira
 import com.example.chama.data.entity.TipoMovimentacao
-
-/** Nome já usado por outro item da mesma lista (sem diferenciar maiúsculas nem espaços nas pontas). */
-fun nomeRepetido(nome: String, outrosNomes: List<String>): Boolean =
-    outrosNomes.any { it.trim().equals(nome.trim(), ignoreCase = true) }
+import com.example.chama.domain.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.lerValorEmCentavos
+import com.example.chama.domain.financeiro.nomeRepetido
 
 @Composable
 fun DialogConta(

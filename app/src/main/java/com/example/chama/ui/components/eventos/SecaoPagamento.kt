@@ -33,10 +33,12 @@ import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.financeiro.CampoData
 import com.example.chama.ui.components.financeiro.DialogMotivoCancelamento
 import com.example.chama.ui.components.financeiro.SeletorOpcao
-import com.example.chama.ui.components.financeiro.completarCentavos
+import com.example.chama.domain.financeiro.completarCentavos
 import com.example.chama.ui.components.financeiro.corEntrada
-import com.example.chama.ui.components.financeiro.formatarReais
-import com.example.chama.ui.components.financeiro.lerValorEmCentavos
+import com.example.chama.domain.financeiro.formatarReais
+import com.example.chama.domain.financeiro.lerValorEmCentavos
+import com.example.chama.domain.eventos.SituacaoPagamento
+import com.example.chama.domain.eventos.diaMes
 import java.time.LocalDate
 
 /**

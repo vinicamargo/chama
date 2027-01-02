@@ -8,9 +8,9 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import androidx.core.graphics.toColorInt
 import com.example.chama.data.entity.Evento
-import com.example.chama.ui.components.eventos.Participante
-import com.example.chama.ui.components.eventos.tabelasDePassageiros
-import com.example.chama.ui.components.eventos.periodoEvento
+import com.example.chama.domain.eventos.Participante
+import com.example.chama.domain.eventos.tabelasDePassageiros
+import com.example.chama.domain.eventos.periodoEvento
 import java.io.File
 import java.io.FileOutputStream
 

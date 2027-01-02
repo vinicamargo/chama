@@ -59,8 +59,8 @@ import androidx.compose.ui.unit.dp
 import com.example.chama.data.entity.Colaborador
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
-import com.example.chama.ui.StatusBlocoRifa
-import com.example.chama.ui.VinculoBlocoResult
+import com.example.chama.domain.rifas.StatusBlocoRifa
+import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.ui.components.common.AvatarInicial
 import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
@@ -69,6 +69,7 @@ import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVin
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
 import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
 import com.example.chama.utils.ContatoUtils
+import com.example.chama.domain.pessoas.formatarCelular
 import java.time.LocalDate
 
 private val VerdeWhatsApp = Color(0xFF25D366)
