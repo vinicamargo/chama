@@ -531,7 +531,6 @@ fun TelaListasPresencas(viewModel: MainViewModel) {
 
         if (showNovoCrismandoDialog) {
             DialogNovoCrismando(
-                crismandoParaEditar = null,
                 onSalvar = { novoCrismando, onResultado ->
                     viewModel.registrarCrismando(
                         novoCrismando,
