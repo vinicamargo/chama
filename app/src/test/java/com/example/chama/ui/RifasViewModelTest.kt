@@ -385,7 +385,7 @@ class RifasViewModelTest {
         val statusOutro = viewModel.checarStatusBloco(3, crismandoIdAtual = 1L)
         assertTrue(statusOutro is StatusBlocoRifa.Ocupado)
         org.junit.Assert.assertFalse((statusOutro as StatusBlocoRifa.Ocupado).isMesmoCrismando)
-        assertEquals("Mariana", (statusOutro as StatusBlocoRifa.Ocupado).nomeResponsavel)
+        assertEquals("Mariana", statusOutro.nomeResponsavel)
     }
 
     @Test

@@ -396,7 +396,8 @@ fun DetalhesCrismando(
     }
 
     val removerFotoLogica = {
-        runCatching {
+        // Se o arquivo não puder ser apagado, a ficha fica sem foto do mesmo jeito
+        val _ = runCatching {
             val fotoUrl = crismando.fotoUrl
             if (fotoUrl != null) {
                 val uri = Uri.parse(fotoUrl)

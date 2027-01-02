@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         // Criados já na Home, para as listas estarem carregadas quando a tela delas abrir
-        listOf(viewModel, rifasViewModel)
+        val _ = listOf(viewModel, rifasViewModel)
 
         NotificacaoAgendador.agendarProximaExecucao(this)
         BackupAgendador.agendarProximaExecucao(this)

@@ -397,7 +397,7 @@ class MainViewModel(
                 // Cria as rifas que faltarem até o maior bloco do novo crismando
                 val maiorBlocoNecessario = blocosDoCrismando.maxOrNull() ?: 0
                 if (maiorBlocoNecessario > 0) {
-                    val maiorRifaAtual = rifaDao.getMaiorNumeroRifa() ?: 0
+                    val maiorRifaAtual = rifaDao.getMaiorNumeroRifa()
                     val totalRifasNecessarias = maiorBlocoNecessario * RIFAS_POR_BLOCO
                     if (totalRifasNecessarias > maiorRifaAtual) {
                         rifaDao.inserirRifas(gerarRifas(maiorRifaAtual + 1, totalRifasNecessarias))

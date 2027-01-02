@@ -18,10 +18,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +82,10 @@ fun SheetLancamento(
     var adicionandoCategoria by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val erro = form.erro(hoje)
-    val estadoSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val estadoSheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     // Sempre na altura toda: não pula de tamanho ao trocar entre entrada, saída e transferência
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estadoSheet, modifier = Modifier.fillMaxHeight()) {

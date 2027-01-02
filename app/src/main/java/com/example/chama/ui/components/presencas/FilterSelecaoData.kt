@@ -52,7 +52,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val LocalePtBr = Locale("pt", "BR")
+private val LocalePtBr = Locale.forLanguageTag("pt-BR")
 private val FormatoBarra = DateTimeFormatter.ofPattern("EEE, dd 'de' MMMM", LocalePtBr)
 private val FormatoLista = DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", LocalePtBr)
 

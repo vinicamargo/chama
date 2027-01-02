@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.chama.data.AppDatabase
@@ -33,7 +34,7 @@ class BackupWorker(
         if (ehDomingo && !horaAtual.isBefore(horaInicio) && !horaAtual.isAfter(horaFim)) {
             runCatching {
                 realizarBackupPublico(context)
-            }
+            }.onFailure { Log.e("BackupWorker", "Backup automático falhou", it) }
         }
 
         BackupAgendador.agendarProximaExecucao(context)
