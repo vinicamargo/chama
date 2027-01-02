@@ -92,12 +92,14 @@ class FormularioEventoTest {
         assertEquals("12 romeiros", contagemInscritos(TipoEvento.ROMARIA, 12))
         assertEquals(false, temCozinha(TipoEvento.ROMARIA))
 
-        listOf(TipoEvento.RETIRO, TipoEvento.OUTRO).forEach {
-            assertEquals("Inscritos", rotuloInscritos(it))
-            assertEquals("1 inscrito", contagemInscritos(it, 1))
-            assertEquals("0 inscritos", contagemInscritos(it, 0))
-            assertEquals(true, temCozinha(it))
-        }
+        assertEquals("Retirantes", rotuloInscritos(TipoEvento.RETIRO))
+        assertEquals("1 retirante", contagemInscritos(TipoEvento.RETIRO, 1))
+        assertEquals("Lista de retirantes", tituloListaDeQuemVai(TipoEvento.RETIRO))
+        assertEquals("Lista de passageiros", tituloListaDeQuemVai(TipoEvento.ROMARIA))
+        assertEquals("Inscritos", rotuloInscritos(TipoEvento.OUTRO))
+        assertEquals("1 inscrito", contagemInscritos(TipoEvento.OUTRO, 1))
+        assertEquals("0 inscritos", contagemInscritos(TipoEvento.OUTRO, 0))
+        listOf(TipoEvento.RETIRO, TipoEvento.OUTRO).forEach { assertEquals(true, temCozinha(it)) }
     }
 
     @Test

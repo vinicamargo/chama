@@ -67,13 +67,17 @@ fun ResumoEvento(
     val vao = participantes.filter { !it.inscricao.desistiu }
     val comCuidados = participantesComCuidados(participantes)
 
+    /** A lista de quem vai muda de nome no retiro (retirantes). */
+    fun rotuloDaLista(lista: ListaEvento) =
+        if (lista == ListaEvento.PASSAGEIROS) tituloListaDeQuemVai(evento.tipo) else lista.rotulo
+
     fun compartilhar(lista: ListaEvento) {
         if (lista == ListaEvento.PASSAGEIROS && romaria) {
             scope.launch {
                 val pdf = withContext(Dispatchers.IO) {
                     PdfPassageirosGenerator.gerarPdf(context, evento, participantes)
                 }
-                compartilharPdf(context, lista.rotulo, pdf)
+                compartilharPdf(context, rotuloDaLista(lista), pdf)
             }
             return
         }
@@ -82,7 +86,7 @@ fun ResumoEvento(
             ListaEvento.COZINHA -> listaCozinha(evento, participantes)
             ListaEvento.PAGAMENTOS -> listaPagamentos(evento, participantes, situacoes, financeiro ?: return)
         }
-        compartilharTexto(context, lista.rotulo, texto)
+        compartilharTexto(context, rotuloDaLista(lista), texto)
     }
 
     Column(
@@ -158,14 +162,13 @@ fun ResumoEvento(
             ListaEvento.entries
                 .filter { it != ListaEvento.PAGAMENTOS || financeiro != null }
                 .filter { it != ListaEvento.COZINHA || cozinha }
-                .filter { it != ListaEvento.PASSAGEIROS || pedeRg(evento.tipo) }
                 .forEach { lista ->
                     OutlinedButton(
                         onClick = { if (lista.dadosSensiveis) confirmando = lista else compartilhar(lista) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null)
-                        Text(lista.rotulo, modifier = Modifier.padding(start = 8.dp))
+                        Text(rotuloDaLista(lista), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
         }
@@ -174,12 +177,11 @@ fun ResumoEvento(
     confirmando?.let { lista ->
         AlertDialog(
             onDismissRequest = { confirmando = null },
-            title = { Text(lista.rotulo) },
+            title = { Text(rotuloDaLista(lista)) },
             text = {
-                val dados = when {
-                    romaria -> "RG"
-                    !pedeRg(evento.tipo) -> "saúde"
-                    else -> "RG/saúde"
+                val dados = when (lista) {
+                    ListaEvento.COZINHA -> "saúde"
+                    else -> if (pedeRg(evento.tipo)) "RG e contatos" else "contatos"
                 }
                 Text("Esta lista tem dados pessoais ($dados) de menores. Compartilhe só com quem precisa.")
             },

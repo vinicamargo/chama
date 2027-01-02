@@ -42,8 +42,16 @@ fun nomeDoCaixaDoEvento(evento: Evento, nomesExistentes: List<String>): String {
         .first { !usado(it) }
 }
 
-/** Como são chamadas as pessoas do evento: na romaria, romeiros. */
-fun rotuloInscritos(tipo: TipoEvento): String = if (tipo == TipoEvento.ROMARIA) "Romeiros" else "Inscritos"
+/** Como são chamadas as pessoas do evento: romeiros na romaria, retirantes no retiro. */
+fun rotuloInscritos(tipo: TipoEvento): String = when (tipo) {
+    TipoEvento.ROMARIA -> "Romeiros"
+    TipoEvento.RETIRO -> "Retirantes"
+    TipoEvento.OUTRO -> "Inscritos"
+}
+
+/** A lista de quem vai: de passageiros (com RG, por ônibus) ou de retirantes. */
+fun tituloListaDeQuemVai(tipo: TipoEvento): String =
+    if (tipo == TipoEvento.RETIRO) "Lista de retirantes" else "Lista de passageiros"
 
 /** Ex: "1 inscrito", "12 romeiros". */
 fun contagemInscritos(tipo: TipoEvento, quantidade: Int): String {

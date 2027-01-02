@@ -25,14 +25,14 @@ fun cuidados(participante: Participante): String =
 fun participantesComCuidados(participantes: List<Participante>): List<Participante> =
     vao(participantes).filter { it.temRestricao }
 
-private fun linhaPassageiro(numero: Int, participante: Participante): String {
-    val rg = participante.rg?.trim()?.ifEmpty { null }?.let { "RG $it" } ?: "RG não informado"
+private fun linhaPassageiro(numero: Int, participante: Participante, comRg: Boolean): String {
+    val rg = if (!comRg) null else participante.rg?.trim()?.ifEmpty { null }?.let { "RG $it" } ?: "RG não informado"
     val contato = listOfNotNull(
         participante.contatoEmergencia.nome?.trim()?.ifEmpty { null },
         ContatoUtils.formatar(participante.contatoEmergencia.celular)
     ).joinToString(", ")
     val emergencia = if (contato.isEmpty()) "contato de emergência não informado" else "emergência: $contato"
-    return "$numero. ${participante.nome} · $rg · $emergencia"
+    return listOfNotNull("$numero. ${participante.nome}", rg, emergencia).joinToString(" · ")
 }
 
 /**
@@ -74,14 +74,18 @@ fun tabelasDePassageiros(evento: Evento, participantes: List<Participante>): Lis
     return onibus + listOfNotNull(semOnibus)
 }
 
-/** Por ônibus, numerada a partir de 1 em cada um. Evento sem ônibus sai numa lista só. */
+/**
+ * Por ônibus, numerada a partir de 1 em cada um. Evento sem ônibus sai numa lista só.
+ * No retiro é a lista de retirantes, sem RG.
+ */
 fun listaPassageiros(evento: Evento, participantes: List<Participante>): String {
     val passageiros = vao(participantes)
+    val comRg = pedeRg(evento.tipo)
     val blocos = passageirosPorOnibus(evento, participantes).map { (titulo, lista) ->
-        val linhas = lista.mapIndexed { indice, participante -> linhaPassageiro(indice + 1, participante) }
+        val linhas = lista.mapIndexed { indice, participante -> linhaPassageiro(indice + 1, participante, comRg) }
         (listOfNotNull(titulo?.let { "$it (${contagem(lista.size)})" }) + linhas).joinToString("\n")
     }
-    return (listOf(cabecalho("Lista de passageiros", evento) + "\nTotal: ${contagem(passageiros.size)}") + blocos)
+    return (listOf(cabecalho(tituloListaDeQuemVai(evento.tipo), evento) + "\nTotal: ${contagem(passageiros.size)}") + blocos)
         .joinToString("\n\n")
 }
 

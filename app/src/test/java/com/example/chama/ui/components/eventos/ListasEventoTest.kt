@@ -5,6 +5,8 @@ import com.example.chama.data.entity.Inscricao
 import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListasEventoTest {
@@ -141,5 +143,15 @@ class ListasEventoTest {
 
         val semOnibus = tabelasDePassageiros(evento.copy(quantidadeOnibus = 0), participantes.take(1)).single()
         assertEquals(TabelaPassageiros(null, semOnibus.passageiros, 1), semOnibus)
+    }
+
+    @Test
+    fun listaDeRetirantes_semRg() {
+        val retiro = evento.copy(tipo = TipoEvento.RETIRO, quantidadeOnibus = 0)
+
+        val texto = listaPassageiros(retiro, participantes.take(1))
+
+        assertTrue(texto.startsWith("Lista de retirantes"))
+        assertFalse(texto.contains("RG"))
     }
 }
