@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +28,7 @@ import com.example.chama.ui.components.common.CampoBuscaCompacto
 import com.example.chama.ui.components.common.DropdownFiltroCompacto
 import com.example.chama.ui.components.common.TituloFiltro
 import com.example.chama.utils.PdfPresencaGenerator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -40,13 +40,13 @@ fun FilterPresencaAndExport(
     val filtroSelecionado by viewModel.filtroPresencaSelecionado
     val textoBusca by viewModel.filtroNomeSelecionado
     val modoColaboradores = viewModel.modoPresenca.value == ModoPresenca.COLABORADORES
-    val presentesCrismandos by viewModel.totalPresentes.collectAsState()
-    val ausentesCrismandos by viewModel.totalAusentes.collectAsState()
-    val presentesColaboradores by viewModel.totalPresentesColaboradores.collectAsState()
-    val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
+    val presentesCrismandos by viewModel.totalPresentes.collectAsStateWithLifecycle()
+    val ausentesCrismandos by viewModel.totalAusentes.collectAsStateWithLifecycle()
+    val presentesColaboradores by viewModel.totalPresentesColaboradores.collectAsStateWithLifecycle()
+    val totalColaboradores = viewModel.listaColaboradores.collectAsStateWithLifecycle().value.size
     // Total da turma no chip "Todos": permite conferir presentes + ausentes = total
     // sem adicionar nenhuma linha nova na tela.
-    val totalTurma = viewModel.listaCrismandosOriginal.collectAsState().value.size
+    val totalTurma = viewModel.listaCrismandosOriginal.collectAsStateWithLifecycle().value.size
     // Contagens da lista exibida (crismandos ou colaboradores)
     val totalCrismandos = if (modoColaboradores) totalColaboradores else totalTurma
     val totalPresentes = if (modoColaboradores) presentesColaboradores else presentesCrismandos

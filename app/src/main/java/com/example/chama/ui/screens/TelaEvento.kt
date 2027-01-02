@@ -43,7 +43,6 @@ import com.example.chama.ui.components.common.CampoBuscaCompacto
 import com.example.chama.ui.components.common.BotaoExpandirFiltros
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +77,7 @@ import com.example.chama.domain.eventos.participantesDoEvento
 import com.example.chama.domain.eventos.pessoasNaoInscritas
 import com.example.chama.domain.eventos.rotuloInscritos
 import com.example.chama.domain.eventos.temCozinha
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -97,14 +97,14 @@ fun TelaEvento(
     hoje: LocalDate,
     onVoltar: () -> Unit
 ) {
-    val eventos by viewModel.eventos.collectAsState()
-    val todasInscricoes by viewModel.inscricoes.collectAsState()
-    val externos by viewModel.externos.collectAsState()
-    val pagamentos by viewModel.pagamentos.collectAsState()
-    val contas by viewModel.contas.collectAsState()
-    val caixas by viewModel.caixas.collectAsState()
-    val crismandos by mainViewModel.listaCrismandosOriginal.collectAsState()
-    val colaboradores by mainViewModel.listaColaboradores.collectAsState()
+    val eventos by viewModel.eventos.collectAsStateWithLifecycle()
+    val todasInscricoes by viewModel.inscricoes.collectAsStateWithLifecycle()
+    val externos by viewModel.externos.collectAsStateWithLifecycle()
+    val pagamentos by viewModel.pagamentos.collectAsStateWithLifecycle()
+    val contas by viewModel.contas.collectAsStateWithLifecycle()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val crismandos by mainViewModel.listaCrismandosOriginal.collectAsStateWithLifecycle()
+    val colaboradores by mainViewModel.listaColaboradores.collectAsStateWithLifecycle()
 
     val evento = eventos.find { it.eventoId == eventoId }
     val inscricoes = remember(todasInscricoes, eventoId) { todasInscricoes.filter { it.eventoId == eventoId } }

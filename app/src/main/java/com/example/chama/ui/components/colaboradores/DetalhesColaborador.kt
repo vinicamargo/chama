@@ -42,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +71,7 @@ import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRif
 import com.example.chama.utils.ContatoUtils
 import com.example.chama.domain.pessoas.formatarCelular
 import com.example.chama.ui.theme.VerdeWhatsApp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 
@@ -84,10 +84,10 @@ fun DetalhesColaboradorContainer(
     onFechar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colaboradores by viewModel.listaColaboradores.collectAsState()
-    val listaRifas by rifasViewModel.listaRifas.collectAsState()
-    val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val todasPresencas by viewModel.todasPresencasColaboradores.collectAsState()
+    val colaboradores by viewModel.listaColaboradores.collectAsStateWithLifecycle()
+    val listaRifas by rifasViewModel.listaRifas.collectAsStateWithLifecycle()
+    val diasComChamada by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencasColaboradores.collectAsStateWithLifecycle()
 
     val colaborador = colaboradores.firstOrNull { it.colaboradorId == colaboradorId }
     // Excluído (ou ainda carregando a lista): não há o que mostrar

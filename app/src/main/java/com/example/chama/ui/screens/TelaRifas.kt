@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +61,7 @@ import com.example.chama.ui.components.rifas.DialogNovoVendedorExterno
 import com.example.chama.ui.components.rifas.EstadoVazioRifas
 import com.example.chama.ui.components.rifas.FiltrosRifas
 import com.example.chama.ui.components.rifas.ResumoRifas
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class TipoConteudoSheet { ACOES, SELECAO_VENDEDOR }
 
@@ -73,9 +73,9 @@ fun TelaRifas(
     filtroStatusInicial: StatusBloco? = null,
     filtroDevolucaoInicial: FiltroDevolucao? = null
 ) {
-    val listaRifas by viewModel.listaRifas.collectAsState()
-    val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsState()
-    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsState()
+    val listaRifas by viewModel.listaRifas.collectAsStateWithLifecycle()
+    val mapaNomeVendedores by viewModel.mapaNomeVendedores.collectAsStateWithLifecycle()
+    val blocosDevolvidos by viewModel.blocosDevolvidos.collectAsStateWithLifecycle()
     val rifaSelecionada by viewModel.rifaSelecionada
 
     val context = LocalContext.current

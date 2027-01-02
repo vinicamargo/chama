@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +68,7 @@ import androidx.compose.ui.Alignment
 import com.example.chama.ui.components.painel.TextoSemDadosPainel
 import com.example.chama.domain.painel.resumoTituloPainel
 import com.example.chama.ui.theme.DouradoGrafico
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -79,11 +79,11 @@ fun TelaPainelGerencial(
     limiteFaltasAlerta: Int = PreferenciasApp.LIMITE_FALTAS_PADRAO,
     onVoltar: () -> Unit = {}
 ) {
-    val crismandos by viewModel.listaCrismandosOriginal.collectAsState()
-    val todasPresencas by viewModel.todasPresencas.collectAsState()
-    val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val colaboradores by viewModel.listaColaboradores.collectAsState()
-    val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsState()
+    val crismandos by viewModel.listaCrismandosOriginal.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencas.collectAsStateWithLifecycle()
+    val diasComChamada by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val colaboradores by viewModel.listaColaboradores.collectAsStateWithLifecycle()
+    val presencasColaboradores by viewModel.todasPresencasColaboradores.collectAsStateWithLifecycle()
 
     var crismandoDetalhes by remember { mutableStateOf<Crismando?>(null) }
     var colaboradorDetalhesId by remember { mutableStateOf<Long?>(null) }

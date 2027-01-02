@@ -35,7 +35,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +71,7 @@ import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
 import com.example.chama.ui.components.presencas.FilterSelecaoData
 import com.example.chama.ui.components.presencas.FilterPresencaAndExport
 import com.example.chama.ui.components.presencas.exportarDiarioPresencas
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
@@ -82,16 +82,16 @@ import androidx.compose.material3.HorizontalDivider
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaListasPresencas(viewModel: MainViewModel, rifasViewModel: RifasViewModel) {
-    val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsState()
-    val presencas by viewModel.presencasDoDia.collectAsState()
+    val listaCrismandosFiltrada by viewModel.listaCrismandosFiltrada.collectAsStateWithLifecycle()
+    val presencas by viewModel.presencasDoDia.collectAsStateWithLifecycle()
     val textoBusca by viewModel.filtroNomeSelecionado
     val crismandoSelecionado by viewModel.crismandoSelecionado
-    val dataFiltrada by viewModel.diaSelecionado.collectAsState()
+    val dataFiltrada by viewModel.diaSelecionado.collectAsStateWithLifecycle()
     val modoPresenca by viewModel.modoPresenca
-    val listaColaboradoresFiltrada by viewModel.listaColaboradoresFiltrada.collectAsState()
-    val presencasColaboradores by viewModel.presencasColaboradoresDoDia.collectAsState()
-    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsState().value.size
-    val totalColaboradores = viewModel.listaColaboradores.collectAsState().value.size
+    val listaColaboradoresFiltrada by viewModel.listaColaboradoresFiltrada.collectAsStateWithLifecycle()
+    val presencasColaboradores by viewModel.presencasColaboradoresDoDia.collectAsStateWithLifecycle()
+    val totalCrismandos = viewModel.listaCrismandosOriginal.collectAsStateWithLifecycle().value.size
+    val totalColaboradores = viewModel.listaColaboradores.collectAsStateWithLifecycle().value.size
     val modoColaboradores = modoPresenca == ModoPresenca.COLABORADORES
 
     var menuExpandido by remember { mutableStateOf(false) }

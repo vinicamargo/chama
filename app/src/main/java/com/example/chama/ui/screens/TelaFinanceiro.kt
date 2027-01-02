@@ -46,7 +46,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +83,7 @@ import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.utils.diaMes
 import com.example.chama.utils.diaMesAno
 import com.example.chama.ui.theme.sucesso
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 /** Abas do Financeiro; arrastar para o lado também troca. */
@@ -106,12 +106,12 @@ fun TelaFinanceiro(
     onAbrirCaixa: (Long) -> Unit,
     onVoltar: () -> Unit
 ) {
-    val movimentacoes by viewModel.movimentacoes.collectAsState()
-    val contas by viewModel.contas.collectAsState()
-    val caixas by viewModel.caixas.collectAsState()
-    val categorias by viewModel.categorias.collectAsState()
-    val listaRifas by rifasViewModel.listaRifas.collectAsState()
-    val blocosDevolvidos by rifasViewModel.blocosDevolvidos.collectAsState()
+    val movimentacoes by viewModel.movimentacoes.collectAsStateWithLifecycle()
+    val contas by viewModel.contas.collectAsStateWithLifecycle()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val categorias by viewModel.categorias.collectAsStateWithLifecycle()
+    val listaRifas by rifasViewModel.listaRifas.collectAsStateWithLifecycle()
+    val blocosDevolvidos by rifasViewModel.blocosDevolvidos.collectAsStateWithLifecycle()
     val hoje = rifasViewModel.dataDeHoje
 
     val saldosPorConta = remember(movimentacoes) { saldoPorConta(movimentacoes) }

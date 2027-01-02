@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.chama.data.PreferenciasApp
 import com.example.chama.ui.BackupViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -63,7 +63,7 @@ fun TelaConfiguracoes(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val limiteFaltas by preferencias.limiteFaltasAlerta.collectAsState()
+    val limiteFaltas by preferencias.limiteFaltasAlerta.collectAsStateWithLifecycle()
 
     // Arquivo escolhido aguardando confirmação (e o resumo lido do manifest, se houver)
     var backupPendente by remember { mutableStateOf<Pair<Uri, String?>?>(null) }

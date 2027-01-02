@@ -50,7 +50,6 @@ import com.example.chama.ui.screens.TelaPrincipal
 import com.example.chama.ui.screens.TelaRifas
 import com.example.chama.ui.screens.TelaConfiguracoes
 import com.example.chama.data.PreferenciasApp
-import androidx.compose.runtime.collectAsState
 import com.example.chama.domain.rifas.StatusBloco
 import com.example.chama.domain.rifas.FiltroDevolucao
 import androidx.navigation.NavType
@@ -58,6 +57,7 @@ import androidx.navigation.navArgument
 import com.example.chama.ui.theme.CHAMATheme
 import com.example.chama.utils.BackupAgendador
 import com.example.chama.utils.agendadores.NotificacaoAgendador
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
 
@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val navController = rememberNavController()
-                    val limiteFaltasAlerta by preferencias.limiteFaltasAlerta.collectAsState()
+                    val limiteFaltasAlerta by preferencias.limiteFaltasAlerta.collectAsStateWithLifecycle()
 
                     LaunchedEffect(abrirPainelPorNotificacao) {
                         if (abrirPainelPorNotificacao) {

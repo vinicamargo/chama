@@ -27,7 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.domain.presencas.ResumoEncontro
 import com.example.chama.domain.presencas.resumoDoEncontro
 import com.example.chama.utils.diaMes
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -65,9 +65,9 @@ fun FilterSelecaoData(
     viewModel: MainViewModel,
     modifier: Modifier
 ) {
-    val diasDeCrismaStrings by viewModel.diasComChamada.collectAsState(initial = emptyList())
-    val diaSelecionadoString by viewModel.diaSelecionado.collectAsState()
-    val todasPresencas by viewModel.todasPresencas.collectAsState()
+    val diasDeCrismaStrings by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val diaSelecionadoString by viewModel.diaSelecionado.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencas.collectAsStateWithLifecycle()
 
     // Encontros até hoje, do mais antigo para o mais recente
     val encontros = remember(diasDeCrismaStrings, viewModel.dataDeHoje) {

@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +38,7 @@ import com.example.chama.domain.eventos.eventosEncerrados
 import com.example.chama.domain.eventos.contagemInscritos
 import com.example.chama.domain.eventos.inscritosPorEvento
 import com.example.chama.domain.eventos.periodoEvento
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 /** Romarias, retiros e outros encontros: os próximos e, se pedido, os encerrados. */
@@ -50,8 +50,8 @@ fun TelaGestaoEventos(
     onAbrirEvento: (Long) -> Unit,
     onVoltar: () -> Unit
 ) {
-    val eventos by viewModel.eventos.collectAsState()
-    val inscricoes by viewModel.inscricoes.collectAsState()
+    val eventos by viewModel.eventos.collectAsStateWithLifecycle()
+    val inscricoes by viewModel.inscricoes.collectAsStateWithLifecycle()
     val inscritos = remember(inscricoes) { inscritosPorEvento(inscricoes) }
     val abertos = remember(eventos) { eventosAbertos(eventos) }
     val encerrados = remember(eventos) { eventosEncerrados(eventos) }

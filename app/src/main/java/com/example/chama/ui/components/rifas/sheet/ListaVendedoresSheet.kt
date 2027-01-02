@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chama.data.model.PessoaVendedora
 import com.example.chama.ui.RifasViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ListaVendedoresSheet(
@@ -37,7 +37,7 @@ fun ListaVendedoresSheet(
     onVendedorSelecionado: (Long?) -> Unit
 ){
 
-    val vendedores by viewModel.listaVendedoresFiltrados.collectAsState()
+    val vendedores by viewModel.listaVendedoresFiltrados.collectAsStateWithLifecycle()
     val textoBusca by viewModel.buscaVendedor
 
     var showDialog by remember { mutableStateOf(false) }

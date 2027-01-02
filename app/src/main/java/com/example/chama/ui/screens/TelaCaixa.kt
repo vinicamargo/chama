@@ -16,7 +16,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,15 +30,16 @@ import com.example.chama.ui.components.financeiro.DialogCaixa
 import com.example.chama.ui.components.financeiro.DialogCategoria
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.saldoPorCaixa
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 /** Um caixa: saldo, meta, e as origens (entradas) e destinos (saídas) oferecidos nos lançamentos dele. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaCaixa(viewModel: FinanceiroViewModel, caixaId: Long, hoje: LocalDate, onVoltar: () -> Unit) {
-    val caixas by viewModel.caixas.collectAsState()
-    val categorias by viewModel.categorias.collectAsState()
-    val movimentacoes by viewModel.movimentacoes.collectAsState()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val categorias by viewModel.categorias.collectAsStateWithLifecycle()
+    val movimentacoes by viewModel.movimentacoes.collectAsStateWithLifecycle()
     val caixa = caixas.find { it.caixaId == caixaId }
     val saldo = remember(movimentacoes) { saldoPorCaixa(movimentacoes)[caixaId] ?: 0L }
     val doCaixa = categorias.filter { it.caixaId == caixaId }

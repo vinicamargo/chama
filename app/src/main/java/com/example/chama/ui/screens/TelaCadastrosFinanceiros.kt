@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +38,7 @@ import com.example.chama.ui.components.financeiro.DialogCaixa
 import com.example.chama.ui.components.financeiro.DialogConta
 import com.example.chama.domain.financeiro.formatarReais
 import com.example.chama.domain.financeiro.saldoPorCaixa
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 /**
@@ -53,9 +53,9 @@ fun TelaCadastrosFinanceiros(
     onAbrirCaixa: (Long) -> Unit,
     onVoltar: () -> Unit
 ) {
-    val caixas by viewModel.caixas.collectAsState()
-    val contas by viewModel.contas.collectAsState()
-    val movimentacoes by viewModel.movimentacoes.collectAsState()
+    val caixas by viewModel.caixas.collectAsStateWithLifecycle()
+    val contas by viewModel.contas.collectAsStateWithLifecycle()
+    val movimentacoes by viewModel.movimentacoes.collectAsStateWithLifecycle()
     val saldos = remember(movimentacoes) { saldoPorCaixa(movimentacoes) }
 
     var caixaEmEdicao by remember { mutableStateOf<Caixa?>(null) }

@@ -53,7 +53,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +93,7 @@ import com.example.chama.ui.components.common.detalhescrismando.section.SecaoSac
 import com.example.chama.utils.FileUtils
 import com.example.chama.domain.pessoas.FormularioCrismando
 import com.example.chama.ui.components.common.CamposCrismando
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 import java.time.LocalDate
 
@@ -202,9 +202,9 @@ private fun DetalhesCrismandoItemCarrossel(
     onImagemExpandidaMudou: (Boolean) -> Unit,
     navegacao: NavegacaoCrismandos? = null
 ) {
-    val listaRifas by rifasViewModel.listaRifas.collectAsState()
-    val diasComChamada by viewModel.diasComChamada.collectAsState()
-    val todasPresencas by viewModel.todasPresencas.collectAsState()
+    val listaRifas by rifasViewModel.listaRifas.collectAsStateWithLifecycle()
+    val diasComChamada by viewModel.diasComChamada.collectAsStateWithLifecycle()
+    val todasPresencas by viewModel.todasPresencas.collectAsStateWithLifecycle()
 
     val blocos = remember(listaRifas, crismando) {
         listaRifas
