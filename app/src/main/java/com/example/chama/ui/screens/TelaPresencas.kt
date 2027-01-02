@@ -64,10 +64,10 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.RifasViewModel
-import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
+import com.example.chama.ui.components.crismandos.DetalhesCrismandoContainer
 import com.example.chama.ui.components.presencas.sheet.BottomSheetAlternaPresenca
 import com.example.chama.ui.components.presencas.CardPresencaCrismando
-import com.example.chama.ui.components.presencas.dialog.DialogNovoCrismando
+import com.example.chama.ui.components.crismandos.dialog.DialogNovoCrismando
 import com.example.chama.ui.components.presencas.FilterSelecaoData
 import com.example.chama.ui.components.presencas.FilterPresencaAndExport
 import com.example.chama.ui.components.presencas.exportarDiarioPresencas

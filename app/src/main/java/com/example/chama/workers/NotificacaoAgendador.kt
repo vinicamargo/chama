@@ -1,11 +1,10 @@
-package com.example.chama.utils.agendadores
+package com.example.chama.workers
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.example.chama.workers.AniversarioWorker
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime

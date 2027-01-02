@@ -1,12 +1,10 @@
-package com.example.chama.utils
+package com.example.chama.workers
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
-import com.example.chama.utils.agendadores.NotificacaoAgendador
-import com.example.chama.workers.AniversarioWorker
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject

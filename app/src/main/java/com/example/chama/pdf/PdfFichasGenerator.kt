@@ -1,4 +1,4 @@
-package com.example.chama.utils
+package com.example.chama.pdf
 
 import android.content.Context
 import android.graphics.Canvas
@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import com.example.chama.data.entity.Crismando
+import com.example.chama.utils.DateProvider
+import com.example.chama.utils.diaMesAno
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate

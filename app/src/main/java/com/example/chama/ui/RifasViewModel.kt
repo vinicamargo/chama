@@ -26,7 +26,7 @@ import com.example.chama.domain.rifas.VinculoBlocoResult
 import com.example.chama.domain.rifas.montarAcertoRifas
 import com.example.chama.utils.DateProvider
 import com.example.chama.utils.NormalizacaoUtils
-import com.example.chama.utils.PdfAcertoRifasGenerator
+import com.example.chama.pdf.PdfAcertoRifasGenerator
 import com.example.chama.utils.TipoVendedor
 import com.example.chama.utils.removerAcentos
 import java.time.LocalDate

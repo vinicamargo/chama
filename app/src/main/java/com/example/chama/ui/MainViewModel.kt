@@ -29,7 +29,7 @@ import com.example.chama.data.entity.StatusPresenca
 import com.example.chama.utils.DateProvider
 import com.example.chama.utils.GeneroUtils
 import com.example.chama.utils.NormalizacaoUtils
-import com.example.chama.utils.PdfFichasGenerator
+import com.example.chama.pdf.PdfFichasGenerator
 import com.example.chama.data.backup.INDICE_INICIO_DATAS_CSV
 import com.example.chama.data.backup.blocosDaLinhaCsv
 import com.example.chama.data.backup.crismandoDaLinhaCsv

@@ -36,7 +36,7 @@ import com.example.chama.data.entity.TipoEvento
 import com.example.chama.data.entity.TipoParticipante
 import com.example.chama.ui.components.common.BotaoContorno
 import com.example.chama.domain.financeiro.formatarReais
-import com.example.chama.utils.PdfPassageirosGenerator
+import com.example.chama.pdf.PdfPassageirosGenerator
 import com.example.chama.domain.eventos.Participante
 import com.example.chama.domain.eventos.ResumoFinanceiroEvento
 import com.example.chama.domain.eventos.SituacaoPagamento

@@ -37,7 +37,7 @@ import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Genero
 import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.RifasViewModel
-import com.example.chama.ui.components.common.detalhescrismando.DetalhesCrismandoContainer
+import com.example.chama.ui.components.crismandos.DetalhesCrismandoContainer
 import com.example.chama.domain.painel.calcularFaltasPorCrismando
 import com.example.chama.domain.painel.calcularMetricasGerais
 import com.example.chama.domain.painel.encontrosAteHoje

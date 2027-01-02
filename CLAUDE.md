@@ -37,7 +37,8 @@ O fluxo é DAO (`Flow`) → ViewModel (`StateFlow`) → tela Compose. Não há c
 - **`ui/screens`** tem as telas e **`ui/components/<área>`** as partes delas. As regras de negócio ficam em **`domain/<área>`**, em funções e classes puras (`FinanceiroCalculos`, `EventosCalculos`, `PainelCalculos`, `FormularioEvento`...), sem Compose e testadas na JVM. Siga esse padrão em regras novas.
 - Os métodos de escrita dos DAOs são bloqueantes: chame-os no `ioDispatcher` do ViewModel. Nos testes, injete o dispatcher (e o relógio `agora`, onde existir) e use MockK para os DAOs.
 - **`PreferenciasApp`** guarda as configurações em SharedPreferences, fora do banco e do backup.
-- **`workers`** e **`utils/agendadores`**: aviso de aniversários (trabalho periódico do WorkManager) e backup automático (domingos de manhã, em Downloads/CHAMA_Backups; trabalho único que se reagenda ao terminar).
+- **`pdf`** tem os geradores de PDF.
+- **`workers`** tem os trabalhos em segundo plano e seus agendadores: aviso de aniversários (trabalho periódico do WorkManager) e backup automático (domingos de manhã, em Downloads/CHAMA_Backups; trabalho único que se reagenda ao terminar).
 
 ### Regras do domínio
 

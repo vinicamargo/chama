@@ -8,7 +8,6 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.chama.data.AppDatabase
-import com.example.chama.utils.BackupAgendador
 import com.example.chama.data.backup.ServicoBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

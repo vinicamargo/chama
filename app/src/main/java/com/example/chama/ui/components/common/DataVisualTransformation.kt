@@ -1,4 +1,4 @@
-package com.example.chama.utils
+package com.example.chama.ui.components.common
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping

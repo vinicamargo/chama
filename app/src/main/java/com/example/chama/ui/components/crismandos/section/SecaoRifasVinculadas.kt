@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common.detalhescrismando.section
+package com.example.chama.ui.components.crismandos.section
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
+import com.example.chama.ui.components.crismandos.BlocoItemUI
 import com.example.chama.ui.theme.sucesso
 
 @OptIn(ExperimentalLayoutApi::class)

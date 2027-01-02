@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.presencas.dialog
+package com.example.chama.ui.components.crismandos.dialog
 
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.DialogProperties
 import com.example.chama.data.entity.Crismando
 import com.example.chama.domain.pessoas.FormularioCrismando
-import com.example.chama.ui.components.common.CamposCrismando
+import com.example.chama.ui.components.crismandos.CamposCrismando
 
 /** Cadastro de crismando. A edição é feita na própria ficha (DetalhesCrismando), com os mesmos campos. */
 @Composable

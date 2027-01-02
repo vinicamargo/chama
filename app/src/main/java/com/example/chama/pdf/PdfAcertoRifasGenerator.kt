@@ -1,4 +1,4 @@
-package com.example.chama.utils
+package com.example.chama.pdf
 
 import android.content.Context
 import android.graphics.Canvas
@@ -9,6 +9,10 @@ import android.graphics.pdf.PdfDocument
 import androidx.core.graphics.toColorInt
 import com.example.chama.domain.rifas.AcertoRifas
 import com.example.chama.domain.rifas.LinhaAcertoBloco
+import com.example.chama.utils.ContatoUtils
+import com.example.chama.utils.DateProvider
+import com.example.chama.utils.NormalizacaoUtils
+import com.example.chama.utils.diaMesAno
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate

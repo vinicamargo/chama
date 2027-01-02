@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common.detalhescrismando.dialog
+package com.example.chama.ui.components.crismandos.dialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

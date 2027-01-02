@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common.detalhescrismando.section
+package com.example.chama.ui.components.crismandos.section
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState

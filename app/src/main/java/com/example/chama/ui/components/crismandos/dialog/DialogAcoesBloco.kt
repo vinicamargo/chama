@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common.detalhescrismando.dialog
+package com.example.chama.ui.components.crismandos.dialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chama.ui.components.common.BotaoContorno
-import com.example.chama.ui.components.common.detalhescrismando.BlocoItemUI
+import com.example.chama.ui.components.crismandos.BlocoItemUI
 import com.example.chama.ui.components.rifas.DialogPagamentoBloco
 import com.example.chama.ui.theme.atencao
 import com.example.chama.ui.theme.sucesso

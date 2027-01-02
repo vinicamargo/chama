@@ -1,4 +1,4 @@
-package com.example.chama.utils
+package com.example.chama.pdf
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -11,6 +11,9 @@ import androidx.core.graphics.toColorInt
 import com.example.chama.data.entity.Crismando
 import com.example.chama.data.entity.Presenca
 import com.example.chama.data.entity.StatusPresenca
+import com.example.chama.utils.DateProvider
+import com.example.chama.utils.NormalizacaoUtils
+import com.example.chama.utils.diaMesAno
 import java.io.File
 import java.io.FileOutputStream
 import java.text.Collator

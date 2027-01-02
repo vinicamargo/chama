@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common
+package com.example.chama.ui.components.crismandos
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -30,7 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.chama.domain.pessoas.FormularioCrismando
-import com.example.chama.utils.DataVisualTransformation
+import com.example.chama.ui.components.common.DataVisualTransformation
 
 /** Campos do crismando, iguais no cadastro e na edição da ficha. A rolagem fica com quem chama. */
 @Composable

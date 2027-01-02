@@ -1,4 +1,4 @@
-package com.example.chama.ui.components.common.detalhescrismando
+package com.example.chama.ui.components.crismandos
 
 import android.widget.Toast
 import android.graphics.Bitmap
@@ -79,20 +79,19 @@ import com.example.chama.ui.MainViewModel
 import com.example.chama.ui.RifasViewModel
 import com.example.chama.domain.rifas.StatusBlocoRifa
 import com.example.chama.domain.rifas.VinculoBlocoResult
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogAcoesBloco
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogExclusaoCrismando
+import com.example.chama.ui.components.crismandos.dialog.DialogAcoesBloco
+import com.example.chama.ui.components.crismandos.dialog.DialogExclusaoCrismando
 import com.example.chama.BuildConfig
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogOpcoesFoto
-import com.example.chama.ui.components.common.detalhescrismando.dialog.DialogVincularBloco
-import com.example.chama.ui.components.common.detalhescrismando.section.CardsContato
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoDadosPessoais
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFiliacaoResidencia
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoFrequencia
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoRifasVinculadas
-import com.example.chama.ui.components.common.detalhescrismando.section.SecaoSacramentos
+import com.example.chama.ui.components.crismandos.dialog.DialogOpcoesFoto
+import com.example.chama.ui.components.crismandos.dialog.DialogVincularBloco
+import com.example.chama.ui.components.crismandos.section.CardsContato
+import com.example.chama.ui.components.crismandos.section.SecaoDadosPessoais
+import com.example.chama.ui.components.crismandos.section.SecaoFiliacaoResidencia
+import com.example.chama.ui.components.crismandos.section.SecaoFrequencia
+import com.example.chama.ui.components.crismandos.section.SecaoRifasVinculadas
+import com.example.chama.ui.components.crismandos.section.SecaoSacramentos
 import com.example.chama.utils.FileUtils
 import com.example.chama.domain.pessoas.FormularioCrismando
-import com.example.chama.ui.components.common.CamposCrismando
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 import java.time.LocalDate

@@ -27,7 +27,7 @@ import com.example.chama.ui.components.common.BotaoExpandirFiltros
 import com.example.chama.ui.components.common.CampoBuscaCompacto
 import com.example.chama.ui.components.common.DropdownFiltroCompacto
 import com.example.chama.ui.components.common.TituloFiltro
-import com.example.chama.utils.PdfPresencaGenerator
+import com.example.chama.pdf.PdfPresencaGenerator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

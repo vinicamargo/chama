@@ -55,8 +55,8 @@ import com.example.chama.domain.rifas.FiltroDevolucao
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.chama.ui.theme.CHAMATheme
-import com.example.chama.utils.BackupAgendador
-import com.example.chama.utils.agendadores.NotificacaoAgendador
+import com.example.chama.workers.BackupAgendador
+import com.example.chama.workers.NotificacaoAgendador
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
